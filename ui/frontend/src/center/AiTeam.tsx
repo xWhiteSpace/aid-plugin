@@ -6,6 +6,7 @@ import {
   Position,
   ReactFlow,
   ReactFlowProvider,
+  getNodesBounds,
   useReactFlow,
   type NodeMouseHandler,
   type NodeTypes,
@@ -128,21 +129,31 @@ function TeamCanvas({
       }),
     [base.nodes, selectedId, onEdit, onDelete],
   );
-  const { fitView } = useReactFlow();
+  const { setViewport } = useReactFlow();
 
   useEffect(() => {
+    const zoom = 0.85;
+    const pad = 16;
+    function pinTop(width: number) {
+      const bounds = getNodesBounds(base.nodes);
+      const x = (width - bounds.width * zoom) / 2 - bounds.x * zoom;
+      const y = pad - bounds.y * zoom;
+      void setViewport({ x, y, zoom });
+    }
     const frame = window.requestAnimationFrame(() => {
-      void fitView({ padding: 0.08, minZoom: 0.85, maxZoom: 1 });
+      const pane = document.querySelector(".team-pane .react-flow");
+      pinTop(pane instanceof HTMLElement ? pane.clientWidth : 800);
     });
     const onResize = () => {
-      void fitView({ padding: 0.08, minZoom: 0.85, maxZoom: 1 });
+      const pane = document.querySelector(".team-pane .react-flow");
+      pinTop(pane instanceof HTMLElement ? pane.clientWidth : 800);
     };
     window.addEventListener("resize", onResize);
     return () => {
       window.cancelAnimationFrame(frame);
       window.removeEventListener("resize", onResize);
     };
-  }, [fitView, org, engineers]);
+  }, [setViewport, base.nodes]);
 
   const onNodeClick: NodeMouseHandler = (_event, node) => {
     if (node.type !== "teamAgent") return;
@@ -163,8 +174,7 @@ function TeamCanvas({
       nodeTypes={nodeTypes}
       onNodeClick={onNodeClick}
       onNodeDoubleClick={onNodeDoubleClick}
-      fitView
-      fitViewOptions={{ padding: 0.08, minZoom: 0.85, maxZoom: 1 }}
+      defaultViewport={{ x: 16, y: 16, zoom: 0.85 }}
       minZoom={0.85}
       maxZoom={1.25}
       proOptions={{ hideAttribution: true }}
