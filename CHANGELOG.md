@@ -2,7 +2,8 @@
 
 ## 0.14.0 — 2026-12-16
 
-- Local A.I.D web UI (`ui/`): Microsoft-style ribbon, GitHub left nav, center workspace, Cursor chat rail. Command `/aid-ui`. Design record: `ui/docs/ui-design.md`.
+- Local A.I.D web UI (`ui/`): Office ribbon, GitHub left nav, center workspace, Cursor chat rail. Command `/aid-ui`. Design record: `ui/docs/ui-design.md`.
+- Ribbon tabs are the softwares (GitHub, Cursor, AI Team Manager). Only the open tab's sections show. GitHub: Repository, Issues, Projects, Preview. Cursor: Chat, Plan. AI Team Manager: AI Team, Engineers (Hire / Edit / Delete), Hierarchy.
 - Stack is all-free: GitHub Issues/Projects as source of truth; Agno AgentOS (Apache-2.0) locally; A2A Agent Cards; org/dept/role/deliverable chart is React Flow `@xyflow/react` + Dagre (MIT). Not JointJS+. Not Agno Control Plane Pro.
 - Plugin agent identity from `agents/*.md`. Hire / Edit / Delete persist hired engineers in `.aid/engineers/`. Deliverable kinds: USR, REQ, FNC, CMP, UNT, TST.
 - Right rail is a working chat (drag-drop issue refs, plan/chat, model select, Web Speech API). Uses `AID_CURSOR_SDK_URL` when set, else Agno if `AID_MODEL` is set, else a local stub.
