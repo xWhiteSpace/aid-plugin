@@ -10,7 +10,7 @@ Four regions, no overlapping chrome except modal dialogs and the narrow-viewport
 
 | Region | Position | Role |
 |---|---|---|
-| Ribbon | Top, full width, 120px | Microsoft-style command bar: 32px icon, 11px name under icon, group label under the cluster. Groups: GitHub, Cursor, AI Team Manager. |
+| Ribbon | Top, full width, 152px | Office ribbon: tab strip 32px, then that tab's groups only. Tabs are the softwares (GitHub, Cursor, AI Team Manager), separated the way File and Home are. A tab shows its sections (group label under the cluster, 1px separator). It does not show the other softwares. 32px icon, 11px name under the icon. |
 | Left nav | Below ribbon, 240px | GitHub source-of-truth tree: repository picker, issues list, projects list. Always on; ribbon clicks still change the center. |
 | Center | Remaining width | Primary: Projects board, Preview (chart / image / PDF / HTML), org Hierarchy, AI Team roster, Issues, Repository. One primary view at a time. |
 | Right rail | 320px | Cursor/chat. Composer accepts drag-drop issue refs from the left nav or center. |
@@ -20,11 +20,11 @@ Hidden until needed: Hire / Edit / Delete dialogs; confirm-delete; Preview file 
 
 Primary vs supporting: center is primary. Ribbon commands the center (and engineer CRUD). Left nav supplies GitHub context. Chat is supporting and may cite visible issues.
 
-Alignment: ribbon groups left-aligned with 8px inner padding and 1px separators. Panes share a 1px border. Density is compact (Office).
+Alignment: ribbon tabs left-aligned on the window chrome. The open tab's sections are left-aligned with 8px inner padding and 1px separators. Switching a tab only changes which sections are on the ribbon; it does not change the center. A command does. Panes share a 1px border. Density is compact (Office). No extra UI kit: the control is the Office tab → group → command ribbon, not a new bar.
 
 ## Visual hierarchy
 
-1. Ribbon selected command and center title (what you are looking at).
+1. Selected software tab, its pressed command, and the center title (what you are looking at).
 2. Center content (board, chart, preview).
 3. Selected GitHub issue in the left nav and issue chips in chat.
 4. Status text and muted group labels.
@@ -35,7 +35,7 @@ Size, weight, position: ribbon icons 32px, command labels 11px/400, group labels
 
 ## Spacing and type scale
 
-Spacing: 4 / 8 / 12 / 16 / 24 / 32 (`--s1` … `--s5`). Ribbon height 120 (icon 32, wrapped command name, group label). Nav 240, rail 320, status 28. Card padding 12, list row 32 tall, dialog padding 24. Ribbon command hit target 76×80.
+Spacing: 4 / 8 / 12 / 16 / 24 / 32 (`--s1` … `--s5`). Ribbon height 152: tab strip 32 plus command band 120 (icon 32, wrapped command name, group label). Nav 240, rail 320, status 28. Card padding 12, list row 32 tall, dialog padding 24. Ribbon tab hit target is at least 32px tall. Ribbon command hit target 76×80.
 
 Type (`Segoe UI`, `system-ui`, sans-serif):
 
@@ -73,7 +73,7 @@ Light Microsoft Fluent chrome. Target WCAG 2.2 AA (4.5:1 text, 3:1 UI).
 | kind UNT | bar `#038387` | — | |
 | kind TST | bar `#C42B1C` | — | |
 
-Selected ribbon command: `--accent-soft` fill, `--accent` 2px bottom bar, `--ink` label. Hover: `#EBEBEB`. Do not encode selection by colour alone (aria-pressed / aria-current).
+Selected software tab: `--bg-ribbon` fill joined to the command band, `--accent` label, weight 600, `--accent` 2px bottom bar, `aria-selected`. Other tabs: `--ink` on `--bg-app`. Selected ribbon command: `--accent-soft` fill, `--accent` 2px bottom bar, `--ink` label. Hover: `#EBEBEB`. Do not encode selection by colour alone (aria-selected / aria-pressed / aria-current).
 
 ## Every state
 
@@ -85,17 +85,18 @@ Selected ribbon command: `--accent-soft` fill, `--accent` 2px bottom bar, `--ink
 | hover | Ribbon/list rows `#EBEBEB`. Org nodes get a 1px `--accent` outline. |
 | focus | 2px `--focus` ring on every control; not colour-only. |
 | disabled | `--disabled` ink, 0.5 opacity, `not-allowed`. Plugin agents cannot be deleted; Delete explains why. Mic disabled when Speech Recognition is missing. |
-| selected | Ribbon `aria-pressed`. Nav `aria-current`. Org node accent outline + selected class. |
+| selected | Software tab `aria-selected`. Ribbon command `aria-pressed`. Nav `aria-current`. Org node accent outline + selected class. |
 | offline/stub | Status: “GitHub stub”, “Agno stub”, “Chat local”. Demo data is labelled Stub in the center title. |
 | dirty | Hire/Edit Save enabled only when id+name are non-empty. |
 | drop-target | Composer dashed `--accent` outline while dragging an issue. |
 
 ## Keyboard and accessibility
 
-Tab order: ribbon groups left-to-right, then left nav, center, chat (model, mode, composer, send). Dialogs trap focus; first field focused on open; Escape closes; return focus to the command that opened it.
+Tab order: the selected software tab, then that tab's commands left to right, then left nav, center, chat (model, mode, composer, send). Other software tabs are not tab stops (Left/Right moves them). Dialogs trap focus; first field focused on open; Escape closes; return focus to the command that opened it.
 
-- Enter on a ribbon command activates it.
-- Arrow keys move between ribbon commands in a group; Home/End to first/last in the ribbon.
+- Enter on a ribbon command activates it. Choosing a software tab does not.
+- Left/Right on the tab strip changes software and shows only that tab's sections. Home/End go to the first/last software. Down moves into the first command of the open tab.
+- Left/Right on a command move within the open tab only (across its sections). Home/End go to the first/last command on that tab. Up returns to the software tab. Arrows move focus; they do not run the command.
 - Left nav: Up/Down between issues; Enter opens in center.
 - Org chart: Tab to a node, Enter selects, Delete on a selected hired role is not global (use ribbon Delete Engineer).
 - Chat: Enter sends, Shift+Enter newline. Drop or button inserts `#123` refs. Voice: Space on Mic starts/stops; result goes to the composer, never auto-sends.
@@ -109,9 +110,9 @@ Do not rely on pointer-only gestures: every drag-drop has an “Insert issue” 
 
 | Width | Layout |
 |---|---|
-| ≥1280 | Ribbon full; nav 240; rail 320; center flex. |
-| 900–1279 | Nav 200; rail 280; ribbon commands keep icon+name, groups scroll-x. |
-| <900 | Nav becomes a top-of-center list (collapsible); chat is an overlay opened by Cursor → Chat; ribbon scrolls horizontally; status wraps. All commands stay reachable. |
+| ≥1280 | Ribbon full; the open software's sections fit; nav 240; rail 320; center flex. |
+| 900–1279 | Nav 200; rail 280; ribbon commands keep icon+name; the open tab's sections scroll-x. Tabs stay on one strip and scroll if needed. |
+| <900 | Nav becomes a top-of-center list (collapsible); chat is an overlay opened by the Cursor tab → Chat; the open tab's sections scroll horizontally; status wraps. Every software stays reachable from the tab strip. |
 
 ## Cursor / chat
 
