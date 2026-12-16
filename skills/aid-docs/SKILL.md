@@ -15,7 +15,7 @@ user-invocable: false
    ```
    Python 3.8+ only, no packages. `--code` is source and tests (omit only when there is no source yet).
 3. Output under `.vmodel/docs/`:
-   - `v-view.html`: interactive V debug view (landing rails, per-level spec/tests, Focus walk, World, review queue of lint flags). Self-contained, no CDN. See the `aid-v-view` skill.
+   - `v-view.html`: interactive V debug view (landing rails, per-level spec/tests, Focus walk, World, review queue of lint flags). Self-contained, no CDN. See the `aid-v-view` skill. To open it, rerun `vmodel_vview.py` with `--serve` and paste the printed `http://127.0.0.1:<port>/v-view.html` into Safari. Leave that terminal running.
    - `index.html`: open it in a browser, no network needed. One tab per project. Diagrams render as SVG offline when a local `mermaid.min.js` is present in `.vmodel/docs/` (optional), else the page shows a built-in SVG V-overview and the Mermaid source. Link to `v-view.html`.
    - `<PROJECT>/requirements.mmd`: requirements diagram (USR, REQ, derives).
    - `<PROJECT>/bdd.mmd`: block definition diagram (CMP blocks with allocated FNC).

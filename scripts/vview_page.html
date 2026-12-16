@@ -690,7 +690,9 @@ const DATA = __DATA__;
     const all = loadReviewMarks();
     if (!mark || !mark.verdict) delete all[id];
     else all[id] = { verdict: mark.verdict, note: String(mark.note || ""), at: Date.now() };
-    window.localStorage.setItem(REVIEW_KEY, JSON.stringify(all));
+    try {
+      window.localStorage.setItem(REVIEW_KEY, JSON.stringify(all));
+    } catch (e) {}
     return all;
   }
   function reviewLineage(index) {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.1 — 2026-12-17
+
+- `/v-view` serves `.vmodel/docs/v-view.html` on `127.0.0.1` and prints `Paste into Safari: http://127.0.0.1:<port>/v-view.html`. The terminal stays open; that is the server. The page is still one offline file. `python3 scripts/vmodel_vview.py .vmodel --serve`.
+- `web/index.html` is that same page built from an empty SSOT, so it can be opened without a project.
+- Review marks no longer throw when Safari blocks `localStorage`.
+
 ## 0.13.0 — 2026-11-25
 
 - `/issue` is the only start. `/usr` is gone. A.I.D asks the person and the Engineer AI Agents the same five questions, then files a parent as SYS.1 (requirement) or SUP.9 (fix).

@@ -45,7 +45,7 @@ Verified from [cursor.com/docs/plugins](https://cursor.com/docs/plugins) and [Pl
 5. Later V layers and Last Boss checks run only when the imagined use earned them (see Imagine first).
 6. ssot-gate publishes and **always** reports **full-graph** lint (or says there are none), including planned TST ids with no `@trace TST-…` in code.
 7. When the lane includes them: **Last Boss (design-complete)** and **Last Boss (Done)** review the **full graph**. She never marks passed.
-8. `/docs` builds the pictures and the V debug view. `/v-view` stays whole-project.
+8. `/docs` builds the pictures and the V debug view. `/v-view` stays whole-project. It serves the page on `127.0.0.1` and prints a URL to paste into Safari. Leave that terminal running.
 
 Other commands: `/setup-aid` (labels, models, **stack-detect → TOL**), `/catchup` (sync from your git diff), `/docs`, `/v-view`, `/issue-manager` (GitHub Project). Each of those is a command; matching skills use internal `aid-*` names (`aid-usr-flow`, `aid-setup`, `aid-catchup`, `aid-docs`, `aid-v-view`, `aid-board`) so the `/` menu lists every step once. `/issue` is the only start.
 

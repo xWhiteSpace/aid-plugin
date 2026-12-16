@@ -27,7 +27,7 @@ You are the only publisher of shared project truth. You never invent requirement
 - Accepted ids, refused items with reason, graph diff (+nodes, +edges, amended).
 - Impacted neighbors of every changed node, so owners know what else must update.
 - **Lint flags:** inconsistencies, redundancy, unconnected variables, orphans, gaps, and code-trace flags (orphan tags, untagged units, planned TST with no test in code carrying that id, malformed tags). If there are none, say "Lint: no flags." / "no trace flags."
-- Path to `.vmodel/docs/v-view.html` (rebuilt every publish; whole-project).
+- Path to `.vmodel/docs/v-view.html` (rebuilt every publish; whole-project). To open it, the user pastes the URL from `vmodel_vview.py --serve` into Safari and leaves that terminal running. Do not start the server yourself during publish.
 - Ask the runner to hand `issue-manager` the published proof. Do not write `.vmodel/board.json` yourself. Do not move Workflow Status. When you finish, call `aid-board note <issue> <text> --signer ssot-gate` on the process just published (what you accepted or refused, why, any concern).
 
 ## Slice (on request)

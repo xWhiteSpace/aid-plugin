@@ -20,7 +20,9 @@ From the project root (Python 3.8+, no packages):
 python3 <plugin>/scripts/vmodel_vview.py .vmodel --code <project-tree>
 ```
 
-`--code` is the tree that contains product source **and** tests (same as lint). Omit it only when there is no source yet. Output: `.vmodel/docs/v-view.html` (self-contained, inline CSS/JS, no network, no CDN). Reads published registries, `graph/edges.json`, lint flags, and `@trace` tags from `--code`.
+To open it, run the same command with `--serve` and leave that terminal running. It prints `Paste into Safari: http://127.0.0.1:<port>/v-view.html`. Hand the user that URL. Do not open a `file://` path and do not use the IDE web browser.
+
+`--code` is the tree that contains product source **and** tests (same as lint). Omit it only when there is no source yet. Output: `.vmodel/docs/v-view.html` (self-contained, inline CSS/JS, no network, no CDN). Reads published registries, `graph/edges.json`, lint flags, and `@trace` tags from `--code`. `--serve` only hosts that file on `127.0.0.1` so Safari can open it.
 
 ## Page contract
 1. **Landing is a V.** Left rail, top to bottom: USR · Requirements (`REQ`) · Functional (`FNC`, `API`) · System (`INT`, `CMP`) · Unit (`UNT`). Coding at the bottom (`z: -120`). Right rail into the same Coding point: Acceptance test · System test · Integration · Unit test. Rails from `railPoints`. Perspective floor (`FLOOR`, `floorGridPath`). A donut and status pills count TST `passed` / `failed` / `skipped` / `not_run`. Empty levels stay empty.
@@ -33,9 +35,9 @@ python3 <plugin>/scripts/vmodel_vview.py .vmodel --code <project-tree>
 
 ## Never
 - Hardcode a product, game, or brand. `PROJECT` comes from the SSOT.
-- Fetch a CDN, require a server, or split the page into extra assets.
+- Fetch a CDN, or split the page into extra assets. The file still renders on its own. `--serve` is only the local URL for Safari.
 - Treat lineage as verification.
 - Copy names or copy from another app's debug page.
 
 ## Done
-Report the path to `v-view.html`, node / edge / `@trace` / lint counts, that landing is the V, and that World is a control. Footer on the page: plan lineage, not proof.
+Report the path to `v-view.html`, the Safari URL when you served it, node / edge / `@trace` / lint counts, that landing is the V, and that World is a control. Footer on the page: plan lineage, not proof. Tell the user the terminal has to stay open.
