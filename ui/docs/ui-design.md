@@ -127,7 +127,7 @@ Not a card grid and not A2A JSON. A React Flow graph (same MIT stack, no JointJS
 
 - Agent node (240×112): **name** (subtitle 16/600), **role** (engineer id, caption), **department** (caption muted), **deliverable kinds** as USR/REQ/FNC/CMP/UNT/TST pills (letters + colour bar, not colour-only). Hire/Edit/Delete use `engineerId`, not the displayed role string.
 - Department and root nodes (caption/subtitle) with hierarchy **edges** (root → department → agent).
-- Layout is a wrapping cluster grid at zoom 1 so names stay ≥13px on screen. Pan/zoom available; fitView maxZoom 1.
+- Layout is a row-major cluster grid (3 department columns, agents stacked only under their department). Nodes do not overlap. fitView minZoom 0.85 so body text stays ≥13px; pan to see the rest.
 - Hire: toolbar + empty state. Edit: double-click agent or node Edit. Delete: node Delete on hired agents only (plugin agents disabled with reason). Ribbon Hire/Edit/Delete still open the same dialogs. Selected agent is `aria-selected` plus accent outline.
 - Empty: “No engineers. Hire one to extend the plugin team.” Loading: skeleton in the pane. Error: banner + Retry.
 

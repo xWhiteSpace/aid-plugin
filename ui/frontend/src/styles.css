@@ -322,6 +322,7 @@ button { cursor: pointer; }
 }
 .team-root, .team-dept {
   width: 160px;
+  height: 44px;
   min-height: 44px;
   font-size: var(--subtitle);
   line-height: 24px;
@@ -335,11 +336,13 @@ button { cursor: pointer; }
 .team-dept { width: 200px; font-size: var(--body); line-height: 20px; }
 .team-agent {
   width: 240px;
-  min-height: 112px;
+  height: 168px;
+  min-height: 168px;
   display: flex;
   flex-direction: column;
   gap: var(--s1);
   text-align: left;
+  overflow: hidden;
 }
 .team-agent-name { font-size: var(--subtitle); line-height: 24px; font-weight: 600; }
 .team-agent-role, .team-agent-dept {
@@ -527,6 +530,30 @@ button { cursor: pointer; }
   padding: var(--s2);
   min-height: var(--s6);
   background: var(--bg-pane);
+}
+fieldset.field {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+}
+fieldset.field legend {
+  width: 100%;
+  font-size: var(--caption);
+  line-height: 16px;
+  font-weight: 600;
+}
+fieldset.field label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  font-weight: 400;
+}
+fieldset.field input[type="checkbox"] {
+  width: auto;
+  min-width: var(--s4);
+  min-height: var(--s4);
+  padding: 0;
 }
 .modal-actions { display: flex; justify-content: flex-end; gap: var(--s2); margin-top: var(--s4); }
 .sr-only {

@@ -116,12 +116,13 @@ function TeamCanvas({
     () =>
       base.nodes.map((node) => {
         if (node.type !== "teamAgent") {
-          return { ...node, selected: false };
+          return { ...node, selected: false, zIndex: 2 };
         }
         const data = node.data as TeamAgentData;
         return {
           ...node,
           selected: data.engineerId === selectedId,
+          zIndex: 2,
           data: { ...data, onEdit, onDelete },
         };
       }),
@@ -131,17 +132,17 @@ function TeamCanvas({
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
-      void fitView({ padding: 0.12, maxZoom: 1 });
+      void fitView({ padding: 0.08, minZoom: 0.85, maxZoom: 1 });
     });
     const onResize = () => {
-      void fitView({ padding: 0.12, maxZoom: 1 });
+      void fitView({ padding: 0.08, minZoom: 0.85, maxZoom: 1 });
     };
     window.addEventListener("resize", onResize);
     return () => {
       window.cancelAnimationFrame(frame);
       window.removeEventListener("resize", onResize);
     };
-  }, [fitView, flowNodes, base.edges]);
+  }, [fitView, org, engineers]);
 
   const onNodeClick: NodeMouseHandler = (_event, node) => {
     if (node.type !== "teamAgent") return;
@@ -158,16 +159,18 @@ function TeamCanvas({
   return (
     <ReactFlow
       nodes={flowNodes}
-      edges={base.edges}
+      edges={base.edges.map((edge) => ({ ...edge, type: "smoothstep", zIndex: 0 }))}
       nodeTypes={nodeTypes}
       onNodeClick={onNodeClick}
       onNodeDoubleClick={onNodeDoubleClick}
       fitView
-      fitViewOptions={{ padding: 0.12, maxZoom: 1 }}
-      minZoom={0.35}
-      maxZoom={1.5}
+      fitViewOptions={{ padding: 0.08, minZoom: 0.85, maxZoom: 1 }}
+      minZoom={0.85}
+      maxZoom={1.25}
       proOptions={{ hideAttribution: true }}
       nodesDraggable={false}
+      nodesConnectable={false}
+      panOnScroll
     >
       <Background />
       <Controls />

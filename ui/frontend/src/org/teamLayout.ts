@@ -2,15 +2,16 @@ import type { Edge, Node } from "@xyflow/react";
 import type { Engineer, OrgNode, VKind } from "../types";
 
 export const AGENT_W = 240;
-export const AGENT_H = 112;
+export const AGENT_H = 168;
 export const DEPT_W = 200;
 export const DEPT_H = 44;
 export const ROOT_W = 160;
 export const ROOT_H = 44;
 export const COLS = 3;
 export const GAP_X = 32;
-export const GAP_Y = 24;
-export const AGENT_GAP = 16;
+export const GAP_Y = 32;
+export const AGENT_GAP = 24;
+export const COL_W = AGENT_W + GAP_X;
 
 export type TeamAgentData = {
   engineerId: string;
@@ -88,57 +89,76 @@ export function teamToFlow(
     });
   }
 
-  const colHeights: number[] = Array(COLS).fill(0);
   const nodes: TeamFlowNode[] = [];
   const edges: Edge[] = [];
+  const cols = Math.min(COLS, Math.max(1, clusters.length));
+  const totalWidth = cols * AGENT_W + (cols - 1) * GAP_X;
 
   if (root) {
-    const totalWidth = COLS * DEPT_W + (COLS - 1) * GAP_X;
     nodes.push({
       id: root.id,
       type: "teamRoot",
       position: { x: Math.max(0, (totalWidth - ROOT_W) / 2), y: 0 },
       data: { label: root.label || "A.I.D" },
+      style: { width: ROOT_W, height: ROOT_H },
     });
   }
 
-  const top = ROOT_H + GAP_Y;
-  for (const cluster of clusters) {
-    const col = colHeights.indexOf(Math.min(...colHeights));
-    const x = col * (DEPT_W + GAP_X);
-    const y = top + colHeights[col];
-    nodes.push({
-      id: cluster.dept.id,
-      type: "teamDept",
-      position: { x, y },
-      data: { label: cluster.dept.label },
-    });
-    if (root) {
-      edges.push({ id: `${root.id}-${cluster.dept.id}`, source: root.id, target: cluster.dept.id });
-    }
-    cluster.agents.forEach((agent, index) => {
-      const eng = agent.engineerId ? engineersById.get(agent.engineerId) : undefined;
-      const ax = x - (AGENT_W - DEPT_W) / 2;
-      const ay = y + DEPT_H + AGENT_GAP + index * (AGENT_H + AGENT_GAP);
+  let rowY = ROOT_H + GAP_Y;
+  for (let start = 0; start < clusters.length; start += COLS) {
+    const row = clusters.slice(start, start + COLS);
+    const maxAgents = Math.max(0, ...row.map((cluster) => cluster.agents.length));
+    row.forEach((cluster, col) => {
+      const ax = col * COL_W;
+      const dx = ax + (AGENT_W - DEPT_W) / 2;
       nodes.push({
-        id: agent.id,
-        type: "teamAgent",
-        position: { x: ax, y: ay },
-        data: {
-          engineerId: eng?.id || agent.engineerId || "",
-          name: eng?.name || agent.label,
-          role: eng?.id || agent.engineerId || agent.label,
-          department: cluster.dept.label,
-          kinds: (eng?.kinds || agent.kinds || []) as VKind[],
-          source: eng?.source || "plugin",
-          hired: eng?.source === "hired",
-        },
+        id: cluster.dept.id,
+        type: "teamDept",
+        position: { x: dx, y: rowY },
+        data: { label: cluster.dept.label },
+        style: { width: DEPT_W, height: DEPT_H },
       });
-      edges.push({ id: `${cluster.dept.id}-${agent.id}`, source: cluster.dept.id, target: agent.id });
+      if (root) {
+        edges.push({ id: `${root.id}-${cluster.dept.id}`, source: root.id, target: cluster.dept.id });
+      }
+      cluster.agents.forEach((agent, index) => {
+        const eng = agent.engineerId ? engineersById.get(agent.engineerId) : undefined;
+        nodes.push({
+          id: agent.id,
+          type: "teamAgent",
+          position: { x: ax, y: rowY + DEPT_H + AGENT_GAP + index * (AGENT_H + AGENT_GAP) },
+          data: {
+            engineerId: eng?.id || agent.engineerId || "",
+            name: eng?.name || agent.label,
+            role: eng?.id || agent.engineerId || agent.label,
+            department: cluster.dept.label,
+            kinds: (eng?.kinds || agent.kinds || []) as VKind[],
+            source: eng?.source || "plugin",
+            hired: eng?.source === "hired",
+          },
+          style: { width: AGENT_W, height: AGENT_H },
+        });
+        edges.push({ id: `${cluster.dept.id}-${agent.id}`, source: cluster.dept.id, target: agent.id });
+      });
     });
-    const stack = DEPT_H + AGENT_GAP + cluster.agents.length * (AGENT_H + AGENT_GAP) + GAP_Y;
-    colHeights[col] += stack;
+    rowY += DEPT_H + AGENT_GAP + maxAgents * (AGENT_H + AGENT_GAP) + GAP_Y;
   }
 
   return { nodes, edges };
+}
+
+export function nodeBox(node: TeamFlowNode): { x: number; y: number; w: number; h: number } {
+  const w =
+    node.type === "teamAgent" ? AGENT_W : node.type === "teamDept" ? DEPT_W : ROOT_W;
+  const h =
+    node.type === "teamAgent" ? AGENT_H : node.type === "teamDept" ? DEPT_H : ROOT_H;
+  return { x: node.position.x, y: node.position.y, w, h };
+}
+
+export function boxesOverlap(
+  a: { x: number; y: number; w: number; h: number },
+  b: { x: number; y: number; w: number; h: number },
+  gap = 8,
+): boolean {
+  return a.x < b.x + b.w + gap && a.x + a.w + gap > b.x && a.y < b.y + b.h + gap && a.y + a.h + gap > b.y;
 }
