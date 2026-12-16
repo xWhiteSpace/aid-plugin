@@ -9,6 +9,7 @@
 - Tests: `PYTHONPATH=ui/backend python3 -m unittest discover -s ui/backend/tests`; `cd ui/frontend && npm test && npm run lint`.
 - AI Team center is a React Flow graph (name, role, department, V-model kind on each agent node; hierarchy edges). Hire / Edit / Delete run from the graph. A2A JSON is no longer dumped as a text wall.
 - Loopback bind is `127.0.0.1` and `::1` so Safari `localhost` works; drag-drop uses `text/plain`; layout avoids Chrome-only CSS/APIs.
+- The browser shell uses `react-resizable-panels` Workspace (MIT) for the blocks between the ribbon and the status bar. Tabs drag onto an edge to split, onto a tab list to stack, and separators resize them. Collapse and Full are on each block. The arrangement is stored in `aid-ui-workspace-v1`. Reset layout restores the default.
 
 ## 0.13.0 — 2026-11-25
 

@@ -1,16 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { AiTeam } from "./center/AiTeam";
-import { OrgChart } from "./center/OrgChart";
-import { PreviewPane } from "./center/PreviewPane";
-import { ProjectsBoard } from "./center/ProjectsBoard";
-import { IssuesView, RepoView } from "./center/RepoIssues";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EngineerDialog } from "./dialogs/EngineerDialog";
-import { ChatRail } from "./layout/ChatRail";
-import { LeftNav } from "./layout/LeftNav";
 import { Ribbon } from "./layout/Ribbon";
 import { api } from "./api";
 import type {
-  CenterView,
   ChatMode,
   Engineer,
   Issue,
@@ -21,37 +13,20 @@ import type {
   StatusPayload,
   VKind,
 } from "./types";
+import { AidWorkspace, type WorkspaceHandle } from "./workspace/AidWorkspace";
+import type { PaneId } from "./workspace/panes";
+import { ShellProvider, type ShellState } from "./workspace/shell";
 
-const VIEW_FROM_CMD: Partial<Record<RibbonCommand, CenterView>> = {
-  repository: "repository",
-  issues: "issues",
-  projects: "projects",
-  preview: "preview",
-  team: "team",
-  hierarchy: "hierarchy",
-};
-
-function titles(view: CenterView, stub: boolean): string {
-  const label =
-    view === "repository"
-      ? "Repository"
-      : view === "issues"
-        ? "Issues"
-        : view === "projects"
-          ? "Projects"
-          : view === "preview"
-            ? "Preview"
-            : view === "hierarchy"
-              ? "Hierarchy"
-              : "AI Team";
-  return stub ? `${label} · Stub` : label;
+function paneForCommand(id: RibbonCommand): PaneId | null {
+  if (id === "chat" || id === "plan") return "chat";
+  if (id === "hire" || id === "edit" || id === "delete") return "team";
+  return id;
 }
 
 export function App() {
+  const workspaceRef = useRef<WorkspaceHandle>(null);
   const [status, setStatus] = useState<StatusPayload | null>(null);
   const [command, setCommand] = useState<RibbonCommand>("projects");
-  const [view, setView] = useState<CenterView>("projects");
-  const [chatOpen, setChatOpen] = useState(true);
   const [mode, setMode] = useState<ChatMode>("chat");
   const [dialog, setDialog] = useState<"hire" | "edit" | "delete" | null>(null);
   const [repos, setRepos] = useState<Repo[]>([]);
@@ -117,24 +92,26 @@ export function App() {
   const currentIssue = issues.find((i) => i.number === selectedIssue) || null;
   const stub = status?.github === "stub";
 
+  const focus = useCallback((pane: PaneId) => {
+    workspaceRef.current?.openPane(pane);
+  }, []);
+
   function onCommand(id: RibbonCommand) {
     setCommand(id);
-    if (id === "chat") {
-      setMode("chat");
-      setChatOpen(true);
+    if (id === "chat") setMode("chat");
+    if (id === "plan") setMode("plan");
+    if (id === "hire" || id === "edit" || id === "delete") setDialog(id);
+    const pane = paneForCommand(id);
+    if (pane) focus(pane);
+  }
+
+  function onPaneFocused(pane: PaneId) {
+    if (pane === "github") return;
+    if (pane === "chat") {
+      setCommand((current) => (current === "plan" ? "plan" : "chat"));
       return;
     }
-    if (id === "plan") {
-      setMode("plan");
-      setChatOpen(true);
-      return;
-    }
-    if (id === "hire" || id === "edit" || id === "delete") {
-      setDialog(id);
-      return;
-    }
-    const next = VIEW_FROM_CMD[id];
-    if (next) setView(next);
+    setCommand(pane);
   }
 
   async function refreshEngineers() {
@@ -144,7 +121,7 @@ export function App() {
     setOrg(orgList.nodes);
   }
 
-  async function attachDeliverable(issue: Issue, parentId: string) {
+  const attachDeliverable = useCallback(async (issue: Issue, parentId: string) => {
     const kind = (issue.kind || "USR") as VKind;
     const node: OrgNode = {
       id: `del-${issue.number}`,
@@ -165,7 +142,7 @@ export function App() {
     } finally {
       setSavingOrg(false);
     }
-  }
+  }, [org, owner, repo]);
 
   const statusBits = useMemo(() => {
     if (!status) return "Loading…";
@@ -180,115 +157,92 @@ export function App() {
       .join(" · ");
   }, [status]);
 
+  const shell = useMemo<ShellState>(() => ({
+    stub: !!stub,
+    loading,
+    error,
+    repos,
+    issues,
+    projects,
+    engineers,
+    org,
+    owner,
+    repo,
+    currentRepo,
+    currentProject,
+    currentIssue,
+    selectedIssue,
+    selectedNode,
+    selectedEngineer,
+    mode,
+    pendingRef,
+    savingOrg,
+    onRetry: () => void loadAll(owner, repo),
+    onSelectRepo: (nextOwner, nextRepo) => {
+      setOwner(nextOwner);
+      setRepo(nextRepo);
+      void loadAll(nextOwner, nextRepo);
+      setCommand("repository");
+      focus("repository");
+    },
+    onSelectIssue: (issue) => {
+      setSelectedIssue(issue.number);
+      setCommand("issues");
+      focus("issues");
+    },
+    onSelectProject: (id) => {
+      setProjectId(id);
+      setCommand("projects");
+      focus("projects");
+    },
+    onInsertIssue: (issue) => {
+      setPendingRef(issue);
+      setCommand((current) => (current === "plan" ? "plan" : "chat"));
+      focus("chat");
+    },
+    onOpenIssue: (num) => {
+      setSelectedIssue(num);
+      setCommand("issues");
+      focus("issues");
+    },
+    onMode: (next) => {
+      setMode(next);
+      setCommand(next);
+    },
+    onPendingRefUsed: () => setPendingRef(null),
+    onSelectNode: setSelectedNode,
+    onSelectEngineer: setSelectedEngineer,
+    onHire: () => setDialog("hire"),
+    onEdit: (id) => {
+      setSelectedEngineer(id);
+      setDialog("edit");
+    },
+    onDelete: (id) => {
+      setSelectedEngineer(id);
+      setDialog("delete");
+    },
+    onAttach: (issue, parentId) => void attachDeliverable(issue, parentId),
+  }), [
+    stub, loading, error, repos, issues, projects, engineers, org, owner, repo,
+    currentRepo, currentProject, currentIssue, selectedIssue, selectedNode, selectedEngineer,
+    mode, pendingRef, savingOrg, loadAll, focus, attachDeliverable,
+  ]);
+
   return (
     <div className="shell">
       <Ribbon active={command} onCommand={onCommand} />
-      <LeftNav
-        repos={repos}
-        issues={issues}
-        projects={projects}
-        owner={owner}
-        repo={repo}
-        selectedIssue={selectedIssue}
-        loading={loading}
-        error={error}
-        onRetry={() => void loadAll(owner, repo)}
-        onSelectRepo={(o, n) => {
-          setOwner(o);
-          setRepo(n);
-          void loadAll(o, n);
-          setView("repository");
-          setCommand("repository");
-        }}
-        onSelectIssue={(issue) => {
-          setSelectedIssue(issue.number);
-          setView("issues");
-          setCommand("issues");
-        }}
-        onSelectProject={(id) => {
-          setProjectId(id);
-          setView("projects");
-          setCommand("projects");
-        }}
-        onInsertIssue={(issue) => {
-          setPendingRef(issue);
-          setChatOpen(true);
-        }}
-      />
-      <main className="center" aria-label={titles(view, !!stub)}>
-        <div className="pane-head">
-          <h1 className="center-title">{titles(view, !!stub)}</h1>
-        </div>
-        {loading ? (
-          <div className="pane-loading">
-            <div className="skeleton" />
-            <div className="skeleton" />
-            Loading GitHub…
-          </div>
-        ) : null}
-        {view === "repository" ? <RepoView repo={currentRepo} /> : null}
-        {view === "issues" ? (
-          <IssuesView
-            issues={issues}
-            selected={selectedIssue}
-            onSelect={(issue) => setSelectedIssue(issue.number)}
-          />
-        ) : null}
-        {view === "projects" ? (
-          <ProjectsBoard
-            project={currentProject}
-            onOpenIssue={(num) => {
-              setSelectedIssue(num);
-              setView("issues");
-              setCommand("issues");
-            }}
-          />
-        ) : null}
-        {view === "preview" ? <PreviewPane issue={currentIssue} /> : null}
-        {view === "team" ? (
-          <AiTeam
-            engineers={engineers}
-            org={org}
-            selectedId={selectedEngineer}
-            onSelect={setSelectedEngineer}
-            onHire={() => setDialog("hire")}
-            onEdit={(id) => {
-              setSelectedEngineer(id);
-              setDialog("edit");
-            }}
-            onDelete={(id) => {
-              setSelectedEngineer(id);
-              setDialog("delete");
-            }}
-          />
-        ) : null}
-        {view === "hierarchy" ? (
-          <OrgChart
-            nodes={org}
-            issues={issues}
-            selectedId={selectedNode}
-            onSelect={setSelectedNode}
-            onAttach={attachDeliverable}
-            saving={savingOrg}
-          />
-        ) : null}
-      </main>
-      <ChatRail
-        open={chatOpen}
-        mode={mode}
-        onMode={setMode}
-        engineers={engineers}
-        issues={issues}
-        selectedIssue={selectedIssue}
-        pendingRef={pendingRef}
-        onPendingRefUsed={() => setPendingRef(null)}
-      />
+      <ShellProvider value={shell}>
+        <AidWorkspace ref={workspaceRef} onPaneFocused={onPaneFocused} />
+      </ShellProvider>
       <footer className="status" role="status">
         <span>
           <b>A.I.D</b> {status?.version}
         </span>
         <span>{statusBits}</span>
-        <span>No JointJS+ · No Control Plane Pro</span>
+        <span>Drag a tab onto an edge to split. Full fills the workspace.</span>
+        <button type="button" className="layout-reset" onClick={() => workspaceRef.current?.resetLayout()}>
+          Reset layout
+        </button>
       </footer>
       <EngineerDialog
         mode={dialog}

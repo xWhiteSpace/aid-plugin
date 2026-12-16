@@ -2,23 +2,21 @@
 
 Adept UI-design skill. One shell: ribbon, GitHub nav, center workspace, chat rail. Code must follow this record.
 
-Confirmed stack (user-locked, all-free): TypeScript, React, Vite, `@xyflow/react` + `@dagrejs/dagre` (MIT), Agno AgentOS + A2A Cards (Apache-2.0), GitHub Issues/Projects as source of truth. No JointJS+, no Control Plane Pro, no extra UI kit. Icons are inline SVG. Chat prefers a local Cursor SDK endpoint when `AID_CURSOR_SDK_URL` is set; otherwise the same panel talks to AgentOS / a local stub.
+Confirmed stack (user-locked, all-free): TypeScript, React, Vite, `@xyflow/react` + `@dagrejs/dagre` (MIT), `react-resizable-panels` Workspace (MIT, the dockable layout — do not write a second one), Agno AgentOS + A2A Cards (Apache-2.0), GitHub Issues/Projects as source of truth. No JointJS+, no Control Plane Pro, no component kit. Icons are inline SVG. Chat prefers a local Cursor SDK endpoint when `AID_CURSOR_SDK_URL` is set; otherwise the same panel talks to AgentOS / a local stub.
 
 ## Layout
 
-Four regions, no overlapping chrome except modal dialogs and the narrow-viewport chat overlay.
+Ribbon on top, status on the bottom, and one Workspace between them. The Workspace is `react-resizable-panels`' `Workspace`: tabsets are blocks. Drag a tab onto an edge of another block to split, onto its tab list to stack, and drag the separator to resize. Collapse and Full sit on each block's toolbar. Full covers the other blocks; Restore puts them back. Ctrl+M (keyboard move) moves the focused tab. The arrangement is saved in `localStorage` key `aid-ui-workspace-v1`. Reset layout restores the default. No overlapping chrome except modal dialogs and floating blocks the user tears out.
 
 | Region | Position | Role |
 |---|---|---|
-| Ribbon | Top, full width, 120px | Microsoft-style command bar: 32px icon, 11px name under icon, group label under the cluster. Groups: GitHub, Cursor, AI Team Manager. |
-| Left nav | Below ribbon, 240px | GitHub source-of-truth tree: repository picker, issues list, projects list. Always on; ribbon clicks still change the center. |
-| Center | Remaining width | Primary: Projects board, Preview (chart / image / PDF / HTML), org Hierarchy, AI Team roster, Issues, Repository. One primary view at a time. |
-| Right rail | 320px | Cursor/chat. Composer accepts drag-drop issue refs from the left nav or center. |
-| Status | Bottom, 28px | Live vs stub: GitHub, Agno, A2A, chat adapter. |
+| Ribbon | Top, full width, 120px | Microsoft-style command bar: 32px icon, 11px name under icon, group label under the cluster. Groups: GitHub, Cursor, AI Team Manager. A command focuses that block, or adds the tab back if it was closed. |
+| Workspace | Between ribbon and status, fills the rest | Blocks, not a fixed 3-column grid. Default (wide): GitHub 240px · center tabs · Chat 320px. Default (under 900px, only when nothing is saved): the same three blocks stacked. Center tabs: Projects (selected), Issues, Repository, Preview, Hierarchy, AI Team. GitHub and Chat start collapsible. |
+| Status | Bottom, 28px | Live vs stub: GitHub, Agno, A2A, chat adapter. Reset layout. |
 
-Hidden until needed: Hire / Edit / Delete dialogs; confirm-delete; Preview file picker; left-nav collapse on narrow; chat overlay on narrow.
+Hidden until needed: Hire / Edit / Delete dialogs; confirm-delete; Preview file picker. A closed block comes back from its ribbon command. Side blocks collapse to their tab strip when the window is too narrow.
 
-Primary vs supporting: center is primary. Ribbon commands the center (and engineer CRUD). Left nav supplies GitHub context. Chat is supporting and may cite visible issues.
+Primary vs supporting: the open blocks are the work. Ribbon focuses a block (and engineer CRUD). GitHub supplies source-of-truth context. Chat may cite visible issues. Any block can be resized, stacked, split, collapsed, or expanded to fill the workspace.
 
 Alignment: ribbon groups left-aligned with 8px inner padding and 1px separators. Panes share a 1px border. Density is compact (Office).
 
@@ -35,7 +33,7 @@ Size, weight, position: ribbon icons 32px, command labels 11px/400, group labels
 
 ## Spacing and type scale
 
-Spacing: 4 / 8 / 12 / 16 / 24 / 32 (`--s1` … `--s5`). Ribbon height 120 (icon 32, wrapped command name, group label). Nav 240, rail 320, status 28. Card padding 12, list row 32 tall, dialog padding 24. Ribbon command hit target 76×80.
+Spacing: 4 / 8 / 12 / 16 / 24 / 32 (`--s1` … `--s5`). Ribbon height 120 (icon 32, wrapped command name, group label). Default GitHub block 240px, default Chat block 320px; both are starting sizes inside the Workspace, not fixed columns. Status 28. Card padding 12, list row 32 tall, dialog padding 24. Ribbon command hit target 76×80. Block toolbar buttons are at least 24px.
 
 Type (`Segoe UI`, `system-ui`, sans-serif):
 
@@ -96,7 +94,8 @@ Tab order: ribbon groups left-to-right, then left nav, center, chat (model, mode
 
 - Enter on a ribbon command activates it.
 - Arrow keys move between ribbon commands in a group; Home/End to first/last in the ribbon.
-- Left nav: Up/Down between issues; Enter opens in center.
+- Left nav: Up/Down between issues; Enter opens the Issues block.
+- Workspace tabs: arrow keys move between tabs in a block. Ctrl+M starts moving the focused tab; arrow keys pick the drop target, Enter drops it, Escape cancels. Delete or Backspace closes the focused tab.
 - Org chart: Tab to a node, Enter selects, Delete on a selected hired role is not global (use ribbon Delete Engineer).
 - Chat: Enter sends, Shift+Enter newline. Drop or button inserts `#123` refs. Voice: Space on Mic starts/stops; result goes to the composer, never auto-sends.
 - Live region `polite` on status and new assistant messages.
@@ -109,9 +108,9 @@ Do not rely on pointer-only gestures: every drag-drop has an “Insert issue” 
 
 | Width | Layout |
 |---|---|
-| ≥1280 | Ribbon full; nav 240; rail 320; center flex. |
-| 900–1279 | Nav 200; rail 280; ribbon commands keep icon+name, groups scroll-x. |
-| <900 | Nav becomes a top-of-center list (collapsible); chat is an overlay opened by Cursor → Chat; ribbon scrolls horizontally; status wraps. All commands stay reachable. |
+| ≥1280 | Ribbon full. Default workspace: GitHub 240, center flex, Chat 320, side by side. |
+| 900–1279 | Same default arrangement; blocks shrink with the window. Ribbon groups scroll-x. |
+| <900 | First visit (no saved layout): GitHub, center, and Chat stacked. A saved layout is kept; collapsible side blocks collapse when they do not fit. Ribbon scrolls horizontally; status wraps. All commands stay reachable and reopen a closed block. |
 
 ## Cursor / chat
 
