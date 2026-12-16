@@ -1,51 +1,81 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
+  BackgroundVariant,
   Controls,
   Handle,
+  Panel,
   Position,
   ReactFlow,
   ReactFlowProvider,
+  addEdge,
+  applyNodeChanges,
+  reconnectEdge,
+  useEdgesState,
+  useNodesState,
   useReactFlow,
+  type Connection,
+  type Edge,
+  type EdgeChange,
+  type NodeChange,
   type NodeMouseHandler,
   type NodeTypes,
+  type OnReconnect,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { orgToFlow, type FlowOrgNode } from "../org/layout";
-import type { Issue, OrgNode, VKind } from "../types";
+import {
+  applyParent,
+  clearParents,
+  connectionError,
+  inferDirection,
+  mergePositions,
+  orgToFlow,
+  stampPositions,
+  type FlowOrgData,
+  type FlowOrgNode,
+  type RankDir,
+} from "../org/layout";
+import type { Engineer, Issue, OrgNode } from "../types";
 
-function DeptNode({ data, selected }: { data: FlowOrgNode["data"]; selected?: boolean }) {
+function handleEnds(direction: RankDir) {
+  if (direction === "TB") return { target: Position.Top, source: Position.Bottom };
+  return { target: Position.Left, source: Position.Right };
+}
+
+function DeptNode({ data, selected }: { data: FlowOrgData; selected?: boolean }) {
+  const ends = handleEnds(data.direction);
   return (
     <div className={`org-node department${selected ? " selected" : ""}`}>
-      <Handle type="target" position={Position.Left} />
+      <Handle type="target" position={ends.target} />
       {data.label}
-      <Handle type="source" position={Position.Right} />
+      <Handle type="source" position={ends.source} />
     </div>
   );
 }
 
-function RoleNode({ data, selected }: { data: FlowOrgNode["data"]; selected?: boolean }) {
+function RoleNode({ data, selected }: { data: FlowOrgData; selected?: boolean }) {
+  const ends = handleEnds(data.direction);
   return (
     <div className={`org-node role${selected ? " selected" : ""}`}>
-      <Handle type="target" position={Position.Left} />
+      <Handle type="target" position={ends.target} />
       <strong>{data.label}</strong>
-      <div>{data.engineerId}</div>
-      <Handle type="source" position={Position.Right} />
+      <div className="org-meta">{data.description || data.engineerId}</div>
+      <Handle type="source" position={ends.source} />
     </div>
   );
 }
 
-function DeliverableNode({ data, selected }: { data: FlowOrgNode["data"]; selected?: boolean }) {
-  const kind = data.kind as VKind | undefined;
+function DeliverableNode({ data, selected }: { data: FlowOrgData; selected?: boolean }) {
+  const ends = handleEnds(data.direction);
   return (
-    <div className={`org-node deliverable${kind ? ` kind-${kind}` : ""}${selected ? " selected" : ""}`}>
-      <Handle type="target" position={Position.Left} />
-      {kind ? <span className="kind-pill">{kind}</span> : null}
+    <div className={`org-node deliverable${data.kind ? ` kind-${data.kind}` : ""}${selected ? " selected" : ""}`}>
+      <Handle type="target" position={ends.target} />
+      {data.kind ? <span className="kind-pill">{data.kind}</span> : null}
       <div>
         {data.issueNumber ? `#${data.issueNumber} ` : ""}
         {data.label}
       </div>
-      <Handle type="source" position={Position.Right} />
+      <Handle type="source" position={ends.source} />
     </div>
   );
 }
@@ -58,86 +88,330 @@ const nodeTypes = {
 
 type Props = {
   nodes: OrgNode[];
+  engineers?: Engineer[];
   issues: Issue[];
   selectedId?: string | null;
   onSelect: (id: string) => void;
   onAttach: (issue: Issue, parentId: string) => void;
+  onCommit: (nodes: OrgNode[]) => Promise<void>;
   saving?: boolean;
 };
 
+function signature(nodes: OrgNode[]) {
+  return nodes
+    .map((node) => `${node.id}:${node.parentId ?? ""}:${Math.round(node.x ?? 0)}:${Math.round(node.y ?? 0)}`)
+    .join("|");
+}
+
 function ChartCanvas({
-  nodes,
-  selectedId,
-  onSelect,
+  rfNodes,
+  rfEdges,
+  onNodesChange,
+  onEdgesChange,
+  onConnect,
+  onReconnect,
+  isValidConnection,
+  onNodeDragStop,
+  onNodeClick,
+  fitGeneration,
+  direction,
+  onDirection,
+  notice,
+  saving,
+  empty,
 }: {
-  nodes: OrgNode[];
-  selectedId?: string | null;
-  onSelect: (id: string) => void;
+  rfNodes: FlowOrgNode[];
+  rfEdges: Edge[];
+  onNodesChange: (changes: NodeChange<FlowOrgNode>[]) => void;
+  onEdgesChange: ReturnType<typeof useEdgesState>[2];
+  onConnect: (connection: Connection) => void;
+  onReconnect: OnReconnect;
+  isValidConnection: (connection: Connection | Edge) => boolean;
+  onNodeDragStop: () => void;
+  onNodeClick: NodeMouseHandler;
+  fitGeneration: number;
+  direction: RankDir;
+  onDirection: (direction: RankDir) => void;
+  notice: string | null;
+  saving?: boolean;
+  empty: boolean;
 }) {
-  const flow = useMemo(() => orgToFlow(nodes), [nodes]);
   const { fitView } = useReactFlow();
 
   useEffect(() => {
+    if (!rfNodes.length) return;
     const frame = window.requestAnimationFrame(() => {
-      void fitView({ padding: 0.12, maxZoom: 1 });
+      void fitView({ padding: 0.16, maxZoom: 1 });
     });
-    const onResize = () => {
-      void fitView({ padding: 0.12, maxZoom: 1 });
-    };
-    window.addEventListener("resize", onResize);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener("resize", onResize);
-    };
-  }, [fitView, flow.nodes, flow.edges]);
-
-  const onNodeClick: NodeMouseHandler = (_e, node) => {
-    onSelect(node.id);
-  };
+    return () => window.cancelAnimationFrame(frame);
+  }, [fitGeneration, fitView, rfNodes.length]);
 
   return (
     <ReactFlow
-      nodes={flow.nodes.map((n) => ({ ...n, selected: n.id === selectedId }))}
-      edges={flow.edges}
+      nodes={rfNodes}
+      edges={rfEdges}
       nodeTypes={nodeTypes}
+      onNodesChange={onNodesChange}
+      onEdgesChange={onEdgesChange}
+      onConnect={onConnect}
+      onReconnect={onReconnect}
+      onNodeDragStop={onNodeDragStop}
       onNodeClick={onNodeClick}
+      isValidConnection={isValidConnection}
       fitView
-      fitViewOptions={{ padding: 0.12, maxZoom: 1 }}
-      minZoom={0.2}
-      maxZoom={1.5}
+      fitViewOptions={{ padding: 0.16, maxZoom: 1 }}
+      minZoom={0.15}
+      maxZoom={2}
+      nodesDraggable
+      nodesConnectable
+      edgesReconnectable
+      edgesFocusable
+      elementsSelectable
+      panOnScroll
+      deleteKeyCode={["Backspace", "Delete"]}
+      connectionRadius={32}
+      connectionLineStyle={{ stroke: "#0a5ea8", strokeWidth: 1.5 }}
       proOptions={{ hideAttribution: true }}
+      aria-label="Hierarchy chart"
     >
-      <Background />
-      <Controls />
+      <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} color="#b5b5b5" />
+      <Controls showInteractive={false} />
+      <Panel position="top-left" className="chart-panel">
+        <div className="seg" role="group" aria-label="Hierarchy direction">
+          <button type="button" aria-pressed={direction === "TB"} onClick={() => onDirection("TB")}>
+            Top to bottom
+          </button>
+          <button type="button" aria-pressed={direction === "LR"} onClick={() => onDirection("LR")}>
+            Left to right
+          </button>
+        </div>
+        <span className="chart-hint">Drag a handle to rewire. Select a line and press Delete to disconnect. Drag a card to place it.</span>
+        {saving ? <span className="chart-hint">Saving…</span> : null}
+        {notice ? (
+          <span className="chart-alert" role="alert">
+            {notice}
+          </span>
+        ) : null}
+        {empty ? <span className="chart-hint">Hire an engineer or load GitHub issues to fill the chart.</span> : null}
+      </Panel>
     </ReactFlow>
   );
 }
 
-export function OrgChart({ nodes, issues, selectedId, onSelect, onAttach, saving }: Props) {
-  const selected = nodes.find((n) => n.id === selectedId);
+export function OrgChart({
+  nodes,
+  engineers = [],
+  issues,
+  selectedId,
+  onSelect,
+  onAttach,
+  onCommit,
+  saving,
+}: Props) {
+  const [direction, setDirection] = useState<RankDir>(() => inferDirection(nodes) ?? "TB");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [fitGeneration, setFitGeneration] = useState(0);
+  const [restoreTick, setRestoreTick] = useState(0);
+  const [rfNodes, setRfNodes] = useNodesState<FlowOrgNode>([]);
+  const [rfEdges, setRfEdges, onEdgesChange] = useEdgesState<Edge>([]);
+  const positions = useRef(new Map<string, { x: number; y: number }>());
+  const draftRef = useRef(nodes);
+  const savedSig = useRef("");
+  const dirtyLayout = useRef(false);
+  const onCommitRef = useRef(onCommit);
+  const selectedRef = useRef(selectedId);
+  const saveTimer = useRef<number | null>(null);
+  const descriptionsRef = useRef<Record<string, string>>({});
+  onCommitRef.current = onCommit;
+  selectedRef.current = selectedId;
+  descriptionsRef.current = Object.fromEntries(engineers.map((eng) => [eng.id, eng.description]));
 
-  if (!nodes.length) {
-    return <p className="pane-empty">Hire an engineer or load GitHub issues.</p>;
+  const structureKey = useMemo(
+    () => nodes.map((node) => `${node.id}:${node.parentId ?? ""}:${node.type}:${node.label}:${node.kind ?? ""}:${node.issueNumber ?? ""}`).join("|"),
+    [nodes],
+  );
+  const descriptionKey = useMemo(
+    () => engineers.map((eng) => `${eng.id}:${eng.description}`).join("|"),
+    [engineers],
+  );
+  const selected = nodes.find((node) => node.id === selectedId);
+
+  useEffect(() => {
+    draftRef.current = nodes;
+    savedSig.current = signature(nodes);
+  }, [nodes]);
+
+  useEffect(() => {
+    const source = draftRef.current;
+    const keep = !dirtyLayout.current && (positions.current.size > 0 || source.some((node) => typeof node.x === "number"));
+    const flow = orgToFlow(source, direction, descriptionsRef.current);
+    const merged = mergePositions(flow.nodes, source, direction, positions.current, keep);
+    const nextPositions = new Map<string, { x: number; y: number }>();
+    for (const node of merged) nextPositions.set(node.id, node.position);
+    positions.current = nextPositions;
+    setRfNodes(merged.map((node) => ({ ...node, selected: node.id === selectedRef.current })));
+    setRfEdges(flow.edges);
+    if (!dirtyLayout.current) return;
+    dirtyLayout.current = false;
+    const stamped = stampPositions(source, nextPositions);
+    void persist(stamped);
+  }, [structureKey, direction, descriptionKey, restoreTick, setRfNodes, setRfEdges]);
+
+  useEffect(() => {
+    setRfNodes((current) => current.map((node) => ({ ...node, selected: node.id === selectedId })));
+  }, [selectedId, setRfNodes]);
+
+  useEffect(() => {
+    if (!nodes.length) return;
+    setFitGeneration((current) => (current === 0 ? 1 : current));
+  }, [nodes.length]);
+
+  async function persist(next: OrgNode[]) {
+    if (saveTimer.current) {
+      window.clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    if (signature(next) === savedSig.current) return;
+    const previous = draftRef.current;
+    draftRef.current = next;
+    try {
+      await onCommitRef.current(next);
+      setNotice(null);
+    } catch (err) {
+      draftRef.current = previous;
+      setNotice(err instanceof Error ? err.message : "Could not save hierarchy");
+      setRestoreTick((tick) => tick + 1);
+    }
+  }
+
+  function queueSave() {
+    if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => {
+      saveTimer.current = null;
+      void persist(stampPositions(draftRef.current, positions.current));
+    }, 350);
+  }
+
+  function onNodesChange(changes: NodeChange<FlowOrgNode>[]) {
+    setRfNodes((current) => applyNodeChanges(changes, current));
+    for (const change of changes) {
+      if (change.type === "position" && change.position) positions.current.set(change.id, change.position);
+    }
+  }
+
+  function onChartEdgesChange(changes: EdgeChange<Edge>[]) {
+    const removed = new Set(changes.filter((change) => change.type === "remove").map((change) => change.id));
+    const dropped = rfEdges.filter((edge) => removed.has(edge.id)).map((edge) => edge.target);
+    onEdgesChange(changes);
+    if (!dropped.length) return;
+    void persist(stampPositions(clearParents(draftRef.current, dropped), positions.current));
+  }
+
+  const onNodeClick: NodeMouseHandler = (_event, node) => {
+    onSelect(node.id);
+  };
+
+  function rememberConnection(parentId: string, childId: string) {
+    const reason = connectionError(draftRef.current, parentId, childId);
+    if (reason) {
+      setNotice(reason);
+      return;
+    }
+    const next = stampPositions(applyParent(draftRef.current, parentId, childId), positions.current);
+    setNotice(null);
+    void persist(next);
+  }
+
+  function onConnect(connection: Connection) {
+    if (!connection.source || !connection.target) return;
+    const reason = connectionError(draftRef.current, connection.source, connection.target);
+    if (reason) {
+      setNotice(reason);
+      return;
+    }
+    setRfEdges((edges) => {
+      const withoutOld = edges.filter((edge) => edge.target !== connection.target);
+      return addEdge(
+        {
+          ...connection,
+          id: `${connection.source}-${connection.target}`,
+          type: "smoothstep",
+          reconnectable: true,
+          style: { stroke: "#0a5ea8", strokeWidth: 1.5 },
+        },
+        withoutOld,
+      );
+    });
+    rememberConnection(connection.source, connection.target);
+  }
+
+  const onReconnect: OnReconnect = (oldEdge, connection) => {
+    if (!connection.source || !connection.target) return;
+    let base = draftRef.current;
+    if (oldEdge.target !== connection.target) base = clearParents(base, [oldEdge.target]);
+    const reason = connectionError(base, connection.source, connection.target);
+    if (reason) {
+      setNotice(reason);
+      setRestoreTick((tick) => tick + 1);
+      return;
+    }
+    setRfEdges((edges) => reconnectEdge(oldEdge, connection, edges));
+    const next = stampPositions(applyParent(base, connection.source, connection.target), positions.current);
+    setNotice(null);
+    void persist(next);
+  };
+
+  function isValidConnection(connection: Connection | Edge) {
+    if (!connection.source || !connection.target) return false;
+    const reason = connectionError(draftRef.current, connection.source, connection.target);
+    if (reason) {
+      setNotice((current) => (current === reason ? current : reason));
+      return false;
+    }
+    return true;
+  }
+
+  function onDirection(next: RankDir) {
+    if (next === direction) return;
+    dirtyLayout.current = true;
+    setDirection(next);
+    setFitGeneration((current) => current + 1);
   }
 
   return (
-    <div className="pane-body" style={{ display: "flex", flexDirection: "column", minHeight: 0, flex: 1 }}>
+    <div className="pane-body hierarchy-pane">
       <div className="chart">
         <ReactFlowProvider>
-          <ChartCanvas nodes={nodes} selectedId={selectedId} onSelect={onSelect} />
+          <ChartCanvas
+            rfNodes={rfNodes}
+            rfEdges={rfEdges}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onChartEdgesChange}
+            onConnect={onConnect}
+            onReconnect={onReconnect}
+            isValidConnection={isValidConnection}
+            onNodeDragStop={queueSave}
+            onNodeClick={onNodeClick}
+            fitGeneration={fitGeneration}
+            direction={direction}
+            onDirection={onDirection}
+            notice={notice}
+            saving={saving}
+            empty={!nodes.length}
+          />
         </ReactFlowProvider>
       </div>
-      <div className="composer-row" style={{ marginTop: 12 }}>
+      <div className="composer-row chart-attach">
         <label htmlFor="attach-issue">Attach deliverable to selected role</label>
         <select
           id="attach-issue"
           disabled={!selected || selected.type !== "role" || saving}
           defaultValue=""
-          onChange={(e) => {
-            const num = Number(e.target.value);
-            const issue = issues.find((i) => i.number === num);
+          onChange={(event) => {
+            const num = Number(event.target.value);
+            const issue = issues.find((item) => item.number === num);
             if (issue && selected) onAttach(issue, selected.id);
-            e.target.value = "";
+            event.target.value = "";
           }}
         >
           <option value="">Insert issue as USR/REQ/FNC/CMP/UNT/TST</option>

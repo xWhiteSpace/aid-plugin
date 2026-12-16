@@ -29,7 +29,7 @@ Alignment: ribbon groups left-aligned with 8px inner padding and 1px separators.
 3. Selected GitHub issue in the left nav and issue chips in chat.
 4. Status text and muted group labels.
 
-One primary action per view: Projects → open issue; Hierarchy → select node; AI Team → Hire Engineer; Chat → Send; Preview → Open file.
+One primary action per view: Projects → open issue; Hierarchy → rewire or place a node; AI Team → Hire Engineer; Chat → Send; Preview → Open file.
 
 Size, weight, position: ribbon icons 32px, command labels 11px/400, group labels 11px/600. Center title 20px/600. Body 13px/400. Status 11px.
 
@@ -119,4 +119,4 @@ Composer, thread, Plan/Chat toggle, model select, mic (Web Speech API, free), sp
 
 ## Org / hierarchy
 
-React Flow + Dagre, rankdir TB. Department = group node; role = engineer node (plugin `agents/*.md` or hired); reporting = single parent edge; deliverable = child tagged with GitHub issue number + V-model kind (USR, REQ, FNC, CMP, UNT, TST). GitHub Issues/Projects remain source of truth; local `.aid/org.json` is the offline cache.
+React Flow + Dagre on an infinite dotted grid. The view toggle lays the same tree top to bottom or left to right. Department = group node; role = engineer node (plugin `agents/*.md` or hired); reporting = one parent edge, rewired live by dragging a handle or dragging the edge onto a new node; Delete on a selected edge disconnects it. A deliverable hangs off a role and is tagged with a GitHub issue number + V-model kind (USR, REQ, FNC, CMP, UNT, TST). Dragged positions are saved with the tree. GitHub Issues/Projects remain source of truth; local `.aid/org.json` is the offline cache.
