@@ -21,7 +21,6 @@ function speechEngine(): (new () => Recog) | null {
 }
 
 type Props = {
-  open: boolean;
   mode: ChatMode;
   onMode: (mode: ChatMode) => void;
   engineers: Engineer[];
@@ -32,7 +31,6 @@ type Props = {
 };
 
 export function ChatRail({
-  open,
   mode,
   onMode,
   engineers,
@@ -152,7 +150,7 @@ export function ChatRail({
   const visible = issues.slice(0, 8);
 
   return (
-    <aside className="rail" data-open={open} aria-label="Cursor chat">
+    <aside className="rail" aria-label="Cursor chat">
       <div className="pane-head">
         <h2>Cursor</h2>
       </div>
