@@ -65,7 +65,7 @@ Other commands: `/setup-aid` (labels, models, **stack-detect → TOL**), `/catch
 - **One `@trace` per unit** and a published `coded_in` edge (UNT→file). **See connections** walks 1-hop at a time (`uses`/TOL hidden unless shown).
 - **Issue Manager** (gate-adjacent) runs the GitHub Project and empties Backlog. SSOT stays the source of truth. Only the Issue Manager moves Workflow Status.
 
-Python 3.8+, no packages.
+Existing SSOT scripts stay Python 3.8+, no packages. The local web UI under `ui/` uses React + Agno AgentOS (see below).
 
 ## Imagine first
 
@@ -99,8 +99,34 @@ Agents do not ingest the whole SSOT on every stage. That is what kept a single R
 plugin.json                  # Agent Plugins companion
 agents/                      # req-guardian, ssot-gate, tools-manager, adept, last-boss, issue-manager, …
 skills/                      # aid-usr-flow, aid-setup, aid-ssot-slice, aid-board, aid-curiosity-imagination, stack-detect, ui-design, aid-v-view, reverse-engineer-*, …
-commands/                    # /issue /issue-manager /catchup /docs /setup-aid /v-view
+commands/                    # /issue /issue-manager /catchup /docs /setup-aid /v-view /aid-ui
 rules/                       # always-on V-model core
 scripts/                     # vmodel_docs.py, vmodel_lint.py, vmodel_vview.py, vmodel_slice.py, vmodel_board.py
 references/vmodel-schema.md  # .vmodel/ schema
+ui/                          # local web UI (Agno AgentOS + A2A + React Flow)
 ```
+
+## Local web UI (`/aid-ui`)
+
+A local browser shell for the A.I.D team. GitHub Issues and Projects are the source of truth. Agent runtime is **Agno AgentOS** on localhost (Apache-2.0). Interop is **A2A Agent Cards**. The org / department / role / deliverable diagram is **React Flow + Dagre** (MIT). This does **not** use JointJS+ or Agno Control Plane Pro.
+
+```bash
+cd ui/frontend && npm install && npm run build
+pip install -r ui/backend/requirements.txt
+python3 ui/run.py
+```
+
+Open http://127.0.0.1:7777 (or `cd ui/frontend && npm run dev` on port 5173 while the API runs on 7777).
+
+| Layer | Live when | Otherwise |
+|---|---|---|
+| GitHub Issues/Projects | `GITHUB_TOKEN` or `gh auth` | Demo stub repo/issues/board (`AID_GITHUB_STUB=1` forces stub) |
+| Hierarchy SoT | Token: `[AID] Hierarchy` issue | `.aid/org.json` cache / default from `agents/*.md` |
+| Agno AgentOS | `agno` installed | API + A2A still served by FastAPI |
+| Agent runs | `AID_MODEL` (and provider key) | Chat stub names the missing adapter |
+| Cursor SDK chat | `AID_CURSOR_SDK_URL` | Same chat panel, Agno then stub |
+| Voice | Browser Speech Recognition / speechSynthesis | Mic disabled |
+
+Ribbon groups: **GitHub** (Repository, Issues, Projects, Preview), **Cursor** (Chat, Plan), **AI Team Manager** (AI Team, Hire Engineer, Edit Engineer, Delete Engineer, Hierarchy). Left nav is GitHub. Center is the ribbon target. Right rail is chat and can cite visible issues (`#N`). Plugin identity is `agents/*.md`; hired engineers live in `.aid/engineers/`. Deliverable kinds: USR, REQ, FNC, CMP, UNT, TST.
+
+UI design (before code): `ui/docs/ui-design.md`. Frontend tests/lint: `cd ui/frontend && npm test && npm run lint`. Backend: `PYTHONPATH=ui/backend python3 -m unittest discover -s ui/backend/tests`.

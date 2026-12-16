@@ -1,0 +1,258 @@
+from __future__ import annotations
+
+import os
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from aid_ui import PLUGIN_VERSION, VMODEL_KINDS
+from aid_ui.a2a import agent_card, completed_task, jsonrpc_error, message_text, team_card
+from aid_ui.catalog import delete_engineer, edit_engineer, get_engineer, hire_engineer, list_engineers
+from aid_ui.github import GitHubClient, default_repo
+from aid_ui.org import default_org, load_org_cache, save_org_cache, validate_org
+from aid_ui.paths import frontend_dist
+from aid_ui.runtime import complete_chat, status_payload, try_agentos
+
+
+class HireBody(BaseModel):
+    id: str = ""
+    name: str
+    description: str = ""
+    instructions: str = ""
+    kinds: list[str] = Field(default_factory=list)
+    cloneOf: str | None = None
+
+
+class EditBody(BaseModel):
+    name: str | None = None
+    description: str | None = None
+    instructions: str | None = None
+    kinds: list[str] | None = None
+
+
+class ChatBody(BaseModel):
+    message: str
+    mode: str = "chat"
+    model: str | None = None
+    agentId: str | None = None
+    issueRefs: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class OrgBody(BaseModel):
+    nodes: list[dict[str, Any]]
+    source: str | None = None
+
+
+def public_base(request: Request) -> str:
+    override = (os.environ.get("AID_PUBLIC_URL") or "").strip()
+    if override:
+        return override.rstrip("/")
+    return str(request.base_url).rstrip("/")
+
+
+def create_base_app() -> FastAPI:
+    app = FastAPI(title="A.I.D local UI", version=PLUGIN_VERSION)
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    def gh() -> GitHubClient:
+        return GitHubClient()
+
+    def repo_pair(owner: str | None, repo: str | None) -> tuple[str, str]:
+        if owner and repo:
+            return owner, repo
+        return default_repo()
+
+    @app.get("/api/health")
+    def health() -> dict[str, Any]:
+        return {"ok": True, "version": PLUGIN_VERSION}
+
+    @app.get("/api/status")
+    def status() -> dict[str, Any]:
+        client = gh()
+        payload = status_payload(client.live)
+        owner, name = default_repo()
+        payload["repo"] = {"owner": owner, "name": name}
+        payload["kinds"] = list(VMODEL_KINDS)
+        payload["version"] = PLUGIN_VERSION
+        return payload
+
+    @app.get("/api/engineers")
+    def engineers() -> dict[str, Any]:
+        return {"engineers": list_engineers()}
+
+    @app.post("/api/engineers")
+    def hire(body: HireBody) -> dict[str, Any]:
+        try:
+            rec = hire_engineer(body.model_dump())
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return rec
+
+    @app.patch("/api/engineers/{agent_id}")
+    def edit(agent_id: str, body: EditBody) -> dict[str, Any]:
+        try:
+            return edit_engineer(agent_id, body.model_dump(exclude_unset=True))
+        except KeyError as exc:
+            raise HTTPException(404, "engineer not found") from exc
+
+    @app.delete("/api/engineers/{agent_id}")
+    def remove(agent_id: str) -> dict[str, Any]:
+        try:
+            delete_engineer(agent_id)
+        except KeyError as exc:
+            raise HTTPException(404, "engineer not found") from exc
+        except PermissionError as exc:
+            raise HTTPException(403, str(exc)) from exc
+        return {"ok": True, "id": agent_id}
+
+    @app.get("/api/github/repos")
+    def repos() -> dict[str, Any]:
+        client = gh()
+        return {"live": client.live, "repos": client.repos()}
+
+    @app.get("/api/github/issues")
+    def issues(owner: str | None = None, repo: str | None = None) -> dict[str, Any]:
+        client = gh()
+        o, r = repo_pair(owner, repo)
+        return {"live": client.live, "owner": o, "repo": r, "issues": client.issues(o, r)}
+
+    @app.get("/api/github/projects")
+    def projects(owner: str | None = None, repo: str | None = None) -> dict[str, Any]:
+        client = gh()
+        o, r = repo_pair(owner, repo)
+        return {"live": client.live, "owner": o, "repo": r, "projects": client.projects(o, r)}
+
+    @app.get("/api/org")
+    def get_org(owner: str | None = None, repo: str | None = None) -> dict[str, Any]:
+        client = gh()
+        o, r = repo_pair(owner, repo)
+        if client.live:
+            remote = client.load_hierarchy_issue(o, r)
+            if remote:
+                save_org_cache(remote)
+                return {"live": True, **remote}
+        cached = load_org_cache()
+        if cached:
+            return {"live": client.live, **cached}
+        data = default_org()
+        return {"live": client.live, **data}
+
+    @app.put("/api/org")
+    def put_org(body: OrgBody, owner: str | None = None, repo: str | None = None) -> dict[str, Any]:
+        client = gh()
+        o, r = repo_pair(owner, repo)
+        try:
+            clean = validate_org(body.model_dump())
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        saved = save_org_cache(clean)
+        if client.live:
+            try:
+                saved = client.save_hierarchy_issue(o, r, saved)
+                save_org_cache(saved)
+            except Exception as exc:
+                saved["githubError"] = str(exc)
+        return {"live": client.live, **saved}
+
+    @app.post("/api/chat")
+    def chat(body: ChatBody) -> dict[str, Any]:
+        engineer = get_engineer(body.agentId or "req-guardian") or {
+            "id": "aid",
+            "name": "A.I.D",
+            "instructions": "You are the A.I.D team coordinator.",
+            "kinds": list(VMODEL_KINDS),
+        }
+        mode = body.mode if body.mode in ("chat", "plan") else "chat"
+        return complete_chat(body.message, mode, body.issueRefs, engineer, body.model)
+
+    @app.get("/.well-known/agent-card.json")
+    def well_known(request: Request) -> dict[str, Any]:
+        return team_card(list_engineers(), public_base(request))
+
+    @app.get("/a2a/teams/aid-team/.well-known/agent-card.json")
+    def team_well_known(request: Request) -> dict[str, Any]:
+        return team_card(list_engineers(), public_base(request))
+
+    @app.get("/a2a/agents/{agent_id}/.well-known/agent-card.json")
+    def agent_well_known(agent_id: str, request: Request) -> dict[str, Any]:
+        engineer = get_engineer(agent_id)
+        if engineer is None:
+            raise HTTPException(404, "agent not found")
+        return agent_card(engineer, public_base(request))
+
+    @app.post("/a2a/agents/{agent_id}")
+    def a2a_send(agent_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        req_id = payload.get("id")
+        method = payload.get("method") or ""
+        engineer = get_engineer(agent_id)
+        if engineer is None:
+            return jsonrpc_error(req_id, -32004, "agent not found")
+        if method not in ("SendMessage", "message/send", "tasks/send"):
+            return jsonrpc_error(req_id, -32601, "method not found")
+        params = payload.get("params") or {}
+        text = message_text(params if isinstance(params, dict) else {})
+        result = complete_chat(text, "chat", [], engineer, None)
+        return completed_task(result["content"], req_id)
+
+    @app.post("/a2a/teams/aid-team")
+    def a2a_team(payload: dict[str, Any]) -> dict[str, Any]:
+        req_id = payload.get("id")
+        method = payload.get("method") or ""
+        if method not in ("SendMessage", "message/send", "tasks/send"):
+            return jsonrpc_error(req_id, -32601, "method not found")
+        params = payload.get("params") or {}
+        text = message_text(params if isinstance(params, dict) else {})
+        engineer = get_engineer("req-guardian") or {
+            "id": "aid-team",
+            "name": "A.I.D",
+            "instructions": "Coordinate the A.I.D team.",
+        }
+        result = complete_chat(text, "chat", [], engineer, None)
+        return completed_task(result["content"], req_id)
+
+    dist = frontend_dist()
+    index = dist / "index.html"
+    assets = dist / "assets"
+
+    @app.get("/")
+    def spa_index() -> Any:
+        if index.is_file():
+            return FileResponse(index)
+        return HTMLResponse(
+            "<!doctype html><html><body><p>A.I.D UI is not built. "
+            "Run <code>npm install && npm run build</code> in <code>ui/frontend</code> "
+            "or <code>npm run dev</code> on port 5173.</p></body></html>"
+        )
+
+    if assets.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(assets)), name="assets")
+    return app
+
+
+def create_app() -> FastAPI:
+    app = create_base_app()
+    return try_agentos(app)
+
+
+app = create_app()
+
+
+def main() -> None:
+    import uvicorn
+    host = os.environ.get("AID_UI_HOST", "127.0.0.1")
+    port = int(os.environ.get("AID_UI_PORT", "7777"))
+    uvicorn.run("aid_ui.server:app", host=host, port=port, factory=False)
+
+
+if __name__ == "__main__":
+    main()

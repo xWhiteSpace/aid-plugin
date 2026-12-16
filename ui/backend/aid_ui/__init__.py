@@ -1,0 +1,2 @@
+PLUGIN_VERSION = "0.14.0"
+VMODEL_KINDS = ("USR", "REQ", "FNC", "CMP", "UNT", "TST")

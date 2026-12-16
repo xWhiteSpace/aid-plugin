@@ -1,0 +1,22 @@
+---
+name: aid-ui
+description: Run the local A.I.D web UI (ribbon, GitHub nav, org chart, chat). GitHub Issues/Projects are source of truth. Agno AgentOS + A2A locally. No Control Plane Pro. No JointJS+.
+---
+Start the local A.I.D UI from this plugin.
+
+1. From the plugin root, build the frontend once (or use `npm run dev` in `ui/frontend` on port 5173):
+   ```
+   cd ui/frontend && npm install && npm run build
+   ```
+2. Install Python deps (Agno AgentOS is Apache-2.0; skip hosted Control Plane Pro):
+   ```
+   pip install -r ui/backend/requirements.txt
+   ```
+3. Run:
+   ```
+   python3 ui/run.py
+   ```
+   Open http://127.0.0.1:7777
+4. Optional env: `GITHUB_TOKEN` (live Issues/Projects), `AID_GITHUB_REPO=owner/name`, `AID_MODEL` (Agno runs), `AID_CURSOR_SDK_URL` (right-rail Cursor SDK), `AID_GITHUB_STUB=1` (force demo GitHub).
+
+Identity for plugin agents is `agents/*.md`. Hired engineers persist under `.aid/engineers/`. Hierarchy is React Flow + Dagre, stored as a GitHub issue when a token is present, else `.aid/org.json`.

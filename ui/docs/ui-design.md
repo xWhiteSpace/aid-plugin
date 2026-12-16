@@ -1,0 +1,122 @@
+# Local A.I.D web UI — design record
+
+Adept UI-design skill. One shell: ribbon, GitHub nav, center workspace, chat rail. Code must follow this record.
+
+Confirmed stack (user-locked, all-free): TypeScript, React, Vite, `@xyflow/react` + `@dagrejs/dagre` (MIT), Agno AgentOS + A2A Cards (Apache-2.0), GitHub Issues/Projects as source of truth. No JointJS+, no Control Plane Pro, no extra UI kit. Icons are inline SVG. Chat prefers a local Cursor SDK endpoint when `AID_CURSOR_SDK_URL` is set; otherwise the same panel talks to AgentOS / a local stub.
+
+## Layout
+
+Four regions, no overlapping chrome except modal dialogs and the narrow-viewport chat overlay.
+
+| Region | Position | Role |
+|---|---|---|
+| Ribbon | Top, full width, 120px | Microsoft-style command bar: 32px icon, 11px name under icon, group label under the cluster. Groups: GitHub, Cursor, AI Team Manager. |
+| Left nav | Below ribbon, 240px | GitHub source-of-truth tree: repository picker, issues list, projects list. Always on; ribbon clicks still change the center. |
+| Center | Remaining width | Primary: Projects board, Preview (chart / image / PDF / HTML), org Hierarchy, AI Team roster, Issues, Repository. One primary view at a time. |
+| Right rail | 320px | Cursor/chat. Composer accepts drag-drop issue refs from the left nav or center. |
+| Status | Bottom, 28px | Live vs stub: GitHub, Agno, A2A, chat adapter. |
+
+Hidden until needed: Hire / Edit / Delete dialogs; confirm-delete; Preview file picker; left-nav collapse on narrow; chat overlay on narrow.
+
+Primary vs supporting: center is primary. Ribbon commands the center (and engineer CRUD). Left nav supplies GitHub context. Chat is supporting and may cite visible issues.
+
+Alignment: ribbon groups left-aligned with 8px inner padding and 1px separators. Panes share a 1px border. Density is compact (Office).
+
+## Visual hierarchy
+
+1. Ribbon selected command and center title (what you are looking at).
+2. Center content (board, chart, preview).
+3. Selected GitHub issue in the left nav and issue chips in chat.
+4. Status text and muted group labels.
+
+One primary action per view: Projects → open issue; Hierarchy → select node; AI Team → Hire Engineer; Chat → Send; Preview → Open file.
+
+Size, weight, position: ribbon icons 32px, command labels 11px/400, group labels 11px/600. Center title 20px/600. Body 13px/400. Status 11px.
+
+## Spacing and type scale
+
+Spacing: 4 / 8 / 12 / 16 / 24 / 32 (`--s1` … `--s5`). Ribbon height 120 (icon 32, wrapped command name, group label). Nav 240, rail 320, status 28. Card padding 12, list row 32 tall, dialog padding 24. Ribbon command hit target 76×80.
+
+Type (`Segoe UI`, `system-ui`, sans-serif):
+
+| Token | Size | Line | Weight | Use |
+|---|---|---|---|---|
+| caption | 11 | 16 | 400 | ribbon command name, status, chips |
+| group | 11 | 16 | 600 | ribbon group label |
+| body | 13 | 20 | 400 | lists, chat, forms |
+| subtitle | 16 | 24 | 600 | pane titles, dialog titles |
+| title | 20 | 28 | 600 | center heading |
+
+Do not sprinkle ad-hoc pixels outside this scale and the ribbon/nav/rail constants.
+
+## Colour and contrast
+
+Light Microsoft Fluent chrome. Target WCAG 2.2 AA (4.5:1 text, 3:1 UI).
+
+| Token | Value | On | Ratio (target) |
+|---|---|---|---|
+| `--ink` | `#1A1A1A` | `--bg-pane` `#FFFFFF` | 16.1:1 |
+| `--muted` | `#5C5C5C` | `#FFFFFF` | 7.0:1 |
+| `--bg-app` | `#F3F3F3` | — | — |
+| `--bg-ribbon` | `#FAFAFA` | — | — |
+| `--line` | `#C8C8C8` | — | 3.0:1 UI vs white |
+| `--accent` | `#0A5EA8` | white text `#FFFFFF` | 6.3:1 |
+| `--accent-soft` | `#DEECF9` | `--ink` | 12:1 |
+| `--danger` | `#C42B1C` | white | 5.5:1 |
+| `--success` | `#0B6A0B` | white | 6.3:1 |
+| `--focus` | `#0A5EA8` 2px solid, 2px offset | any | 3:1 UI |
+| `--disabled` | `#8A8A8A` on `#F3F3F3` plus not-allowed cursor | — | not colour-only |
+| kind USR | bar `#5C2E91` | — | |
+| kind REQ | bar `#0A5EA8` | — | |
+| kind FNC | bar `#0B6A0B` | — | |
+| kind CMP | bar `#CA5010` | — | |
+| kind UNT | bar `#038387` | — | |
+| kind TST | bar `#C42B1C` | — | |
+
+Selected ribbon command: `--accent-soft` fill, `--accent` 2px bottom bar, `--ink` label. Hover: `#EBEBEB`. Do not encode selection by colour alone (aria-pressed / aria-current).
+
+## Every state
+
+| State | What the user sees and can do |
+|---|---|
+| empty | Left nav: “No issues in this repository” + how to set token. Center Projects: empty columns with “No cards”. Hierarchy: “Hire an engineer or load GitHub issues”. Chat: “Ask about a visible issue. Drop an issue here.” Preview: “Open a chart, image, PDF, or HTML.” |
+| loading | Pane skeleton stripes; ribbon stays clickable; Send disabled with “Sending”. Status shows “Loading GitHub…”. |
+| error | Banner in the pane: message + Retry. Chat shows a failed bubble with Retry. Dialogs keep the form. |
+| hover | Ribbon/list rows `#EBEBEB`. Org nodes get a 1px `--accent` outline. |
+| focus | 2px `--focus` ring on every control; not colour-only. |
+| disabled | `--disabled` ink, 0.5 opacity, `not-allowed`. Plugin agents cannot be deleted; Delete explains why. Mic disabled when Speech Recognition is missing. |
+| selected | Ribbon `aria-pressed`. Nav `aria-current`. Org node accent outline + selected class. |
+| offline/stub | Status: “GitHub stub”, “Agno stub”, “Chat local”. Demo data is labelled Stub in the center title. |
+| dirty | Hire/Edit Save enabled only when id+name are non-empty. |
+| drop-target | Composer dashed `--accent` outline while dragging an issue. |
+
+## Keyboard and accessibility
+
+Tab order: ribbon groups left-to-right, then left nav, center, chat (model, mode, composer, send). Dialogs trap focus; first field focused on open; Escape closes; return focus to the command that opened it.
+
+- Enter on a ribbon command activates it.
+- Arrow keys move between ribbon commands in a group; Home/End to first/last in the ribbon.
+- Left nav: Up/Down between issues; Enter opens in center.
+- Org chart: Tab to a node, Enter selects, Delete on a selected hired role is not global (use ribbon Delete Engineer).
+- Chat: Enter sends, Shift+Enter newline. Drop or button inserts `#123` refs. Voice: Space on Mic starts/stops; result goes to the composer, never auto-sends.
+- Live region `polite` on status and new assistant messages.
+- Icons have `aria-label`. Meaningful images have alt. Kind colour is paired with the letters USR/REQ/FNC/CMP/UNT/TST.
+- Hit targets ≥ 32px in the ribbon, ≥ 24px elsewhere.
+
+Do not rely on pointer-only gestures: every drag-drop has an “Insert issue” control.
+
+## Responsive breakpoints
+
+| Width | Layout |
+|---|---|
+| ≥1280 | Ribbon full; nav 240; rail 320; center flex. |
+| 900–1279 | Nav 200; rail 280; ribbon commands keep icon+name, groups scroll-x. |
+| <900 | Nav becomes a top-of-center list (collapsible); chat is an overlay opened by Cursor → Chat; ribbon scrolls horizontally; status wraps. All commands stay reachable. |
+
+## Cursor / chat
+
+Composer, thread, Plan/Chat toggle, model select, mic (Web Speech API, free), speak-last (speechSynthesis). Issue refs from visible GitHub issues. Adapter order: Cursor SDK URL → Agno AgentOS run → local stub. The panel is the same in all three; only the transport changes.
+
+## Org / hierarchy
+
+React Flow + Dagre, rankdir TB. Department = group node; role = engineer node (plugin `agents/*.md` or hired); reporting = single parent edge; deliverable = child tagged with GitHub issue number + V-model kind (USR, REQ, FNC, CMP, UNT, TST). GitHub Issues/Projects remain source of truth; local `.aid/org.json` is the offline cache.
