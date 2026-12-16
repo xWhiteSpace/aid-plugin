@@ -89,6 +89,8 @@ export type OrgNode = {
   kind?: VKind;
   issueNumber?: number | null;
   issueTitle?: string;
+  x?: number | null;
+  y?: number | null;
 };
 
 export type StatusPayload = {

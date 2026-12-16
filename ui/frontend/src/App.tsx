@@ -144,6 +144,20 @@ export function App() {
     setOrg(orgList.nodes);
   }
 
+  async function persistOrg(next: OrgNode[]) {
+    setSavingOrg(true);
+    try {
+      const saved = await api.saveOrg(owner, repo, next);
+      setOrg(saved.nodes);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not save hierarchy";
+      setError(message);
+      throw new Error(message);
+    } finally {
+      setSavingOrg(false);
+    }
+  }
+
   async function attachDeliverable(issue: Issue, parentId: string) {
     const kind = (issue.kind || "USR") as VKind;
     const node: OrgNode = {
@@ -156,14 +170,10 @@ export function App() {
       issueTitle: issue.title,
     };
     const next = [...org.filter((n) => n.id !== node.id), node];
-    setSavingOrg(true);
     try {
-      const saved = await api.saveOrg(owner, repo, next);
-      setOrg(saved.nodes);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save hierarchy");
-    } finally {
-      setSavingOrg(false);
+      await persistOrg(next);
+    } catch {
+      // persistOrg already recorded the error
     }
   }
 
@@ -265,10 +275,12 @@ export function App() {
         {view === "hierarchy" ? (
           <OrgChart
             nodes={org}
+            engineers={engineers}
             issues={issues}
             selectedId={selectedNode}
             onSelect={setSelectedNode}
             onAttach={attachDeliverable}
+            onCommit={persistOrg}
             saving={savingOrg}
           />
         ) : null}

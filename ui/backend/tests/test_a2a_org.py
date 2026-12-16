@@ -65,6 +65,21 @@ class OrgTests(unittest.TestCase):
                 "nodes": [{"id": "d1", "type": "deliverable", "kind": "API", "label": "x"}]
             })
 
+    def test_validate_keeps_chart_positions(self):
+        clean = validate_org({
+            "nodes": [{
+                "id": "org",
+                "type": "department",
+                "label": "A.I.D",
+                "x": 12,
+                "y": 40,
+                "extra": True,
+            }]
+        })
+        self.assertEqual(clean["nodes"][0]["x"], 12.0)
+        self.assertEqual(clean["nodes"][0]["y"], 40.0)
+        self.assertNotIn("extra", clean["nodes"][0])
+
 
 if __name__ == "__main__":
     unittest.main()
