@@ -225,6 +225,7 @@ def create_base_app() -> FastAPI:
     assets = dist / "assets"
 
     @app.get("/")
+    @app.get("/aid-ui")
     def spa_index() -> Any:
         if index.is_file():
             return FileResponse(index)

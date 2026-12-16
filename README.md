@@ -116,7 +116,7 @@ pip install -r ui/backend/requirements.txt
 python3 ui/run.py
 ```
 
-Open http://127.0.0.1:7777 (or `cd ui/frontend && npm run dev` on port 5173 while the API runs on 7777).
+Open http://127.0.0.1:7777/aid-ui (same app at `/`; or `cd ui/frontend && npm run dev` on port 5173 while the API runs on 7777).
 
 | Layer | Live when | Otherwise |
 |---|---|---|

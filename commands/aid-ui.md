@@ -16,7 +16,7 @@ Start the local A.I.D UI from this plugin.
    ```
    python3 ui/run.py
    ```
-   Open http://127.0.0.1:7777
+   Open http://127.0.0.1:7777/aid-ui (also `/`)
 4. Optional env: `GITHUB_TOKEN` (live Issues/Projects), `AID_GITHUB_REPO=owner/name`, `AID_MODEL` (Agno runs), `AID_CURSOR_SDK_URL` (right-rail Cursor SDK), `AID_GITHUB_STUB=1` (force demo GitHub).
 
 Identity for plugin agents is `agents/*.md`. Hired engineers persist under `.aid/engineers/`. Hierarchy is React Flow + Dagre, stored as a GitHub issue when a token is present, else `.aid/org.json`.

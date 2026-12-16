@@ -30,6 +30,8 @@ class ApiTests(unittest.TestCase):
     def test_health_and_status(self):
         home = self.client.get("/")
         self.assertEqual(home.status_code, 200)
+        aid_ui = self.client.get("/aid-ui")
+        self.assertEqual(aid_ui.status_code, 200)
         health = self.client.get("/api/health")
         self.assertEqual(health.status_code, 200)
         status = self.client.get("/api/status")
