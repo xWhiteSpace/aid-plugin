@@ -6,6 +6,7 @@ type Mode = "hire" | "edit" | "delete";
 type Props = {
   mode: Mode | null;
   engineers: Engineer[];
+  focusId?: string | null;
   onClose: () => void;
   onHire: (payload: {
     id: string;
@@ -19,7 +20,7 @@ type Props = {
   onDelete: (id: string) => Promise<void>;
 };
 
-export function EngineerDialog({ mode, engineers, onClose, onHire, onEdit, onDelete }: Props) {
+export function EngineerDialog({ mode, engineers, focusId, onClose, onHire, onEdit, onDelete }: Props) {
   const [id, setId] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -38,16 +39,21 @@ export function EngineerDialog({ mode, engineers, onClose, onHire, onEdit, onDel
       setDescription("");
       setInstructions("");
       setKinds([]);
-    } else {
-      const current = engineers.find((e) => e.id === target) || engineers[0];
-      if (current) {
-        setTarget(current.id);
-        setName(current.name);
-        setDescription(current.description);
-        setInstructions(current.instructions);
-        setKinds(current.kinds || []);
-      }
+      return;
     }
+    const pool = mode === "delete" ? engineers.filter((e) => e.source === "hired") : engineers;
+    const wanted = pool.find((e) => e.id === focusId) || pool[0];
+    if (wanted) setTarget(wanted.id);
+  }, [mode, engineers, focusId]);
+
+  useEffect(() => {
+    if (!mode || mode === "hire") return;
+    const current = engineers.find((e) => e.id === target);
+    if (!current) return;
+    setName(current.name);
+    setDescription(current.description);
+    setInstructions(current.instructions);
+    setKinds(current.kinds || []);
   }, [mode, engineers, target]);
 
   useEffect(() => {

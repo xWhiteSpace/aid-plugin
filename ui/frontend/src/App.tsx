@@ -64,6 +64,7 @@ export function App() {
   const [projectId, setProjectId] = useState<string | null>(null);
   const [selectedIssue, setSelectedIssue] = useState<number | null>(null);
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
+  const [selectedEngineer, setSelectedEngineer] = useState<string | null>(null);
   const [pendingRef, setPendingRef] = useState<Issue | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -139,6 +140,8 @@ export function App() {
   async function refreshEngineers() {
     const eng = await api.engineers();
     setEngineers(eng.engineers);
+    const orgList = await api.org(owner, repo);
+    setOrg(orgList.nodes);
   }
 
   async function attachDeliverable(issue: Issue, parentId: string) {
@@ -242,7 +245,23 @@ export function App() {
           />
         ) : null}
         {view === "preview" ? <PreviewPane issue={currentIssue} /> : null}
-        {view === "team" ? <AiTeam engineers={engineers} onHire={() => setDialog("hire")} /> : null}
+        {view === "team" ? (
+          <AiTeam
+            engineers={engineers}
+            org={org}
+            selectedId={selectedEngineer}
+            onSelect={setSelectedEngineer}
+            onHire={() => setDialog("hire")}
+            onEdit={(id) => {
+              setSelectedEngineer(id);
+              setDialog("edit");
+            }}
+            onDelete={(id) => {
+              setSelectedEngineer(id);
+              setDialog("delete");
+            }}
+          />
+        ) : null}
         {view === "hierarchy" ? (
           <OrgChart
             nodes={org}
@@ -274,6 +293,7 @@ export function App() {
       <EngineerDialog
         mode={dialog}
         engineers={engineers}
+        focusId={selectedEngineer}
         onClose={() => setDialog(null)}
         onHire={async (payload) => {
           await api.hire(payload);

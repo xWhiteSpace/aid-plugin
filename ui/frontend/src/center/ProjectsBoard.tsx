@@ -1,3 +1,4 @@
+import { setIssueDrag } from "../drag";
 import type { Project, VKind } from "../types";
 
 type Props = {
@@ -24,16 +25,14 @@ export function ProjectsBoard({ project, onOpenIssue }: Props) {
                 <article
                   key={item.id}
                   className={`card${kind ? ` kind-${kind}` : ""}`}
-                  draggable
+                  draggable={Boolean(item.issueNumber)}
                   onDragStart={(event) => {
-                    event.dataTransfer.setData(
-                      "application/x-aid-issue",
-                      JSON.stringify({
-                        number: item.issueNumber,
-                        title: item.title,
-                        kind: item.kind,
-                      }),
-                    );
+                    if (!item.issueNumber) return;
+                    setIssueDrag(event, {
+                      number: item.issueNumber,
+                      title: item.title,
+                      kind: item.kind,
+                    });
                   }}
                 >
                   {kind ? <span className="kind-pill">{kind}</span> : null}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
 import { api, issueRef } from "../api";
+import { getIssueDrag } from "../drag";
 import { icons } from "../icons";
 import type { ChatMessage, ChatMode, Engineer, Issue } from "../types";
 
@@ -66,7 +67,7 @@ export function ChatRail({
     onPendingRefUsed?.();
   }, [pendingRef, onPendingRefUsed]);
 
-  function insertIssue(issue: Issue) {
+  function insertIssue(issue: Pick<Issue, "number" | "title" | "kind">) {
     const token = issueRef(issue);
     setDraft((cur) => (cur ? `${cur} ${token}` : token));
     box.current?.focus();
@@ -75,13 +76,9 @@ export function ChatRail({
   function onDrop(event: DragEvent) {
     event.preventDefault();
     setDrop(false);
-    const raw = event.dataTransfer.getData("application/x-aid-issue");
-    if (!raw) return;
-    try {
-      insertIssue(JSON.parse(raw) as Issue);
-    } catch {
-      setError("Could not read dropped issue.");
-    }
+    const issue = getIssueDrag(event);
+    if (!issue) return;
+    insertIssue(issue);
   }
 
   async function send() {

@@ -1,36 +1,181 @@
-import { useEffect, useState } from "react";
-import { api } from "../api";
-import type { Engineer } from "../types";
+import { useEffect, useMemo } from "react";
+import {
+  Background,
+  Controls,
+  Handle,
+  Position,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+  type NodeMouseHandler,
+  type NodeTypes,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import { teamToFlow, type TeamAgentData, type TeamDeptData } from "../org/teamLayout";
+import type { Engineer, OrgNode, VKind } from "../types";
+
+function RootNode({ data, selected }: { data: { label: string }; selected?: boolean }) {
+  return (
+    <div className={`team-node team-root${selected ? " selected" : ""}`}>
+      <Handle type="source" position={Position.Bottom} />
+      {data.label}
+    </div>
+  );
+}
+
+function DeptNode({ data, selected }: { data: TeamDeptData; selected?: boolean }) {
+  return (
+    <div className={`team-node team-dept${selected ? " selected" : ""}`}>
+      <Handle type="target" position={Position.Top} />
+      {data.label}
+      <Handle type="source" position={Position.Bottom} />
+    </div>
+  );
+}
+
+function AgentNode({
+  data,
+  selected,
+}: {
+  data: TeamAgentData & {
+    onEdit?: (id: string) => void;
+    onDelete?: (id: string) => void;
+  };
+  selected?: boolean;
+}) {
+  const kinds = data.kinds || [];
+  return (
+    <div className={`team-node team-agent${selected ? " selected" : ""}`} aria-selected={selected}>
+      <Handle type="target" position={Position.Top} />
+      <div className="team-agent-name">{data.name}</div>
+      <div className="team-agent-role">{data.role}</div>
+      <div className="team-agent-dept">{data.department}</div>
+      <div className="team-kinds">
+        {kinds.length
+          ? kinds.map((kind: VKind) => (
+              <span key={kind} className={`kind-pill kind-${kind}`}>
+                {kind}
+              </span>
+            ))
+          : <span className="team-agent-role">No V-model kind</span>}
+      </div>
+      <div className="team-agent-actions">
+        <button
+          type="button"
+          className="secondary"
+          onClick={(event) => {
+            event.stopPropagation();
+            data.onEdit?.(data.engineerId);
+          }}
+        >
+          Edit
+        </button>
+        <button
+          type="button"
+          className="danger"
+          disabled={!data.hired}
+          title={data.hired ? "Delete hired engineer" : "Plugin agents cannot be deleted"}
+          onClick={(event) => {
+            event.stopPropagation();
+            if (data.hired) data.onDelete?.(data.engineerId);
+          }}
+        >
+          Delete
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const nodeTypes = {
+  teamRoot: RootNode,
+  teamDept: DeptNode,
+  teamAgent: AgentNode,
+} satisfies NodeTypes;
 
 type Props = {
   engineers: Engineer[];
+  org: OrgNode[];
+  selectedId?: string | null;
+  onSelect: (engineerId: string) => void;
   onHire: () => void;
+  onEdit: (engineerId: string) => void;
+  onDelete: (engineerId: string) => void;
 };
 
-export function AiTeam({ engineers, onHire }: Props) {
-  const [cards, setCards] = useState<Record<string, string>>({});
-  const [error, setError] = useState<string | null>(null);
+function TeamCanvas({
+  engineers,
+  org,
+  selectedId,
+  onSelect,
+  onEdit,
+  onDelete,
+}: Omit<Props, "onHire">) {
+  const base = useMemo(() => teamToFlow(org, engineers), [org, engineers]);
+  const flowNodes = useMemo(
+    () =>
+      base.nodes.map((node) => {
+        if (node.type !== "teamAgent") {
+          return { ...node, selected: false };
+        }
+        const data = node.data as TeamAgentData;
+        return {
+          ...node,
+          selected: data.engineerId === selectedId,
+          data: { ...data, onEdit, onDelete },
+        };
+      }),
+    [base.nodes, selectedId, onEdit, onDelete],
+  );
+  const { fitView } = useReactFlow();
 
   useEffect(() => {
-    let cancelled = false;
-    Promise.all(
-      engineers.map(async (eng) => {
-        const card = await api.agentCard(eng.id);
-        return [eng.id, JSON.stringify(card, null, 2)] as const;
-      }),
-    )
-      .then((rows) => {
-        if (cancelled) return;
-        setCards(Object.fromEntries(rows));
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load A2A cards");
-      });
-    return () => {
-      cancelled = true;
+    const frame = window.requestAnimationFrame(() => {
+      void fitView({ padding: 0.12, maxZoom: 1 });
+    });
+    const onResize = () => {
+      void fitView({ padding: 0.12, maxZoom: 1 });
     };
-  }, [engineers]);
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [fitView, flowNodes, base.edges]);
 
+  const onNodeClick: NodeMouseHandler = (_event, node) => {
+    if (node.type !== "teamAgent") return;
+    const data = node.data as TeamAgentData;
+    if (data.engineerId) onSelect(data.engineerId);
+  };
+
+  const onNodeDoubleClick: NodeMouseHandler = (_event, node) => {
+    if (node.type !== "teamAgent") return;
+    const data = node.data as TeamAgentData;
+    if (data.engineerId) onEdit(data.engineerId);
+  };
+
+  return (
+    <ReactFlow
+      nodes={flowNodes}
+      edges={base.edges}
+      nodeTypes={nodeTypes}
+      onNodeClick={onNodeClick}
+      onNodeDoubleClick={onNodeDoubleClick}
+      fitView
+      fitViewOptions={{ padding: 0.12, maxZoom: 1 }}
+      minZoom={0.35}
+      maxZoom={1.5}
+      proOptions={{ hideAttribution: true }}
+      nodesDraggable={false}
+    >
+      <Background />
+      <Controls />
+    </ReactFlow>
+  );
+}
+
+export function AiTeam({ engineers, org, selectedId, onSelect, onHire, onEdit, onDelete }: Props) {
   if (!engineers.length) {
     return (
       <div className="pane-body">
@@ -42,24 +187,38 @@ export function AiTeam({ engineers, onHire }: Props) {
     );
   }
 
+  const selected = engineers.find((row) => row.id === selectedId);
+
   return (
-    <div className="pane-body">
-      {error ? (
-        <div className="banner" role="alert">
-          {error}
-        </div>
-      ) : null}
-      <div className="team-grid">
-        {engineers.map((eng) => (
-          <article className="team-card" key={eng.id}>
-            <h3>{eng.name}</h3>
-            <p>{eng.description}</p>
-            <p>
-              {eng.source} · {(eng.kinds || []).join(" ") || "no V-model kind"}
-            </p>
-            <pre>{cards[eng.id] || "Loading A2A card…"}</pre>
-          </article>
-        ))}
+    <div className="pane-body team-pane">
+      <div className="team-toolbar">
+        <button type="button" className="primary" onClick={onHire}>
+          Hire Engineer
+        </button>
+        <button type="button" className="secondary" disabled={!selected} onClick={() => selected && onEdit(selected.id)}>
+          Edit
+        </button>
+        <button
+          type="button"
+          className="danger"
+          disabled={!selected || selected.source !== "hired"}
+          title={selected && selected.source !== "hired" ? "Plugin agents cannot be deleted" : "Delete hired engineer"}
+          onClick={() => selected && selected.source === "hired" && onDelete(selected.id)}
+        >
+          Delete
+        </button>
+      </div>
+      <div className="chart">
+        <ReactFlowProvider>
+          <TeamCanvas
+            engineers={engineers}
+            org={org}
+            selectedId={selectedId}
+            onSelect={onSelect}
+            onEdit={onEdit}
+            onDelete={onDelete}
+          />
+        </ReactFlowProvider>
       </div>
     </div>
   );

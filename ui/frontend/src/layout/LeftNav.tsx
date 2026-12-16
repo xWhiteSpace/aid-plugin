@@ -1,3 +1,4 @@
+import { setIssueDrag } from "../drag";
 import type { Issue, Project, Repo } from "../types";
 
 type Props = {
@@ -72,10 +73,7 @@ export function LeftNav(props: Props) {
                   className="row"
                   aria-current={props.selectedIssue === issue.number}
                   draggable
-                  onDragStart={(event) => {
-                    event.dataTransfer.setData("application/x-aid-issue", JSON.stringify(issue));
-                    event.dataTransfer.effectAllowed = "copy";
-                  }}
+                  onDragStart={(event) => setIssueDrag(event, issue)}
                   onClick={() => props.onSelectIssue(issue)}
                   onDoubleClick={() => props.onInsertIssue(issue)}
                 >

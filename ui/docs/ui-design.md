@@ -29,7 +29,7 @@ Alignment: ribbon groups left-aligned with 8px inner padding and 1px separators.
 3. Selected GitHub issue in the left nav and issue chips in chat.
 4. Status text and muted group labels.
 
-One primary action per view: Projects → open issue; Hierarchy → select node; AI Team → Hire Engineer; Chat → Send; Preview → Open file.
+One primary action per view: Projects → open issue; Hierarchy → select node; AI Team → Hire Engineer (graph); Chat → Send; Preview → Open file.
 
 Size, weight, position: ribbon icons 32px, command labels 11px/400, group labels 11px/600. Center title 20px/600. Body 13px/400. Status 11px.
 
@@ -119,4 +119,18 @@ Composer, thread, Plan/Chat toggle, model select, mic (Web Speech API, free), sp
 
 ## Org / hierarchy
 
-React Flow + Dagre, rankdir TB. Department = group node; role = engineer node (plugin `agents/*.md` or hired); reporting = single parent edge; deliverable = child tagged with GitHub issue number + V-model kind (USR, REQ, FNC, CMP, UNT, TST). GitHub Issues/Projects remain source of truth; local `.aid/org.json` is the offline cache.
+React Flow + Dagre. Department = group node; role = engineer node (plugin `agents/*.md` or hired); reporting = single parent edge; deliverable = child tagged with GitHub issue number + V-model kind (USR, REQ, FNC, CMP, UNT, TST). GitHub Issues/Projects remain source of truth; local `.aid/org.json` is the offline cache.
+
+## AI Team (center)
+
+Not a card grid and not A2A JSON. A React Flow graph (same MIT stack, no JointJS+):
+
+- Agent node (240×112): **name** (subtitle 16/600), **role** (engineer id, caption), **department** (caption muted), **deliverable kinds** as USR/REQ/FNC/CMP/UNT/TST pills (letters + colour bar, not colour-only). Hire/Edit/Delete use `engineerId`, not the displayed role string.
+- Department and root nodes (caption/subtitle) with hierarchy **edges** (root → department → agent).
+- Layout is a wrapping cluster grid at zoom 1 so names stay ≥13px on screen. Pan/zoom available; fitView maxZoom 1.
+- Hire: toolbar + empty state. Edit: double-click agent or node Edit. Delete: node Delete on hired agents only (plugin agents disabled with reason). Ribbon Hire/Edit/Delete still open the same dialogs. Selected agent is `aria-selected` plus accent outline.
+- Empty: “No engineers. Hire one to extend the plugin team.” Loading: skeleton in the pane. Error: banner + Retry.
+
+## Safari
+
+Bind loopback on **127.0.0.1 and ::1** so `http://127.0.0.1:7777/aid-ui` and `http://localhost:7777/aid-ui` both work (Safari often resolves localhost to IPv6). No Chrome-only APIs: drag-drop uses `text/plain`; Speech Recognition uses `webkitSpeechRecognition` when needed; height uses `%` with `dvh` fallback; `-webkit-user-select` / `-webkit-appearance` on graph and form controls. Flex `gap` and CSS grid only (Safari 14.1+). No `:has()`-only layout, no `oklch`, no File System Access API.

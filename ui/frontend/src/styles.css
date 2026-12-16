@@ -36,13 +36,19 @@
 }
 
 * { box-sizing: border-box; }
-html, body, #root { height: 100%; margin: 0; }
+html, body, #root {
+  height: 100%;
+  min-height: 100%;
+  min-height: 100dvh;
+  margin: 0;
+}
 body {
   font-family: var(--font);
   font-size: var(--body);
   line-height: 20px;
   color: var(--ink);
   background: var(--bg-app);
+  -webkit-text-size-adjust: 100%;
 }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -55,6 +61,9 @@ button { cursor: pointer; }
 
 .shell {
   height: 100%;
+  height: 100dvh;
+  min-height: 100%;
+  min-height: 100dvh;
   display: grid;
   grid-template-columns: var(--nav-w) 1fr var(--rail-w);
   grid-template-rows: var(--ribbon-h) 1fr var(--status-h);
@@ -290,26 +299,69 @@ button { cursor: pointer; }
 }
 .preview-img { max-width: 100%; height: auto; }
 
-.team-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: var(--s3);
+.team-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
 }
-.team-card {
+.team-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-bottom: var(--s3);
+  flex-shrink: 0;
+}
+.team-node {
   border: 1px solid var(--line);
-  padding: var(--s3);
   background: var(--bg-pane);
+  padding: var(--s2) var(--s3);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
-.team-card h3 { margin: 0 0 var(--s1); font-size: var(--subtitle); line-height: 24px; }
-.team-card p { margin: 0 0 var(--s2); color: var(--muted); }
-.team-card pre {
-  margin: var(--s2) 0 0;
+.team-root, .team-dept {
+  width: 160px;
+  min-height: 44px;
+  font-size: var(--subtitle);
+  line-height: 24px;
+  font-weight: 600;
+  text-align: center;
+  background: var(--bg-ribbon);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.team-dept { width: 200px; font-size: var(--body); line-height: 20px; }
+.team-agent {
+  width: 240px;
+  min-height: 112px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  text-align: left;
+}
+.team-agent-name { font-size: var(--subtitle); line-height: 24px; font-weight: 600; }
+.team-agent-role, .team-agent-dept {
   font-size: var(--caption);
   line-height: 16px;
-  overflow: auto;
-  max-height: 120px;
-  background: var(--bg-app);
-  padding: var(--s2);
+  color: var(--muted);
+}
+.team-kinds { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.kind-pill.kind-USR, .kind-pill.kind-REQ, .kind-pill.kind-FNC,
+.kind-pill.kind-CMP, .kind-pill.kind-UNT, .kind-pill.kind-TST {
+  border-left-width: 4px;
+}
+.team-agent-actions { display: flex; gap: var(--s2); margin-top: var(--s1); }
+.team-agent-actions .secondary, .team-agent-actions .danger {
+  min-height: 24px;
+  padding: 0 var(--s2);
+  font-size: var(--caption);
+}
+.team-node.selected { outline: 2px solid var(--accent); }
+.chart, .org-node {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .rail-toolbar {

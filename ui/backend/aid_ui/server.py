@@ -249,10 +249,9 @@ app = create_app()
 
 
 def main() -> None:
-    import uvicorn
-    host = os.environ.get("AID_UI_HOST", "127.0.0.1")
+    from aid_ui.listen import run_uvicorn
     port = int(os.environ.get("AID_UI_PORT", "7777"))
-    uvicorn.run("aid_ui.server:app", host=host, port=port, factory=False)
+    run_uvicorn("aid_ui.server:app", port)
 
 
 if __name__ == "__main__":
