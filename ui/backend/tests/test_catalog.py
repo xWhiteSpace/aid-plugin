@@ -52,10 +52,13 @@ class CatalogTests(unittest.TestCase):
                 "name": "Heat Engineer",
                 "description": "Hired",
                 "instructions": "Keep water hot.",
+                "instructionsOrg": "Stay within org policy.",
                 "kinds": ["UNT", "NOPE"],
             })
             self.assertEqual(rec["id"], "heat-engineer")
             self.assertEqual(rec["kinds"], ["UNT"])
+            self.assertEqual(rec["instructionsOrg"], "Stay within org policy.")
+            self.assertIn("Stay within org policy.", rec["instructions"])
             path = Path(tmp) / "engineers" / "heat-engineer.json"
             self.assertTrue(path.is_file())
             edited = edit_engineer("heat-engineer", {"name": "Boil Engineer"})

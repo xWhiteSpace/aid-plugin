@@ -4,6 +4,7 @@ import {
   BackgroundVariant,
   Controls,
   Handle,
+  MiniMap,
   Position,
   ReactFlow,
   ReactFlowProvider,
@@ -68,9 +69,8 @@ function RoleNode({ data, selected }: { data: FlowOrgData; selected?: boolean })
 function DeliverableNode({ data, selected }: { data: FlowOrgData; selected?: boolean }) {
   const ends = handleEnds(data.direction);
   return (
-    <div className={`org-node deliverable${data.kind ? ` kind-${data.kind}` : ""}${selected ? " selected" : ""}`}>
+    <div className={`org-node deliverable${selected ? " selected" : ""}`}>
       <Handle type="target" position={ends.target} />
-      {data.kind ? <span className="kind-pill">{data.kind}</span> : null}
       <div>
         {data.issueNumber ? `#${data.issueNumber} ` : ""}
         {data.label}
@@ -95,6 +95,7 @@ type Props = {
   onAttach: (issue: Issue, parentId: string) => void;
   onCommit: (nodes: OrgNode[]) => Promise<void>;
   saving?: boolean;
+  onEdit?: (engineerId: string) => void;
 };
 
 function signature(nodes: OrgNode[]) {
@@ -113,6 +114,8 @@ function ChartCanvas({
   isValidConnection,
   onNodeDragStop,
   onNodeClick,
+  onEdgeClick,
+  onPaneClick,
   fitGeneration,
 }: {
   rfNodes: FlowOrgNode[];
@@ -124,6 +127,8 @@ function ChartCanvas({
   isValidConnection: (connection: Connection | Edge) => boolean;
   onNodeDragStop: () => void;
   onNodeClick: NodeMouseHandler;
+  onEdgeClick: (edge: Edge) => void;
+  onPaneClick: () => void;
   fitGeneration: number;
 }) {
   const { setViewport } = useReactFlow();
@@ -153,6 +158,8 @@ function ChartCanvas({
       onReconnect={onReconnect}
       onNodeDragStop={onNodeDragStop}
       onNodeClick={onNodeClick}
+      onEdgeClick={(_event, edge) => onEdgeClick(edge)}
+      onPaneClick={onPaneClick}
       isValidConnection={isValidConnection}
       defaultViewport={{ x: 16, y: 16, zoom: 1 }}
       minZoom={0.35}
@@ -171,6 +178,7 @@ function ChartCanvas({
     >
       <Background variant={BackgroundVariant.Dots} gap={22} size={1.2} color="rgba(240, 240, 250, 0.18)" />
       <Controls showInteractive={false} />
+      <MiniMap pannable zoomable position="bottom-right" bgColor="#000000" maskColor="rgba(0,0,0,0.55)" nodeColor="#f0f0fa" />
     </ReactFlow>
   );
 }
@@ -184,6 +192,7 @@ export function OrgChart({
   onAttach,
   onCommit,
   saving,
+  onEdit,
 }: Props) {
   const [direction, setDirection] = useState<RankDir>(() => inferDirection(nodes) ?? "TB");
   const [notice, setNotice] = useState<string | null>(null);
@@ -191,6 +200,7 @@ export function OrgChart({
   const [restoreTick, setRestoreTick] = useState(0);
   const [rfNodes, setRfNodes] = useNodesState<FlowOrgNode>([]);
   const [rfEdges, setRfEdges, onEdgesChange] = useEdgesState<Edge>([]);
+  const [pickedEdge, setPickedEdge] = useState<string | null>(null);
   const positions = useRef(new Map<string, { x: number; y: number }>());
   const laidOutDir = useRef(direction);
   const draftRef = useRef(nodes);
@@ -290,6 +300,7 @@ export function OrgChart({
   }
 
   const onNodeClick: NodeMouseHandler = (_event, node) => {
+    setPickedEdge(null);
     onSelect(node.id);
   };
 
@@ -380,20 +391,74 @@ export function OrgChart({
         {!nodes.length ? <span className="chart-hint">Hire an engineer or load GitHub issues to fill the chart.</span> : null}
       </div>
       <div className="chart">
-        <ReactFlowProvider>
-          <ChartCanvas
-            rfNodes={rfNodes}
-            rfEdges={rfEdges}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onChartEdgesChange}
-            onConnect={onConnect}
-            onReconnect={onReconnect}
-            isValidConnection={isValidConnection}
-            onNodeDragStop={queueSave}
-            onNodeClick={onNodeClick}
-            fitGeneration={fitGeneration}
-          />
-        </ReactFlowProvider>
+        <div className="chart-shell">
+          <ReactFlowProvider>
+            <ChartCanvas
+              rfNodes={rfNodes}
+              rfEdges={rfEdges.map((edge) => ({
+                ...edge,
+                animated: !!selectedId && (edge.source === selectedId || edge.target === selectedId),
+              }))}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onChartEdgesChange}
+              onConnect={onConnect}
+              onReconnect={onReconnect}
+              isValidConnection={isValidConnection}
+              onNodeDragStop={queueSave}
+              onNodeClick={onNodeClick}
+              onEdgeClick={(edge) => setPickedEdge(edge.id)}
+              onPaneClick={() => {
+                setPickedEdge(null);
+                onSelect("");
+              }}
+              fitGeneration={fitGeneration}
+            />
+          </ReactFlowProvider>
+          {selected || pickedEdge ? (
+            <aside className="prop-drawer" aria-label="Properties">
+              <h2>Properties</h2>
+              {selected ? (
+                <>
+                  <label>
+                    Name
+                    <input
+                      defaultValue={selected.label}
+                      key={selected.id}
+                      onBlur={(event) => {
+                        const label = event.target.value.trim();
+                        if (!label || label === selected.label) return;
+                        void onCommit(nodes.map((node) => (node.id === selected.id ? { ...node, label } : node)));
+                      }}
+                    />
+                  </label>
+                  <p>{selected.type}</p>
+                  {selected.type === "role" && selected.engineerId && onEdit ? (
+                    <button type="button" className="secondary" onClick={() => onEdit(selected.engineerId || "")}>
+                      Edit engineer
+                    </button>
+                  ) : null}
+                </>
+              ) : null}
+              {pickedEdge ? (
+                <>
+                  <p>{pickedEdge}</p>
+                  <button
+                    type="button"
+                    className="danger"
+                    onClick={() => {
+                      const edge = rfEdges.find((item) => item.id === pickedEdge);
+                      if (!edge) return;
+                      void persist(stampPositions(clearParents(draftRef.current, [edge.target]), positions.current));
+                      setPickedEdge(null);
+                    }}
+                  >
+                    Delete edge
+                  </button>
+                </>
+              ) : null}
+            </aside>
+          ) : null}
+        </div>
       </div>
       <div className="composer-row chart-attach">
         <label htmlFor="attach-issue">Attach deliverable to selected role</label>
@@ -408,10 +473,10 @@ export function OrgChart({
             event.target.value = "";
           }}
         >
-          <option value="">Insert issue as USR/REQ/FNC/CMP/UNT/TST</option>
+          <option value="">Attach an issue</option>
           {issues.map((issue) => (
             <option key={issue.number} value={issue.number}>
-              #{issue.number} {issue.kind || "USR"} {issue.title}
+              #{issue.number} {issue.title}
             </option>
           ))}
         </select>

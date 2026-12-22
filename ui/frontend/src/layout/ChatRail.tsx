@@ -25,7 +25,6 @@ type Props = {
   onMode: (mode: ChatMode) => void;
   engineers: Engineer[];
   issues: Issue[];
-  selectedIssue?: number | null;
   pendingRef?: Issue | null;
   onPendingRefUsed?: () => void;
 };
@@ -35,12 +34,11 @@ export function ChatRail({
   onMode,
   engineers,
   issues,
-  selectedIssue,
   pendingRef,
   onPendingRefUsed,
 }: Props) {
   const [agentId, setAgentId] = useState(engineers[0]?.id || "req-guardian");
-  const [model, setModel] = useState("stub");
+  const [model, setModel] = useState("default");
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sending, setSending] = useState(false);
@@ -73,20 +71,6 @@ export function ChatRail({
     onPendingRefUsed?.();
   }, [pendingRef, onPendingRefUsed]);
 
-  function insertIssue(issue: Pick<Issue, "number" | "title" | "kind">) {
-    const token = issueRef(issue);
-    setDraft((cur) => (cur ? `${cur} ${token}` : token));
-    box.current?.focus();
-  }
-
-  function onDrop(event: DragEvent) {
-    event.preventDefault();
-    setDrop(false);
-    const issue = getIssueDrag(event);
-    if (!issue) return;
-    insertIssue(issue);
-  }
-
   async function send() {
     const text = draft.trim();
     if (!text || sending) return;
@@ -101,7 +85,7 @@ export function ChatRail({
         message: text,
         mode,
         agentId,
-        model: model === "stub" ? undefined : model,
+        model: model === "default" ? undefined : model,
         issueRefs: refs.map((i) => ({ number: i.number, title: i.title, kind: i.kind })),
       });
       setMessages((m) => [
@@ -155,41 +139,11 @@ export function ChatRail({
     window.speechSynthesis.speak(new SpeechSynthesisUtterance(last.content));
   }
 
-  const visible = issues.slice(0, 8);
-
   return (
     <aside className="rail" aria-label="Cursor chat">
-      <div className="rail-toolbar">
-        <div className="seg" role="group" aria-label="Mode">
-          <button type="button" aria-pressed={mode === "chat"} onClick={() => onMode("chat")}>
-            Chat
-          </button>
-          <button type="button" aria-pressed={mode === "plan"} onClick={() => onMode("plan")}>
-            Plan
-          </button>
-        </div>
-        <label className="sr-only" htmlFor="model">
-          Model
-        </label>
-        <select id="model" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Model">
-          <option value="stub">stub</option>
-          <option value="openai:gpt-4o-mini">openai:gpt-4o-mini</option>
-          <option value="ollama:llama3">ollama:llama3</option>
-        </select>
-        <label className="sr-only" htmlFor="agent">
-          Engineer
-        </label>
-        <select id="agent" value={agentId} onChange={(e) => setAgentId(e.target.value)} aria-label="Engineer">
-          {engineers.map((eng) => (
-            <option key={eng.id} value={eng.id}>
-              {eng.name}
-            </option>
-          ))}
-        </select>
-      </div>
       <div className="thread" aria-live="polite" ref={live}>
         {messages.length === 0 ? (
-          <p className="pane-empty">Ask about a visible issue. Drop an issue here.</p>
+          <p className="pane-empty">Ask a question. Drop an issue here to cite it.</p>
         ) : (
           messages.map((msg) => (
             <div key={msg.id} className={`bubble ${msg.role}`}>
@@ -207,18 +161,6 @@ export function ChatRail({
           </button>
         </div>
       ) : null}
-      <div className="chips" aria-label="Visible issues">
-        {visible.map((issue) => (
-          <button
-            key={issue.number}
-            type="button"
-            aria-pressed={selectedIssue === issue.number}
-            onClick={() => insertIssue(issue)}
-          >
-            #{issue.number} {issue.title}
-          </button>
-        ))}
-      </div>
       <form
         className={`composer${drop ? " drop" : ""}`}
         onSubmit={onSubmit}
@@ -227,7 +169,15 @@ export function ChatRail({
           setDrop(true);
         }}
         onDragLeave={() => setDrop(false)}
-        onDrop={onDrop}
+        onDrop={(event: DragEvent) => {
+          event.preventDefault();
+          setDrop(false);
+          const issue = getIssueDrag(event);
+          if (!issue) return;
+          const token = issueRef(issue);
+          setDraft((cur) => (cur ? `${cur} ${token}` : token));
+          box.current?.focus();
+        }}
       >
         <label className="sr-only" htmlFor="composer">
           Message
@@ -238,8 +188,36 @@ export function ChatRail({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onComposerKey}
-          placeholder="Message. Shift+Enter for a new line. Drop an issue to cite it."
+          placeholder="Message. Shift+Enter for a new line."
         />
+        <div className="composer-tools">
+          <div className="seg" role="group" aria-label="Mode">
+            <button type="button" aria-pressed={mode === "chat"} onClick={() => onMode("chat")}>
+              Chat
+            </button>
+            <button type="button" aria-pressed={mode === "plan"} onClick={() => onMode("plan")}>
+              Plan
+            </button>
+          </div>
+          <label className="sr-only" htmlFor="model">
+            Model
+          </label>
+          <select id="model" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Model">
+            <option value="default">Default</option>
+            <option value="openai:gpt-4o-mini">openai:gpt-4o-mini</option>
+            <option value="ollama:llama3">ollama:llama3</option>
+          </select>
+          <label className="sr-only" htmlFor="agent">
+            Agent
+          </label>
+          <select id="agent" value={agentId} onChange={(e) => setAgentId(e.target.value)} aria-label="Agent">
+            {engineers.map((eng) => (
+              <option key={eng.id} value={eng.id}>
+                {eng.name}
+              </option>
+            ))}
+          </select>
+        </div>
         <div className="composer-row">
           <button
             type="button"

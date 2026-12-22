@@ -1,6 +1,8 @@
 import type {
   Engineer,
+  GitHubUser,
   Issue,
+  IssueComment,
   OrgNode,
   Project,
   Repo,
@@ -52,11 +54,34 @@ export const api = {
     fetch(`/api/engineers/${encodeURIComponent(id)}`, { method: "DELETE" }).then((r) =>
       readJson<{ ok: boolean }>(r),
     ),
+  session: () => fetch("/api/github/session").then((r) => readJson<{ signedIn: boolean; user: GitHubUser | null }>(r)),
+  login: () =>
+    fetch("/api/github/login", { method: "POST" }).then((r) =>
+      readJson<{
+        signedIn: boolean;
+        user?: GitHubUser | null;
+        deviceCode?: string;
+        userCode?: string;
+        verificationUri?: string;
+        interval?: number;
+      }>(r),
+    ),
+  loginPoll: (deviceCode: string) =>
+    fetch("/api/github/login/poll", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deviceCode }),
+    }).then((r) => readJson<{ signedIn: boolean; pending?: boolean; user?: GitHubUser | null }>(r)),
+  logout: () => fetch("/api/github/logout", { method: "POST" }).then((r) => readJson<{ signedIn: boolean }>(r)),
   repos: () => fetch("/api/github/repos").then((r) => readJson<{ live: boolean; repos: Repo[] }>(r)),
   issues: (owner: string, repo: string) =>
     fetch(`/api/github/issues?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`).then(
       (r) => readJson<{ live: boolean; issues: Issue[] }>(r),
     ),
+  comments: (owner: string, repo: string, number: number) =>
+    fetch(
+      `/api/github/issues/${number}/comments?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`,
+    ).then((r) => readJson<{ comments: IssueComment[] }>(r)),
   projects: (owner: string, repo: string) =>
     fetch(`/api/github/projects?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`).then(
       (r) => readJson<{ live: boolean; projects: Project[] }>(r),
@@ -69,6 +94,8 @@ export const api = {
     fetch(
       `/api/github/file?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}&path=${encodeURIComponent(path)}`,
     ).then((r) => readJson<RepoFile>(r)),
+  rawUrl: (owner: string, repo: string, path: string) =>
+    `/api/github/raw?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}&path=${encodeURIComponent(path)}`,
   org: (owner: string, repo: string) =>
     fetch(`/api/org?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`).then((r) =>
       readJson<{ live: boolean; nodes: OrgNode[]; source?: string }>(r),

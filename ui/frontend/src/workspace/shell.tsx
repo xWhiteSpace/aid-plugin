@@ -1,8 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
-import type { ChatMode, Engineer, Issue, OrgNode, Project, Repo } from "../types";
+import type { ChatMode, Engineer, GitHubUser, Issue, OrgNode, Project, Repo } from "../types";
 
 export type ShellState = {
-  stub: boolean;
   loading: boolean;
   error: string | null;
   repos: Repo[];
@@ -25,6 +24,13 @@ export type ShellState = {
   mode: ChatMode;
   pendingRef: Issue | null;
   savingOrg: boolean;
+  dialog: "hire" | "edit" | "delete" | null;
+  signedIn: boolean;
+  user: GitHubUser | null;
+  signingIn: boolean;
+  signInCode: string | null;
+  onSignIn: () => void;
+  onSignOut: () => void;
   onRetry: () => void;
   onSelectRepo: (owner: string, name: string) => void;
   onSelectFile: (path: string) => void;
@@ -39,6 +45,18 @@ export type ShellState = {
   onHire: () => void;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
+  onCloseDialog: () => void;
+  onHireSubmit: (payload: {
+    id: string;
+    name: string;
+    description: string;
+    instructionsOrg: string;
+    instructionsProj: string;
+    instructionsTeam: string;
+    instructionsExpertise: string;
+  }) => Promise<void>;
+  onEditSubmit: (id: string, payload: Partial<Engineer>) => Promise<void>;
+  onDeleteSubmit: (id: string) => Promise<void>;
   onAttach: (issue: Issue, parentId: string) => void;
   onCommit: (nodes: OrgNode[]) => Promise<void>;
 };

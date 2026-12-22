@@ -3,7 +3,11 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from aid_ui.catalog import list_engineers
+from aid_ui.catalog import joined_instructions, list_engineers
+
+
+def engineer_instructions(engineer: dict[str, Any]) -> str:
+    return joined_instructions(engineer)
 
 
 def model_spec() -> str:
@@ -45,7 +49,7 @@ def status_payload(github_live: bool) -> dict[str, Any]:
 
 
 def build_prompt(message: str, mode: str, refs: list[dict[str, Any]], engineer: dict[str, Any]) -> str:
-    lines = [engineer.get("instructions") or "", ""]
+    lines = [joined_instructions(engineer), ""]
     if mode == "plan":
         lines.append("Mode: plan. Produce a numbered plan. Do not claim work is done.")
     else:
@@ -69,13 +73,13 @@ def stub_reply(message: str, mode: str, refs: list[dict[str, Any]], engineer: di
     if mode == "plan":
         steps = [
             "Read %s and the visible GitHub issues (%s)." % (who, cited),
-            "Name the V-model kinds in scope (USR, REQ, FNC, CMP, UNT, TST).",
+            "Name the issues in scope.",
             "List the smallest honest next edit on GitHub Issues/Projects.",
-            "Stop. This is a local stub until AID_MODEL or AID_CURSOR_SDK_URL is set.",
+            "Stop. Set AID_MODEL or AID_CURSOR_SDK_URL for a live model.",
         ]
         return "Plan (%s)\n%s" % (who, "\n".join("%d. %s" % (i + 1, s) for i, s in enumerate(steps)))
     return (
-        "%s received: %s\n\nCited: %s.\nChat adapter is local stub. "
+        "%s received: %s\n\nCited: %s.\n"
         "Set AID_CURSOR_SDK_URL for Cursor SDK, or AID_MODEL plus Agno for AgentOS runs."
         % (who, message.strip() or "(empty)", cited)
     )
@@ -91,7 +95,7 @@ def run_agno(engineer: dict[str, Any], prompt: str) -> str | None:
             id=engineer["id"],
             name=engineer.get("name") or engineer["id"],
             description=engineer.get("description") or "",
-            instructions=engineer.get("instructions") or "",
+            instructions=engineer_instructions(engineer),
             model=spec,
         )
         result = agent.run(prompt)
@@ -200,7 +204,7 @@ def try_agentos(base_app: Any) -> Any:
                 id=row["id"],
                 name=row.get("name") or row["id"],
                 description=row.get("description") or "",
-                instructions=row.get("instructions") or "",
+                instructions=joined_instructions(row),
                 model=model,
             ))
         team = None

@@ -30,6 +30,10 @@ export type Engineer = {
   name: string;
   description: string;
   instructions: string;
+  instructionsOrg?: string;
+  instructionsProj?: string;
+  instructionsTeam?: string;
+  instructionsExpertise?: string;
   kinds: VKind[];
   source: "plugin" | "hired";
   readonly?: boolean;
@@ -107,6 +111,19 @@ export type OrgNode = {
   issueTitle?: string;
   x?: number | null;
   y?: number | null;
+};
+
+export type GitHubUser = {
+  login: string;
+  name?: string;
+  avatar?: string;
+};
+
+export type IssueComment = {
+  id: number | string;
+  author: string;
+  body: string;
+  createdAt: string;
 };
 
 export type StatusPayload = {

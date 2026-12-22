@@ -45,6 +45,10 @@ def parse_agent_markdown(text: str, source_id: str = "") -> dict[str, Any]:
             "name": source_id,
             "description": "",
             "instructions": body,
+            "instructionsOrg": "",
+            "instructionsProj": "",
+            "instructionsTeam": "",
+            "instructionsExpertise": body,
             "readonly": False,
             "source": "plugin",
             "kinds": list(KIND_HINTS.get(source_id, [])),
@@ -59,10 +63,48 @@ def parse_agent_markdown(text: str, source_id: str = "") -> dict[str, Any]:
         "name": _title_from_id(name or source_id),
         "description": description,
         "instructions": body,
+        "instructionsOrg": "",
+        "instructionsProj": "",
+        "instructionsTeam": "",
+        "instructionsExpertise": body,
         "readonly": readonly,
         "source": "plugin",
         "kinds": kinds,
     }
+
+
+INSTRUCTION_FIELDS = (
+    ("instructionsOrg", "Organization"),
+    ("instructionsProj", "Project"),
+    ("instructionsTeam", "Team"),
+    ("instructionsExpertise", "Expertise"),
+)
+
+
+def joined_instructions(rec: dict[str, Any]) -> str:
+    parts = []
+    for key, label in INSTRUCTION_FIELDS:
+        value = str(rec.get(key) or "").strip()
+        if value:
+            parts.append("%s\n%s" % (label, value))
+    if parts:
+        return "\n\n".join(parts)
+    return str(rec.get("instructions") or "").strip()
+
+
+def instruction_fields(payload: dict[str, Any], current: dict[str, Any] | None = None) -> dict[str, str]:
+    current = current or {}
+    fields = {}
+    for key, _label in INSTRUCTION_FIELDS:
+        if key in payload and payload[key] is not None:
+            fields[key] = str(payload[key]).strip()
+        else:
+            fields[key] = str(current.get(key) or "").strip()
+    if not fields["instructionsExpertise"]:
+        legacy = payload.get("instructions") if payload.get("instructions") is not None else current.get("instructions")
+        if legacy:
+            fields["instructionsExpertise"] = str(legacy).strip()
+    return fields
 
 
 def _title_from_id(agent_id: str) -> str:
@@ -97,6 +139,8 @@ def load_hired_engineers(directory: Path | None = None) -> list[dict[str, Any]]:
         data["file"] = str(path)
         kinds = [k for k in (data.get("kinds") or []) if k in VMODEL_KINDS]
         data["kinds"] = kinds
+        if not any(data.get(key) for key, _label in INSTRUCTION_FIELDS):
+            data["instructionsExpertise"] = data.get("instructions") or ""
         rows.append(data)
     return rows
 
@@ -123,7 +167,7 @@ def list_engineers(
     for agent_id, overlay in overlays.items():
         if agent_id in by_id:
             merged = dict(by_id[agent_id])
-            for key in ("name", "description", "instructions", "kinds"):
+            for key in ("name", "description", "instructions", "instructionsOrg", "instructionsProj", "instructionsTeam", "instructionsExpertise", "kinds"):
                 if key in overlay and overlay[key] is not None:
                     merged[key] = overlay[key]
             if merged.get("kinds"):
@@ -155,11 +199,13 @@ def hire_engineer(payload: dict[str, Any]) -> dict[str, Any]:
     if agent_id in existing:
         raise ValueError("engineer already exists")
     kinds = [k for k in (payload.get("kinds") or []) if k in VMODEL_KINDS]
+    fields = instruction_fields(payload)
     rec = {
         "id": agent_id,
         "name": (payload.get("name") or _title_from_id(agent_id)).strip(),
         "description": (payload.get("description") or "").strip(),
-        "instructions": (payload.get("instructions") or "").strip(),
+        "instructions": joined_instructions(fields),
+        **fields,
         "kinds": kinds,
         "source": "hired",
         "readonly": False,
@@ -180,10 +226,12 @@ def edit_engineer(agent_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     kinds = payload.get("kinds")
     if kinds is not None:
         kinds = [k for k in kinds if k in VMODEL_KINDS]
+    fields = instruction_fields(payload, current)
     patch = {
         "name": payload.get("name", current.get("name")),
         "description": payload.get("description", current.get("description")),
-        "instructions": payload.get("instructions", current.get("instructions")),
+        "instructions": joined_instructions(fields),
+        **fields,
         "kinds": kinds if kinds is not None else current.get("kinds") or [],
     }
     root = engineers_dir()

@@ -12,7 +12,7 @@ from urllib.parse import quote, urlparse
 import httpx
 
 from aid_ui.org import validate_org
-from aid_ui.paths import local_repo_root
+from aid_ui.paths import aid_home, github_signed_out_path, github_token_path, local_repo_root
 
 HIERARCHY_MARKER = "<!-- aid-hierarchy -->"
 HIERARCHY_TITLE = "[AID] Hierarchy"
@@ -22,9 +22,59 @@ SKIP_NAMES = {".git", "node_modules", "__pycache__", "dist", ".venv", "venv", ".
 MAX_FILE_BYTES = 256 * 1024
 
 
+def stored_github_token() -> str:
+    path = github_token_path()
+    if not path.is_file():
+        return ""
+    return path.read_text(encoding="utf-8").strip()
+
+
+def save_github_token(token: str) -> None:
+    root = aid_home()
+    root.mkdir(parents=True, exist_ok=True)
+    path = github_token_path()
+    path.write_text(token.strip() + "\n", encoding="utf-8")
+    try:
+        path.chmod(0o600)
+    except OSError:
+        pass
+
+
+def clear_github_token() -> None:
+    path = github_token_path()
+    if path.is_file():
+        path.unlink()
+    root = aid_home()
+    root.mkdir(parents=True, exist_ok=True)
+    github_signed_out_path().write_text("1\n", encoding="utf-8")
+
+
+def mark_github_signed_in() -> None:
+    path = github_signed_out_path()
+    if path.is_file():
+        path.unlink()
+
+
+def github_signed_out() -> bool:
+    return github_signed_out_path().is_file()
+
+
+def github_client_id() -> str:
+    for key in ("AID_GITHUB_CLIENT_ID", "GITHUB_CLIENT_ID"):
+        value = (os.environ.get(key) or "").strip()
+        if value:
+            return value
+    return ""
+
+
 def github_token() -> str:
     if (os.environ.get("AID_GITHUB_STUB") or "").strip() in ("1", "true", "yes"):
         return ""
+    if github_signed_out():
+        return ""
+    stored = stored_github_token()
+    if stored:
+        return stored
     for key in ("AID_GITHUB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN"):
         value = (os.environ.get(key) or "").strip()
         if value:
@@ -91,7 +141,7 @@ def demo_repos() -> list[dict[str, Any]]:
         "fullName": "%s/%s" % (owner, name),
         "owner": owner,
         "name": name,
-        "description": "Stub repository. Set GITHUB_TOKEN to load live GitHub data.",
+        "description": "Local repository. Sign in with GitHub to load your repositories.",
         "url": "https://github.com/%s/%s" % (owner, name),
         "stub": True,
     }]
@@ -114,7 +164,7 @@ def demo_issues() -> list[dict[str, Any]]:
             "number": number,
             "title": title,
             "state": state,
-            "body": "Stub issue for the local UI.",
+            "body": "Local issue for the UI.",
             "labels": [kind, "aid"],
             "kind": kind,
             "url": "https://github.com/%s/%s/issues/%d" % (owner, name, number),
@@ -214,6 +264,31 @@ def local_file(path: str) -> dict[str, Any]:
     }
 
 
+def content_type_for(path: str) -> str:
+    lower = path.lower()
+    if lower.endswith(".png"):
+        return "image/png"
+    if lower.endswith(".jpg") or lower.endswith(".jpeg"):
+        return "image/jpeg"
+    if lower.endswith(".gif"):
+        return "image/gif"
+    if lower.endswith(".webp"):
+        return "image/webp"
+    if lower.endswith(".svg"):
+        return "image/svg+xml"
+    return "application/octet-stream"
+
+
+def decode_github_bytes(payload: dict[str, Any]) -> bytes:
+    raw = payload.get("content") or ""
+    encoding = payload.get("encoding") or ""
+    if encoding == "base64" and raw:
+        return base64.b64decode(raw)
+    if isinstance(raw, str):
+        return raw.encode("utf-8")
+    return b""
+
+
 def decode_github_file(payload: dict[str, Any], path: str) -> dict[str, Any]:
     raw = payload.get("content") or ""
     encoding = payload.get("encoding") or ""
@@ -242,24 +317,64 @@ class GitHubClient:
         self.token = token if token is not None else github_token()
         self.live = bool(self.token)
 
+    def user(self) -> dict[str, Any] | None:
+        if not self.live:
+            return None
+        with _client(self.token) as client:
+            res = client.get("/user")
+            if res.status_code < 400:
+                item = res.json()
+                return {
+                    "login": item.get("login"),
+                    "name": item.get("name") or item.get("login"),
+                    "avatar": item.get("avatar_url"),
+                }
+        return {"login": "GitHub", "name": "GitHub", "avatar": ""}
+
+    def _repo_row(self, item: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "id": item.get("id"),
+            "fullName": item.get("full_name"),
+            "owner": (item.get("owner") or {}).get("login"),
+            "name": item.get("name"),
+            "description": item.get("description") or "",
+            "url": item.get("html_url"),
+            "stub": False,
+        }
+
     def repos(self) -> list[dict[str, Any]]:
         if not self.live:
             return demo_repos()
+        rows: list[dict[str, Any]] = []
         with _client(self.token) as client:
-            res = client.get("/user/repos", params={"per_page": 50, "sort": "updated"})
-            res.raise_for_status()
-            rows = []
-            for item in res.json():
-                rows.append({
-                    "id": item.get("id"),
-                    "fullName": item.get("full_name"),
-                    "owner": (item.get("owner") or {}).get("login"),
-                    "name": item.get("name"),
-                    "description": item.get("description") or "",
-                    "url": item.get("html_url"),
-                    "stub": False,
-                })
-            return rows
+            user_ok = True
+            for page in range(1, 6):
+                res = client.get(
+                    "/user/repos",
+                    params={"per_page": 100, "page": page, "sort": "updated", "affiliation": "owner,collaborator,organization_member"},
+                )
+                if res.status_code >= 400:
+                    user_ok = False
+                    break
+                batch = res.json()
+                if not batch:
+                    break
+                for item in batch:
+                    rows.append(self._repo_row(item))
+                if len(batch) < 100:
+                    break
+            if not user_ok or not rows:
+                inst = client.get("/installation/repositories", params={"per_page": 100})
+                if inst.status_code < 400:
+                    payload = inst.json()
+                    for item in payload.get("repositories") or []:
+                        rows.append(self._repo_row(item))
+            if not rows:
+                owner, name = default_repo()
+                current = client.get("/repos/%s/%s" % (owner, name))
+                if current.status_code < 400:
+                    rows.append(self._repo_row(current.json()))
+        return rows or demo_repos()
 
     def issues(self, owner: str, repo: str) -> list[dict[str, Any]]:
         if not self.live:
@@ -286,6 +401,28 @@ class GitHubClient:
                     "kind": kind,
                     "url": item.get("html_url"),
                     "stub": False,
+                })
+            return rows
+
+    def issue_comments(self, owner: str, repo: str, number: int) -> list[dict[str, Any]]:
+        if not self.live:
+            return []
+        with _client(self.token) as client:
+            res = client.get(
+                "/repos/%s/%s/issues/%s/comments" % (owner, repo, number),
+                params={"per_page": 50},
+            )
+            if res.status_code == 404:
+                return []
+            res.raise_for_status()
+            rows = []
+            for item in res.json():
+                user = item.get("user") or {}
+                rows.append({
+                    "id": item.get("id"),
+                    "author": user.get("login") or "",
+                    "body": item.get("body") or "",
+                    "createdAt": item.get("created_at") or "",
                 })
             return rows
 
@@ -406,6 +543,27 @@ class GitHubClient:
                 raise IsADirectoryError(clean)
             return decode_github_file(payload, clean)
 
+    def raw_file(self, owner: str, repo: str, path: str) -> tuple[bytes, str]:
+        clean = clean_repo_path(path)
+        if not clean:
+            raise IsADirectoryError(path)
+        if not self.live:
+            target = _safe_local_path(clean)
+            if not target.exists():
+                raise FileNotFoundError(clean)
+            if target.is_dir():
+                raise IsADirectoryError(clean)
+            return target.read_bytes()[:MAX_FILE_BYTES], content_type_for(clean)
+        with _client(self.token) as client:
+            res = client.get("/repos/%s/%s/contents/%s" % (owner, repo, quote(clean, safe="/")))
+            if res.status_code == 404:
+                raise FileNotFoundError(clean)
+            res.raise_for_status()
+            payload = res.json()
+            if isinstance(payload, list) or payload.get("type") == "dir":
+                raise IsADirectoryError(clean)
+            return decode_github_bytes(payload)[:MAX_FILE_BYTES], content_type_for(clean)
+
     def load_hierarchy_issue(self, owner: str, repo: str) -> dict[str, Any] | None:
         if not self.live:
             return None
@@ -449,3 +607,67 @@ class GitHubClient:
         clean["source"] = "github"
         clean["issueNumber"] = payload.get("number")
         return clean
+
+
+def start_device_login() -> dict[str, Any]:
+    client_id = github_client_id()
+    if not client_id:
+        token = ""
+        try:
+            token = subprocess.check_output(
+                ["gh", "auth", "token"],
+                stderr=subprocess.DEVNULL,
+                text=True,
+                timeout=5,
+            ).strip()
+        except (OSError, subprocess.SubprocessError):
+            token = ""
+        if not token:
+            raise RuntimeError("GitHub sign-in needs AID_GITHUB_CLIENT_ID or an existing GitHub CLI login")
+        save_github_token(token)
+        mark_github_signed_in()
+        user = GitHubClient(token=token).user()
+        if not user:
+            clear_github_token()
+            raise RuntimeError("GitHub sign-in failed")
+        return {"signedIn": True, "user": user}
+    with httpx.Client(timeout=30.0, headers={"Accept": "application/json"}) as client:
+        res = client.post(
+            "https://github.com/login/device/code",
+            data={"client_id": client_id, "scope": "repo read:org"},
+        )
+        res.raise_for_status()
+        payload = res.json()
+    return {
+        "signedIn": False,
+        "deviceCode": payload.get("device_code"),
+        "userCode": payload.get("user_code"),
+        "verificationUri": payload.get("verification_uri") or "https://github.com/login/device",
+        "interval": payload.get("interval") or 5,
+    }
+
+
+def poll_device_login(device_code: str) -> dict[str, Any]:
+    client_id = github_client_id()
+    if not client_id or not device_code:
+        raise RuntimeError("GitHub sign-in is not waiting")
+    with httpx.Client(timeout=30.0, headers={"Accept": "application/json"}) as client:
+        res = client.post(
+            "https://github.com/login/oauth/access_token",
+            data={
+                "client_id": client_id,
+                "device_code": device_code,
+                "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+            },
+        )
+        res.raise_for_status()
+        payload = res.json()
+    if payload.get("error") in ("authorization_pending", "slow_down"):
+        return {"signedIn": False, "pending": True}
+    token = (payload.get("access_token") or "").strip()
+    if not token:
+        raise RuntimeError(payload.get("error_description") or payload.get("error") or "GitHub sign-in failed")
+    save_github_token(token)
+    mark_github_signed_in()
+    user = GitHubClient(token=token).user()
+    return {"signedIn": True, "user": user}

@@ -122,6 +122,32 @@ class ApiTests(unittest.TestCase):
         missing = self.client.get("/api/github/file", params={"path": "no-such-file.txt"})
         self.assertEqual(missing.status_code, 404)
 
+    def test_github_session_and_comments(self):
+        session = self.client.get("/api/github/session")
+        self.assertEqual(session.status_code, 200)
+        self.assertFalse(session.json()["signedIn"])
+        comments = self.client.get("/api/github/issues/1/comments")
+        self.assertEqual(comments.status_code, 200)
+        self.assertEqual(comments.json()["comments"], [])
+        raw = self.client.get("/api/github/raw", params={"path": "README.md"})
+        self.assertEqual(raw.status_code, 200)
+        self.assertIn(b"A.I.D", raw.content)
+
+    def test_hire_instruction_fields(self):
+        hired = self.client.post("/api/engineers", json={
+            "id": "field-bot",
+            "name": "Field Bot",
+            "instructionsOrg": "Org rule",
+            "instructionsProj": "Proj rule",
+            "instructionsTeam": "Team rule",
+            "instructionsExpertise": "Known work",
+        })
+        self.assertEqual(hired.status_code, 200)
+        body = hired.json()
+        self.assertEqual(body["instructionsOrg"], "Org rule")
+        self.assertEqual(body["instructionsExpertise"], "Known work")
+        self.assertIn("Org rule", body["instructions"])
+
     def test_stub_helpers(self):
         self.assertFalse(GitHubClient(token="").live)
         self.assertEqual(demo_issues()[0]["kind"], "USR")

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { EngineerDialog } from "./dialogs/EngineerDialog";
 import { Ribbon } from "./layout/Ribbon";
 import { api } from "./api";
 import type {
@@ -8,6 +7,7 @@ import type {
   Issue,
   OrgNode,
   Project,
+  GitHubUser,
   Repo,
   RibbonCommand,
   StatusPayload,
@@ -50,14 +50,19 @@ export function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savingOrg, setSavingOrg] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+  const [user, setUser] = useState<GitHubUser | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
+  const [signInCode, setSignInCode] = useState<string | null>(null);
 
   const loadAll = useCallback(async (nextOwner: string, nextRepo: string) => {
     setLoading(true);
     setError(null);
     try {
-      const [st, eng, repoList, issueList, projectList, orgList] = await Promise.all([
+      const [st, eng, session, repoList, issueList, projectList, orgList] = await Promise.all([
         api.status(),
         api.engineers(),
+        api.session(),
         api.repos(),
         api.issues(nextOwner, nextRepo),
         api.projects(nextOwner, nextRepo),
@@ -65,6 +70,8 @@ export function App() {
       ]);
       setStatus(st);
       setEngineers(eng.engineers);
+      setSignedIn(session.signedIn);
+      setUser(session.user);
       setRepos(repoList.repos);
       setIssues(issueList.issues);
       setProjects(projectList.projects);
@@ -96,7 +103,6 @@ export function App() {
   const currentRepo = repos.find((r) => r.owner === owner && r.name === repo) || repos[0];
   const currentProject = projects.find((p) => p.id === projectId) || projects[0];
   const currentIssue = issues.find((i) => i.number === selectedIssue) || null;
-  const stub = status?.github === "stub";
 
   useEffect(() => {
     if (!selectedPath) {
@@ -154,12 +160,12 @@ export function App() {
     setCommand(pane);
   }
 
-  async function refreshEngineers() {
+  const refreshEngineers = useCallback(async () => {
     const eng = await api.engineers();
     setEngineers(eng.engineers);
     const orgList = await api.org(owner, repo);
     setOrg(orgList.nodes);
-  }
+  }, [owner, repo]);
 
   const persistOrg = useCallback(async (next: OrgNode[]) => {
     setSavingOrg(true);
@@ -197,18 +203,14 @@ export function App() {
   const statusBits = useMemo(() => {
     if (!status || loading) return "Loading GitHub…";
     return [
-      `GitHub ${status.github}`,
-      `Agno ${status.agno}`,
-      `A2A ${status.a2a}`,
-      `Chat ${status.chat}`,
+      signedIn ? `GitHub ${user?.login || "signed in"}` : "GitHub signed out",
       status.model ? `Model ${status.model}` : null,
     ]
       .filter(Boolean)
       .join(" · ");
-  }, [status, loading]);
+  }, [status, loading, signedIn, user]);
 
   const shell = useMemo<ShellState>(() => ({
-    stub: !!stub,
     loading,
     error,
     repos,
@@ -231,6 +233,45 @@ export function App() {
     mode,
     pendingRef,
     savingOrg,
+    dialog,
+    signedIn,
+    user,
+    signingIn,
+    signInCode,
+    onSignIn: () => {
+      setSigningIn(true);
+      setSignInCode(null);
+      void api.login().then(async (result) => {
+        if (result.signedIn) {
+          setSigningIn(false);
+          await loadAll(owner, repo);
+          return;
+        }
+        if (result.verificationUri) window.open(result.verificationUri, "_blank", "noopener");
+        setSignInCode(result.userCode || null);
+        const deviceCode = result.deviceCode || "";
+        const interval = Math.max(5, result.interval || 5) * 1000;
+        const started = Date.now();
+        while (Date.now() - started < 10 * 60 * 1000) {
+          await new Promise((resolve) => window.setTimeout(resolve, interval));
+          const poll = await api.loginPoll(deviceCode);
+          if (poll.signedIn) {
+            setSignInCode(null);
+            setSigningIn(false);
+            await loadAll(owner, repo);
+            return;
+          }
+        }
+        setSigningIn(false);
+        setError("GitHub sign-in timed out");
+      }).catch((err: unknown) => {
+        setSigningIn(false);
+        setError(err instanceof Error ? err.message : "GitHub sign-in failed");
+      });
+    },
+    onSignOut: () => {
+      void api.logout().then(() => loadAll(owner, repo));
+    },
     onRetry: () => void loadAll(owner, repo),
     onSelectRepo: (nextOwner, nextRepo) => {
       setOwner(nextOwner);
@@ -242,8 +283,8 @@ export function App() {
     },
     onSelectFile: (path) => {
       setSelectedPath(path);
-      setCommand("repository");
-      focus("repository");
+      setCommand("preview");
+      focus("preview");
     },
     onSelectIssue: (issue) => {
       setSelectedIssue(issue.number);
@@ -286,12 +327,28 @@ export function App() {
       setSelectedEngineer(id);
       setDialog("delete");
     },
+    onCloseDialog: () => {
+      setDialog(null);
+      dialogOpener.current?.focus();
+    },
+    onHireSubmit: async (payload) => {
+      await api.hire(payload);
+      await refreshEngineers();
+    },
+    onEditSubmit: async (id, payload) => {
+      await api.edit(id, payload);
+      await refreshEngineers();
+    },
+    onDeleteSubmit: async (id) => {
+      await api.remove(id);
+      await refreshEngineers();
+    },
     onAttach: (issue, parentId) => void attachDeliverable(issue, parentId),
     onCommit: persistOrg,
   }), [
-    stub, loading, error, repos, issues, projects, engineers, org, owner, repo,
+    loading, error, repos, issues, projects, engineers, org, owner, repo, signedIn, user, signingIn, signInCode,
     currentRepo, currentProject, currentIssue, selectedIssue, selectedPath, fileContent, fileError, fileLoading, selectedNode, selectedEngineer,
-    mode, pendingRef, savingOrg, loadAll, focus, attachDeliverable, persistOrg,
+    mode, pendingRef, savingOrg, dialog, loadAll, focus, attachDeliverable, persistOrg, refreshEngineers,
   ]);
 
   return (
@@ -309,27 +366,6 @@ export function App() {
           Reset layout
         </button>
       </footer>
-      <EngineerDialog
-        mode={dialog}
-        engineers={engineers}
-        focusId={selectedEngineer}
-        onClose={() => {
-          setDialog(null);
-          dialogOpener.current?.focus();
-        }}
-        onHire={async (payload) => {
-          await api.hire(payload);
-          await refreshEngineers();
-        }}
-        onEdit={async (id, payload) => {
-          await api.edit(id, payload);
-          await refreshEngineers();
-        }}
-        onDelete={async (id) => {
-          await api.remove(id);
-          await refreshEngineers();
-        }}
-      />
     </div>
   );
 }

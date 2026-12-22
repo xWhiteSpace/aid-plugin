@@ -1,7 +1,16 @@
-import { useEffect, useRef, useState } from "react";
-import { VMODEL_KINDS, type Engineer, type VKind } from "../types";
+import { useEffect, useState } from "react";
+import type { Engineer } from "../types";
 
 type Mode = "hire" | "edit" | "delete";
+
+type InstructionKey = "instructionsOrg" | "instructionsProj" | "instructionsTeam" | "instructionsExpertise";
+
+const INSTRUCTION_FIELDS: Array<{ key: InstructionKey; label: string }> = [
+  { key: "instructionsOrg", label: "Org" },
+  { key: "instructionsProj", label: "Proj" },
+  { key: "instructionsTeam", label: "Team" },
+  { key: "instructionsExpertise", label: "Known expertise" },
+];
 
 type Props = {
   mode: Mode | null;
@@ -12,24 +21,32 @@ type Props = {
     id: string;
     name: string;
     description: string;
-    instructions: string;
-    kinds: VKind[];
-    cloneOf?: string;
+    instructionsOrg: string;
+    instructionsProj: string;
+    instructionsTeam: string;
+    instructionsExpertise: string;
   }) => Promise<void>;
   onEdit: (id: string, payload: Partial<Engineer>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
 };
 
+function emptyInstructions() {
+  return {
+    instructionsOrg: "",
+    instructionsProj: "",
+    instructionsTeam: "",
+    instructionsExpertise: "",
+  };
+}
+
 export function EngineerDialog({ mode, engineers, focusId, onClose, onHire, onEdit, onDelete }: Props) {
   const [id, setId] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [instructions, setInstructions] = useState("");
-  const [kinds, setKinds] = useState<VKind[]>([]);
+  const [fields, setFields] = useState(emptyInstructions);
   const [target, setTarget] = useState(engineers[0]?.id || "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!mode) return;
@@ -38,8 +55,7 @@ export function EngineerDialog({ mode, engineers, focusId, onClose, onHire, onEd
       setId("");
       setName("");
       setDescription("");
-      setInstructions("");
-      setKinds([]);
+      setFields(emptyInstructions());
       return;
     }
     const pool = mode === "delete" ? engineers.filter((e) => e.source === "hired") : engineers;
@@ -53,34 +69,18 @@ export function EngineerDialog({ mode, engineers, focusId, onClose, onHire, onEd
     if (!current) return;
     setName(current.name);
     setDescription(current.description);
-    setInstructions(current.instructions);
-    setKinds(current.kinds || []);
+    setFields({
+      instructionsOrg: current.instructionsOrg || "",
+      instructionsProj: current.instructionsProj || "",
+      instructionsTeam: current.instructionsTeam || "",
+      instructionsExpertise: current.instructionsExpertise || current.instructions || "",
+    });
   }, [mode, engineers, target]);
 
   useEffect(() => {
     if (!mode) return;
-    function focusables() {
-      return [...(dialogRef.current?.querySelectorAll<HTMLElement>(
-        "button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])",
-      ) ?? [])].filter((el) => !el.hasAttribute("disabled"));
-    }
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        onClose();
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const items = focusables();
-      if (!items.length) return;
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
+      if (event.key === "Escape") onClose();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -101,11 +101,10 @@ export function EngineerDialog({ mode, engineers, focusId, onClose, onHire, onEd
           id: id || name,
           name: name.trim(),
           description,
-          instructions,
-          kinds,
+          ...fields,
         });
       } else if (mode === "edit") {
-        await onEdit(target, { name, description, instructions, kinds });
+        await onEdit(target, { name, description, ...fields });
       } else {
         await onDelete(target);
       }
@@ -118,102 +117,84 @@ export function EngineerDialog({ mode, engineers, focusId, onClose, onHire, onEd
   }
 
   return (
-    <div className="modal-back" onClick={onClose} role="presentation">
-      <div
-        ref={dialogRef}
-        className="modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="eng-dialog-title"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <aside className="side-drawer" role="dialog" aria-labelledby="eng-dialog-title">
+      <header className="side-drawer-head">
         <h2 id="eng-dialog-title">{title}</h2>
-        {mode !== "hire" ? (
-          <div className="field">
-            <label htmlFor="eng-target">Engineer</label>
-            <select
-              id="eng-target"
-              autoFocus
-              value={target}
-              onChange={(e) => setTarget(e.target.value)}
-            >
-              {(mode === "delete" ? hired : engineers).map((eng) => (
-                <option key={eng.id} value={eng.id}>
-                  {eng.name} ({eng.source})
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : (
-          <>
-            <div className="field">
-              <label htmlFor="eng-id">Id</label>
-              <input id="eng-id" autoFocus value={id} onChange={(e) => setId(e.target.value)} />
-            </div>
-            <div className="field">
-              <label htmlFor="eng-name">Name</label>
-              <input id="eng-name" value={name} onChange={(e) => setName(e.target.value)} required />
-            </div>
-          </>
-        )}
-        {mode !== "delete" ? (
-          <>
-            {mode === "edit" ? (
-              <div className="field">
-                <label htmlFor="eng-name-edit">Name</label>
-                <input id="eng-name-edit" value={name} onChange={(e) => setName(e.target.value)} />
-              </div>
-            ) : null}
-            <div className="field">
-              <label htmlFor="eng-desc">Description</label>
-              <input id="eng-desc" value={description} onChange={(e) => setDescription(e.target.value)} />
-            </div>
-            <div className="field">
-              <label htmlFor="eng-ins">Instructions</label>
-              <textarea id="eng-ins" value={instructions} onChange={(e) => setInstructions(e.target.value)} />
-            </div>
-            <fieldset className="field">
-              <legend>V-model kinds</legend>
-              {VMODEL_KINDS.map((kind) => (
-                <label key={kind}>
-                  <input
-                    type="checkbox"
-                    checked={kinds.includes(kind)}
-                    onChange={(e) => {
-                      setKinds((cur) => (e.target.checked ? [...cur, kind] : cur.filter((k) => k !== kind)));
-                    }}
-                  />{" "}
-                  {kind}
-                </label>
-              ))}
-            </fieldset>
-          </>
-        ) : (
-          <p>
-            {hired.length
-              ? "Plugin agents from agents/*.md cannot be deleted. This removes a hired engineer."
-              : "No hired engineers to delete. Plugin agents stay on disk."}
-          </p>
-        )}
-        {error ? (
-          <div className="banner" role="alert">
-            {error}
-          </div>
-        ) : null}
-        <div className="modal-actions">
-          <button type="button" className="secondary" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className={mode === "delete" ? "danger" : "primary"}
-            onClick={() => void submit()}
-            disabled={busy || (mode === "hire" && !name.trim()) || (mode === "delete" && !hired.length)}
-          >
-            {mode === "delete" ? "Delete" : "Save"}
-          </button>
+        <button type="button" className="secondary" onClick={onClose}>
+          Close
+        </button>
+      </header>
+      {mode !== "hire" ? (
+        <div className="field">
+          <label htmlFor="eng-target">Engineer</label>
+          <select id="eng-target" value={target} onChange={(e) => setTarget(e.target.value)}>
+            {(mode === "delete" ? hired : engineers).map((eng) => (
+              <option key={eng.id} value={eng.id}>
+                {eng.name}
+              </option>
+            ))}
+          </select>
         </div>
+      ) : (
+        <>
+          <div className="field">
+            <label htmlFor="eng-id">Id</label>
+            <input id="eng-id" value={id} onChange={(e) => setId(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="eng-name">Name</label>
+            <input id="eng-name" value={name} onChange={(e) => setName(e.target.value)} required />
+          </div>
+        </>
+      )}
+      {mode !== "delete" ? (
+        <>
+          {mode === "edit" ? (
+            <div className="field">
+              <label htmlFor="eng-name-edit">Name</label>
+              <input id="eng-name-edit" value={name} onChange={(e) => setName(e.target.value)} />
+            </div>
+          ) : null}
+          <div className="field">
+            <label htmlFor="eng-desc">Description</label>
+            <input id="eng-desc" value={description} onChange={(e) => setDescription(e.target.value)} />
+          </div>
+          {INSTRUCTION_FIELDS.map((field) => (
+            <div className="field" key={field.key}>
+              <label htmlFor={field.key}>{field.label}</label>
+              <textarea
+                id={field.key}
+                value={fields[field.key]}
+                onChange={(e) => setFields((cur) => ({ ...cur, [field.key]: e.target.value }))}
+              />
+            </div>
+          ))}
+        </>
+      ) : (
+        <p>
+          {hired.length
+            ? "This removes a hired engineer. Plugin agents stay on disk."
+            : "No hired engineers to delete."}
+        </p>
+      )}
+      {error ? (
+        <div className="banner" role="alert">
+          {error}
+        </div>
+      ) : null}
+      <div className="modal-actions">
+        <button type="button" className="secondary" onClick={onClose}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          className={mode === "delete" ? "danger" : "primary"}
+          onClick={() => void submit()}
+          disabled={busy || (mode === "hire" && !name.trim()) || (mode === "delete" && !hired.length)}
+        >
+          {mode === "delete" ? "Delete" : "Save"}
+        </button>
       </div>
-    </div>
+    </aside>
   );
 }

@@ -1,35 +1,18 @@
-import type { KeyboardEvent } from "react";
-import type { Issue, Repo } from "../types";
+import { useEffect, useState, type KeyboardEvent } from "react";
+import { api } from "../api";
+import type { Issue, IssueComment, Repo } from "../types";
 
 export function RepoView({
   repo,
   issueCount,
   projectCount,
-  filePath,
-  fileContent,
-  fileError,
-  fileLoading,
 }: {
   repo?: Repo | null;
   issueCount: number;
   projectCount: number;
-  filePath?: string | null;
-  fileContent?: string | null;
-  fileError?: string | null;
-  fileLoading?: boolean;
 }) {
   if (!repo) {
     return <p className="pane-empty">Select a repository in the explorer.</p>;
-  }
-  if (filePath) {
-    return (
-      <div className="pane-body file-view">
-        <h2>{filePath}</h2>
-        {fileLoading ? <p className="pane-empty">Loading file…</p> : null}
-        {fileError ? <p className="pane-error">{fileError}</p> : null}
-        {!fileLoading && !fileError ? <pre className="file-content">{fileContent || ""}</pre> : null}
-      </div>
-    );
   }
   return (
     <div className="pane-body">
@@ -71,13 +54,38 @@ function onIssueKeys(event: KeyboardEvent<HTMLUListElement>, issues: Issue[], on
 export function IssuesView({
   issues,
   selected,
+  owner,
+  repo,
   onSelect,
 }: {
   issues: Issue[];
   selected?: number | null;
+  owner: string;
+  repo: string;
   onSelect: (issue: Issue) => void;
 }) {
-  const current = issues.find((issue) => issue.number === selected) || null;
+  const current = issues.find((issue) => issue.number === selected) || issues[0] || null;
+  const [comments, setComments] = useState<IssueComment[]>([]);
+
+  useEffect(() => {
+    if (!current) {
+      setComments([]);
+      return;
+    }
+    let cancelled = false;
+    void api.comments(owner, repo, current.number).then(
+      (payload) => {
+        if (!cancelled) setComments(payload.comments);
+      },
+      () => {
+        if (!cancelled) setComments([]);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [owner, repo, current]);
+
   if (!issues.length) {
     return <p className="pane-empty">No issues in this repository.</p>;
   }
@@ -89,10 +97,9 @@ export function IssuesView({
             <button
               type="button"
               className="row"
-              aria-current={selected === issue.number}
+              aria-current={current?.number === issue.number}
               onClick={() => onSelect(issue)}
             >
-              {issue.kind ? <span className={`kind-pill kind-${issue.kind}`}>{issue.kind}</span> : null}
               <span className="row-title">
                 #{issue.number} {issue.title}
               </span>
@@ -102,26 +109,34 @@ export function IssuesView({
         ))}
       </ul>
       {current ? (
-        <div className="issue-detail">
-          <h2>
-            #{current.number} {current.title}
-          </h2>
-          <div className="issue-meta">
-            <span className="state-pill">{current.state}</span>
-            {current.kind ? <span className={`kind-pill kind-${current.kind}`}>{current.kind}</span> : null}
-            {current.labels.map((label) => (
-              <span key={label} className="stub-pill">
-                {label}
-              </span>
+        <article className="issue-detail">
+          <header className="issue-head">
+            <p className="issue-kicker">#{current.number}</p>
+            <h2>{current.title}</h2>
+            <div className="issue-meta">
+              <span className={`state-pill state-${current.state}`}>{current.state}</span>
+              {current.labels.map((label) => (
+                <span key={label} className="label-pill">
+                  {label}
+                </span>
+              ))}
+            </div>
+          </header>
+          <div className="issue-body">{current.body || "No description."}</div>
+          <section className="issue-comments" aria-label="Comments">
+            <h3>{comments.length ? `${comments.length} comments` : "Comments"}</h3>
+            {comments.length === 0 ? <p className="pane-empty">No comments.</p> : null}
+            {comments.map((comment) => (
+              <article key={String(comment.id)} className="issue-comment">
+                <header>
+                  <b>{comment.author || "Unknown"}</b>
+                  {comment.createdAt ? <time dateTime={comment.createdAt}>{comment.createdAt.slice(0, 10)}</time> : null}
+                </header>
+                <p>{comment.body}</p>
+              </article>
             ))}
-          </div>
-          <p className="issue-body">{current.body || "No description."}</p>
-          {current.url ? (
-            <p>
-              <a href={current.url}>Open on GitHub</a>
-            </p>
-          ) : null}
-        </div>
+          </section>
+        </article>
       ) : (
         <p className="pane-empty">Select an issue to read it.</p>
       )}

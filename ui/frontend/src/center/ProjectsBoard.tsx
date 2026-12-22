@@ -1,5 +1,5 @@
 import { setIssueDrag } from "../drag";
-import type { Project, VKind } from "../types";
+import type { Project } from "../types";
 
 type Props = {
   project?: Project | null;
@@ -20,12 +20,11 @@ export function ProjectsBoard({ project, onOpenIssue }: Props) {
             </h3>
             {col.items.length === 0 ? <p className="pane-empty">No cards</p> : null}
             {col.items.map((item) => {
-              const kind = (item.kind || "") as VKind | "";
               const issueNumber = item.issueNumber ?? null;
               return (
                 <article
                   key={item.id}
-                  className={`card${kind ? ` kind-${kind}` : ""}`}
+                  className="card"
                   draggable={Boolean(issueNumber)}
                   tabIndex={issueNumber ? 0 : undefined}
                   role={issueNumber ? "button" : undefined}
@@ -48,7 +47,6 @@ export function ProjectsBoard({ project, onOpenIssue }: Props) {
                     }
                   }}
                 >
-                  {kind ? <span className={`kind-pill kind-${kind}`}>{kind}</span> : null}
                   <p className="card-title">{item.title}</p>
                   {issueNumber ? <span className="card-issue">#{issueNumber}</span> : null}
                 </article>

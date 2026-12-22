@@ -48,5 +48,13 @@ def org_cache_path() -> Path:
     return aid_home() / "org.json"
 
 
+def github_token_path() -> Path:
+    return aid_home() / "github-token"
+
+
+def github_signed_out_path() -> Path:
+    return aid_home() / "github-signed-out"
+
+
 def frontend_dist() -> Path:
     return Path(__file__).resolve().parents[2] / "frontend" / "dist"

@@ -3,6 +3,7 @@ import { OrgChart } from "../center/OrgChart";
 import { PreviewPane } from "../center/PreviewPane";
 import { ProjectsBoard } from "../center/ProjectsBoard";
 import { IssuesView, RepoView } from "../center/RepoIssues";
+import { EngineerDialog } from "../dialogs/EngineerDialog";
 import { ChatRail } from "../layout/ChatRail";
 import { LeftNav } from "../layout/LeftNav";
 import type { PaneId } from "./panes";
@@ -11,10 +12,9 @@ import { useShell } from "./shell";
 
 function CenterPane({ pane }: { pane: Exclude<PaneId, "github" | "chat"> }) {
   const shell = useShell();
-  const title = shell.stub ? `${PANE_TITLES[pane]} · Stub` : PANE_TITLES[pane];
+  const title = PANE_TITLES[pane];
   return (
     <section className="center" aria-label={title}>
-      {shell.stub ? <p className="stub-pill pane-stub">Stub</p> : null}
       {shell.loading ? (
         <div className="pane-loading">
           <div className="skeleton" />
@@ -27,33 +27,51 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github" | "chat"> }) {
           repo={shell.currentRepo}
           issueCount={shell.issues.length}
           projectCount={shell.projects.length}
-          filePath={shell.selectedPath}
-          fileContent={shell.fileContent}
-          fileError={shell.fileError}
-          fileLoading={shell.fileLoading}
         />
       ) : null}
       {!shell.loading && pane === "issues" ? (
         <IssuesView
           issues={shell.issues}
           selected={shell.selectedIssue}
+          owner={shell.owner}
+          repo={shell.repo}
           onSelect={shell.onSelectIssue}
         />
       ) : null}
       {!shell.loading && pane === "projects" ? (
         <ProjectsBoard project={shell.currentProject} onOpenIssue={shell.onOpenIssue} />
       ) : null}
-      {!shell.loading && pane === "preview" ? <PreviewPane issue={shell.currentIssue} /> : null}
-      {!shell.loading && pane === "team" ? (
-        <AiTeam
-          engineers={shell.engineers}
-          org={shell.org}
-          selectedId={shell.selectedEngineer}
-          onSelect={shell.onSelectEngineer}
-          onHire={shell.onHire}
-          onEdit={shell.onEdit}
-          onDelete={shell.onDelete}
+      {!shell.loading && pane === "preview" ? (
+        <PreviewPane
+          owner={shell.owner}
+          repo={shell.repo}
+          path={shell.selectedPath}
+          content={shell.fileContent}
+          error={shell.fileError}
+          loading={shell.fileLoading}
         />
+      ) : null}
+      {!shell.loading && pane === "team" ? (
+        <div className="team-host">
+          <AiTeam
+            engineers={shell.engineers}
+            org={shell.org}
+            selectedId={shell.selectedEngineer}
+            onSelect={shell.onSelectEngineer}
+            onHire={shell.onHire}
+            onEdit={shell.onEdit}
+            onCommit={shell.onCommit}
+          />
+          <EngineerDialog
+            mode={shell.dialog}
+            engineers={shell.engineers}
+            focusId={shell.selectedEngineer}
+            onClose={shell.onCloseDialog}
+            onHire={shell.onHireSubmit}
+            onEdit={shell.onEditSubmit}
+            onDelete={shell.onDeleteSubmit}
+          />
+        </div>
       ) : null}
       {!shell.loading && pane === "hierarchy" ? (
         <OrgChart
@@ -61,10 +79,11 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github" | "chat"> }) {
           engineers={shell.engineers}
           issues={shell.issues}
           selectedId={shell.selectedNode}
-          onSelect={(id) => shell.onSelectNode(id)}
+          onSelect={(id) => shell.onSelectNode(id || null)}
           onAttach={shell.onAttach}
           onCommit={shell.onCommit}
           saving={shell.savingOrg}
+          onEdit={shell.onEdit}
         />
       ) : null}
     </section>
@@ -82,7 +101,12 @@ export function PaneHost({ pane }: { pane: PaneId }) {
         selectedPath={shell.selectedPath}
         loading={shell.loading}
         error={shell.error}
-        stub={shell.stub}
+        signedIn={shell.signedIn}
+        user={shell.user}
+        signingIn={shell.signingIn}
+        signInCode={shell.signInCode}
+        onSignIn={shell.onSignIn}
+        onSignOut={shell.onSignOut}
         onRetry={shell.onRetry}
         onSelectRepo={shell.onSelectRepo}
         onSelectFile={shell.onSelectFile}
@@ -96,7 +120,6 @@ export function PaneHost({ pane }: { pane: PaneId }) {
         onMode={shell.onMode}
         engineers={shell.engineers}
         issues={shell.issues}
-        selectedIssue={shell.selectedIssue}
         pendingRef={shell.pendingRef}
         onPendingRefUsed={shell.onPendingRefUsed}
       />
