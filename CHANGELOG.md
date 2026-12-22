@@ -2,7 +2,8 @@
 
 ## 0.15.0 — 2026-12-22
 
-- Local A.I.D web UI is a finished dark desktop: layered surfaces, rounded controls, and clearer 32px ribbon marks. The ribbon stays; the light Office wireframe is gone. Design record: `ui/docs/ui-design.md`.
+- Local A.I.D web UI is a finished dark desktop: layered surfaces, rounded controls, and clearer 32px ribbon marks. The ribbon stays; the light Office wireframe is gone.
+- Removed `ui/docs/ui-design.md` and `skills/ui-design/SKILL.md`.
 - Neighboring Panels blocks use one standard 8px divider: `--bg-app` track, 1px `--line` center, `--accent` on hover, focus, and drag. `Workspace` renders a real `Separator`.
 - GitHub nav, Issues (list + detail), Repository, Projects cards, chat, Preview, dialogs, and graph nodes carry denser content. The pane tab is the title. Layout is stored in `aid-ui-workspace-v2`.
 

@@ -56,7 +56,6 @@ Other commands: `/setup-aid` (labels, models, **stack-detect → TOL**), `/catch
 - Projects are isolated (no cross-project edges).
 - Ids: `USR|REQ|FNC|API|CMP|INT|UNT|TST|TOL|…-{PROJECT}-NNN`.
 - **No guessed stack.** `/issue`, adept and test-master will not write code or tests until the user has confirmed TOL entries (language, test runner, and the other slots). Adept follows that language's comment syntax for `@trace UNT-…` on product code and `@trace TST-…` on tests.
-- **UI is designed before it is coded.** Adept follows `ui-design`; Last Boss reviews the running screen against that record.
 - **Last Boss:** light slice check for stages the lane earned; full-graph at design-complete and Done when those gates apply. Flags over-built for its future. Nothing is Done until proven.
 - **Imagine first**, then Curiosity → Imagination → Intelligence (`aid-curiosity-imagination`). Effort must match the imagined use. Last Boss flags **over-built for its future**.
 - **Lean slice first.** Agents start from `vmodel_slice.py` for their REQ; they may ask `ssot-gate` for a wider slice or the full graph. Publish lint and `/v-view` stay whole-project.
@@ -98,7 +97,7 @@ Agents do not ingest the whole SSOT on every stage. That is what kept a single R
 .cursor-plugin/plugin.json   # Cursor Plugin manifest
 plugin.json                  # Agent Plugins companion
 agents/                      # req-guardian, ssot-gate, tools-manager, adept, last-boss, issue-manager, …
-skills/                      # aid-usr-flow, aid-setup, aid-ssot-slice, aid-board, aid-curiosity-imagination, stack-detect, ui-design, aid-v-view, reverse-engineer-*, …
+skills/                      # aid-usr-flow, aid-setup, aid-ssot-slice, aid-board, aid-curiosity-imagination, stack-detect, aid-v-view, reverse-engineer-*, …
 commands/                    # /issue /issue-manager /catchup /docs /setup-aid /v-view /aid-ui
 rules/                       # always-on V-model core
 scripts/                     # vmodel_docs.py, vmodel_lint.py, vmodel_vview.py, vmodel_slice.py, vmodel_board.py
@@ -129,4 +128,4 @@ Open http://127.0.0.1:7777/aid-ui or http://localhost:7777/aid-ui (Safari: eithe
 
 Dark ribbon tabs, one software at a time (tab, then sections): **GitHub** (Repository, Issues, Projects, Preview), **Cursor** (Chat, Plan), **AI Team Manager** (AI Team; Engineers: Hire, Edit, Delete; Hierarchy). The area under the ribbon is Panels (`react-resizable-panels`, MIT): GitHub, the center views, and chat are blocks you drag, split, resize, and expand. An 8px divider sits between neighboring blocks. Chat can cite visible issues (`#N`). Plugin identity is `agents/*.md`; hired engineers live in `.aid/engineers/`. Deliverable kinds: USR, REQ, FNC, CMP, UNT, TST.
 
-UI design (before code): `ui/docs/ui-design.md`. Frontend tests/lint: `cd ui/frontend && npm test && npm run lint`. Backend: `PYTHONPATH=ui/backend python3 -m unittest discover -s ui/backend/tests`.
+Frontend tests/lint: `cd ui/frontend && npm test && npm run lint`. Backend: `PYTHONPATH=ui/backend python3 -m unittest discover -s ui/backend/tests`.

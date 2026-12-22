@@ -78,7 +78,7 @@ For each new or amended `UNT`:
 2. Fields list name, type, meaning, who sets, who reads. Inputs, return, and each rule are checkable. Computed vs stored names stay apart.
 3. `source_files` names a real or explicitly planned path; no invented files.
 4. Follows published `STD` / `VOC`.
-5. **User-facing screen.** If the unit is a screen, page, dialog, or visible control, a UI design must already be recorded in `UNT.ui` or `.vmodel/docs/<PROJECT>/ui/<UNT-id>.md` (see the `ui-design` skill). Missing layout, hierarchy, spacing/type scale, colour + WCAG AA contrast, any of empty/loading/error/hover/focus/disabled, keyboard/accessibility, or breakpoints is a defect. Do not allow Adept to code that screen yet.
+5. **User-facing screen.** If the unit is a screen, page, dialog, or visible control, a UI design must already be recorded in `UNT.ui` or `.vmodel/docs/<PROJECT>/ui/<UNT-id>.md`. Missing layout, hierarchy, spacing/type scale, colour + WCAG AA contrast, any of empty/loading/error/hover/focus/disabled, keyboard/accessibility, or breakpoints is a defect. Do not allow Adept to code that screen yet.
 6. **Curiosity / Imagination.** A unit or screen choice with no recorded questions or only one option is a defect.
 7. **Over-split.** A new UNT that cannot change, be reused, or be tested on its own — it belonged in the parent. Flag **over-split units**.
 8. **Unreadable statement.** The UNT `statement` is not cold-readable in / behaviour / out (one or two plain sentences), or it is defensive "is not X" prose.
