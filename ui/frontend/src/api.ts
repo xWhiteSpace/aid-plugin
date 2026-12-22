@@ -7,6 +7,7 @@ import type {
   StatusPayload,
 } from "./types";
 import type { JsonCanvasFile } from "./board/jsonCanvas";
+import type { TerminalStatus } from "./terminal/messages";
 import type { LinkDraft, SaveWrite, ThreadPayload } from "./thread/types";
 
 async function readJson<T>(res: Response): Promise<T> {
@@ -36,6 +37,10 @@ async function loadSessionToken(): Promise<string> {
       .then((body) => body.token);
   }
   return sessionToken;
+}
+
+export function getSessionToken(): Promise<string> {
+  return loadSessionToken();
 }
 
 async function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
@@ -135,6 +140,11 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ nodes }),
     }).then((r) => readJson<{ live: boolean; nodes: OrgNode[] }>(r)),
+  terminal: () => apiFetch("/api/terminal").then((r) => readJson<TerminalStatus>(r)),
+  terminalEnable: () =>
+    apiFetch("/api/terminal/enable", { method: "POST" }).then((r) => readJson<TerminalStatus>(r)),
+  terminalDisable: () =>
+    apiFetch("/api/terminal/disable", { method: "POST" }).then((r) => readJson<TerminalStatus>(r)),
   chat: (body: {
     message: string;
     mode: "chat" | "plan";

@@ -83,6 +83,12 @@ export const icons = {
       <path d="M9 13h8M9 18h12" fill="none" stroke="currentColor" strokeWidth="2" />
     </Svg>
   ),
+  terminal: (
+    <Svg title="Terminal">
+      <rect x="5" y="7" width="22" height="18" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
+      <path d="M9 13l4 3-4 3M15 19h8" fill="none" stroke="currentColor" strokeWidth="2" />
+    </Svg>
+  ),
   hierarchy: (
     <Svg title="Hierarchy">
       <rect x="12" y="4" width="8" height="6" fill="none" stroke="currentColor" strokeWidth="2" />

@@ -111,6 +111,10 @@ export function App() {
       setCommand((current) => (current === "plan" ? "plan" : "chat"));
       return;
     }
+    if (pane === "terminal") {
+      setCommand("terminal");
+      return;
+    }
     setCommand(pane);
   }
 

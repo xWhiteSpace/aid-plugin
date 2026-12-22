@@ -20,6 +20,14 @@ class ListenTests(unittest.TestCase):
         finally:
             os.environ.pop("AID_UI_HOST", None)
 
+    def test_non_loopback_override_is_refused(self):
+        os.environ["AID_UI_HOST"] = "0.0.0.0"
+        try:
+            with self.assertRaises(OSError):
+                loopback_hosts()
+        finally:
+            os.environ.pop("AID_UI_HOST", None)
+
     def test_bind_ipv4_and_ipv6_loopback(self):
         os.environ.pop("AID_UI_HOST", None)
         probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)

@@ -34,6 +34,7 @@ export const RIBBON_TABS: RibbonTab[] = [
     sections: [
       { id: "chat", label: "Chat", commands: ["chat"] },
       { id: "plan", label: "Plan", commands: ["plan"] },
+      { id: "terminal", label: "Terminal", commands: ["terminal"] },
     ],
   },
   {

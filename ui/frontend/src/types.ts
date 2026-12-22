@@ -9,7 +9,8 @@ export type CenterView =
   | "hierarchy"
   | "team"
   | "thread"
-  | "workspace";
+  | "workspace"
+  | "terminal";
 
 export type RibbonCommand =
   | "repository"
@@ -24,7 +25,8 @@ export type RibbonCommand =
   | "delete"
   | "hierarchy"
   | "thread"
-  | "workspace";
+  | "workspace"
+  | "terminal";
 
 export type ChatMode = "chat" | "plan";
 

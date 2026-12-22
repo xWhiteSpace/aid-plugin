@@ -4,11 +4,25 @@ import os
 import socket
 from typing import Iterable
 
+LOOPBACK_BIND = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+def host_is_loopback(host: str) -> bool:
+    value = (host or "").strip().lower()
+    if value.startswith("[") and value.endswith("]"):
+        value = value[1:-1]
+    if value.count(":") == 1 and not value.startswith(":"):
+        value = value.split(":", 1)[0]
+    return value in LOOPBACK_BIND
+
 
 def loopback_hosts() -> list[str]:
     override = (os.environ.get("AID_UI_HOST") or "").strip()
     if override:
-        return [override]
+        if not host_is_loopback(override):
+            raise OSError("AID_UI_HOST must be loopback")
+        host = override[1:-1] if override.startswith("[") and override.endswith("]") else override
+        return [host]
     return ["127.0.0.1", "::1"]
 
 

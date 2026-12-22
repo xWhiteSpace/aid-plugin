@@ -1066,6 +1066,20 @@ fieldset.field input[type="checkbox"] {
   color: var(--canvas-muted);
 }
 
+.terminal-pane { display: flex; flex-direction: column; gap: var(--s3); }
+.terminal-off { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s3); }
+.terminal-toolbar { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.terminal-token { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--s6); }
+.terminal-missing { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); }
+.terminal-missing input { width: min(100%, 520px); min-height: var(--s6); }
+.terminal-host {
+  flex: 1;
+  min-height: 240px;
+  background: var(--canvas-bg);
+  padding: var(--s2);
+}
+.terminal-host .xterm { height: 100%; }
+
 @media (prefers-reduced-motion: reduce) {
   .react-flow__edge.animated path {
     animation: none;

@@ -33,6 +33,7 @@ export const PANE_TITLES = {
   team: "AI Team",
   thread: "Digital thread",
   workspace: "Workspace",
+  terminal: "Terminal",
   chat: "Chat",
 } as const;
 

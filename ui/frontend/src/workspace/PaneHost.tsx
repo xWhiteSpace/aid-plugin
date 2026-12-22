@@ -7,6 +7,7 @@ import { ProjectsBoard } from "../center/ProjectsBoard";
 import { IssuesView, RepoView } from "../center/RepoIssues";
 import { ChatRail } from "../layout/ChatRail";
 import { LeftNav } from "../layout/LeftNav";
+import { TerminalPane } from "../terminal/TerminalPane";
 import type { PaneId } from "./panes";
 import { PANE_TITLES } from "./panes";
 import { useShell } from "./shell";
@@ -19,7 +20,7 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github" | "chat"> }) {
       <div className="pane-head">
         <h1 className="center-title">{title}</h1>
       </div>
-      {shell.loading ? (
+      {shell.loading && pane !== "terminal" ? (
         <div className="pane-loading">
           <div className="skeleton" />
           <div className="skeleton" />
@@ -51,6 +52,7 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github" | "chat"> }) {
       ) : null}
       {pane === "thread" ? <DigitalThread /> : null}
       {pane === "workspace" ? <WorkspaceCanvas /> : null}
+      {pane === "terminal" ? <TerminalPane /> : null}
       {!shell.loading && pane === "hierarchy" ? (
         <OrgChart
           nodes={shell.org}

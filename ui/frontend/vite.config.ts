@@ -7,7 +7,7 @@ export default defineConfig({
     host: "localhost",
     port: 5173,
     proxy: {
-      "/api": "http://127.0.0.1:7777",
+      "/api": { target: "http://127.0.0.1:7777", ws: true },
       "/a2a": "http://127.0.0.1:7777",
       "/.well-known": "http://127.0.0.1:7777",
       "/agents": "http://127.0.0.1:7777",
