@@ -117,13 +117,17 @@ Do not rely on pointer-only gestures: every drag-drop has an “Insert issue” 
 
 Composer, thread, Plan/Chat toggle, model select, mic (Web Speech API, free), speak-last (speechSynthesis). Issue refs from visible GitHub issues. Adapter order: Cursor SDK URL → Agno AgentOS run → local stub. The panel is the same in all three; only the transport changes.
 
+## Preview
+
+HTML files and issue bodies that contain markup open in the Preview iframe. The iframe is sandboxed with no `allow-scripts` and no `allow-same-origin`, so scripts in the preview do not run. Markup and CSS still render. Images and PDFs keep their existing viewers.
+
 ## Org / hierarchy
 
-React Flow + Dagre on an infinite dotted grid. The view toggle lays the same tree top to bottom or left to right. Department = group node; role = engineer node (plugin `agents/*.md` or hired); reporting = one parent edge, rewired live by dragging a handle or dragging the edge onto a new node; Delete on a selected edge disconnects it. A deliverable hangs off a role and is tagged with a GitHub issue number + V-model kind (USR, REQ, FNC, CMP, UNT, TST). Dragged positions are saved with the tree. GitHub Issues/Projects remain source of truth; local `.aid/org.json` is the offline cache.
+React Flow + Dagre on an infinite dotted grid. The small React Flow label stays visible on the canvas. The view toggle lays the same tree top to bottom or left to right. Department = group node; role = engineer node (plugin `agents/*.md` or hired); reporting = one parent edge, rewired live by dragging a handle or dragging the edge onto a new node; Delete on a selected edge disconnects it. A deliverable hangs off a role and is tagged with a GitHub issue number + V-model kind (USR, REQ, FNC, CMP, UNT, TST). Dragged positions are saved with the tree. GitHub Issues/Projects remain source of truth; local `.aid/org.json` is the offline cache.
 
 ## AI Team (center)
 
-Not a card grid and not A2A JSON. A React Flow graph (same MIT stack, no JointJS+):
+Not a card grid and not A2A JSON. A React Flow graph (same MIT stack, no JointJS+). The small React Flow label stays visible on the canvas:
 
 - Agent node (240×112): **name** (subtitle 16/600), **role** (engineer id, caption), **department** (caption muted), **deliverable kinds** as USR/REQ/FNC/CMP/UNT/TST pills (letters + colour bar, not colour-only). Hire/Edit/Delete use `engineerId`, not the displayed role string.
 - Department and root nodes (caption/subtitle) with hierarchy **edges** (root → department → agent).

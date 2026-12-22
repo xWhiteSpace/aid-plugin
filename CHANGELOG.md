@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Local web UI: HTML and issue previews run in a sandboxed iframe so scripts do not run. The API accepts only the UI's own loopback origins and requires a session token. The React Flow label is shown on Hierarchy and AI Team.
+
 ## 0.14.0 — 2026-12-16
 
 - Local A.I.D web UI (`ui/`): Office ribbon, GitHub left nav, center views, Cursor chat rail. Command `/aid-ui`. Design record: `ui/docs/ui-design.md`.
