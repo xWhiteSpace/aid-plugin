@@ -2,6 +2,7 @@ import type { DragEvent } from "react";
 import type { Issue } from "./types";
 
 const ISSUE_TYPE = "application/x-aid-issue";
+const FILE_TYPE = "application/x-aid-file";
 
 export function setIssueDrag(event: DragEvent, issue: Pick<Issue, "number" | "title" | "kind">): void {
   const payload = JSON.stringify({
@@ -24,4 +25,18 @@ export function getIssueDrag(event: DragEvent): Pick<Issue, "number" | "title" |
   } catch {
     return null;
   }
+}
+
+export function setFileDrag(event: DragEvent, path: string): void {
+  event.dataTransfer.setData("text/plain", path);
+  event.dataTransfer.setData(FILE_TYPE, path);
+  event.dataTransfer.effectAllowed = "copy";
+}
+
+export function getFileDrag(event: DragEvent): string | null {
+  const custom = event.dataTransfer.getData(FILE_TYPE);
+  if (custom) return custom;
+  const plain = event.dataTransfer.getData("text/plain");
+  if (!plain || plain.startsWith("{")) return null;
+  return plain;
 }

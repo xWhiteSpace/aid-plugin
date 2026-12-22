@@ -342,38 +342,63 @@ class GitHubClient:
             "stub": False,
         }
 
-    def repos(self) -> list[dict[str, Any]]:
-        if not self.live:
-            return demo_repos()
+    def _paginate(self, client: httpx.Client, path: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = []
+        query = dict(params or {})
+        query["per_page"] = 100
+        for page in range(1, 21):
+            query["page"] = page
+            res = client.get(path, params=query)
+            if res.status_code >= 400:
+                break
+            batch = res.json()
+            if not isinstance(batch, list) or not batch:
+                break
+            rows.extend(batch)
+            if len(batch) < 100:
+                break
+        return rows
+
+    def repos(self) -> list[dict[str, Any]]:
+        if (os.environ.get("AID_GITHUB_STUB") or "").strip() in ("1", "true", "yes"):
+            return demo_repos()
+        found: dict[str, dict[str, Any]] = {}
+
+        def add(item: dict[str, Any]) -> None:
+            row = self._repo_row(item)
+            key = str(row.get("fullName") or "")
+            if key:
+                found[key] = row
+
+        owner, name = default_repo()
         with _client(self.token) as client:
-            user_ok = True
-            for page in range(1, 6):
-                res = client.get(
+            if self.live:
+                for item in self._paginate(
+                    client,
                     "/user/repos",
-                    params={"per_page": 100, "page": page, "sort": "updated", "affiliation": "owner,collaborator,organization_member"},
-                )
-                if res.status_code >= 400:
-                    user_ok = False
-                    break
-                batch = res.json()
-                if not batch:
-                    break
-                for item in batch:
-                    rows.append(self._repo_row(item))
-                if len(batch) < 100:
-                    break
-            if not user_ok or not rows:
+                    {"sort": "updated", "affiliation": "owner,collaborator,organization_member"},
+                ):
+                    add(item)
+                for org in self._paginate(client, "/user/orgs"):
+                    login = org.get("login")
+                    if login:
+                        for item in self._paginate(client, "/orgs/%s/repos" % login, {"sort": "updated"}):
+                            add(item)
                 inst = client.get("/installation/repositories", params={"per_page": 100})
                 if inst.status_code < 400:
                     payload = inst.json()
                     for item in payload.get("repositories") or []:
-                        rows.append(self._repo_row(item))
-            if not rows:
-                owner, name = default_repo()
+                        add(item)
+            for item in self._paginate(client, "/users/%s/repos" % owner, {"sort": "updated", "type": "owner"}):
+                add(item)
+            for item in self._paginate(client, "/orgs/%s/repos" % owner, {"sort": "updated"}):
+                add(item)
+            current_key = "%s/%s" % (owner, name)
+            if current_key not in found:
                 current = client.get("/repos/%s/%s" % (owner, name))
                 if current.status_code < 400:
-                    rows.append(self._repo_row(current.json()))
+                    add(current.json())
+        rows = sorted(found.values(), key=lambda row: str(row.get("fullName") or "").lower())
         return rows or demo_repos()
 
     def issues(self, owner: str, repo: str) -> list[dict[str, Any]]:

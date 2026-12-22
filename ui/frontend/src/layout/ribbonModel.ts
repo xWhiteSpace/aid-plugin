@@ -35,6 +35,7 @@ export const RIBBON_TABS: RibbonTab[] = [
     label: "AI Team Manager",
     sections: [
       { id: "team", label: "Team", commands: ["team", "hierarchy"] },
+      { id: "flow", label: "Flow", commands: ["zoomIn", "zoomOut", "fitView", "lock"] },
       { id: "engineers", label: "Engineers", commands: ["hire", "edit", "delete"] },
     ],
   },

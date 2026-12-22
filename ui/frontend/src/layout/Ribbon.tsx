@@ -22,6 +22,10 @@ const COMMANDS: Record<RibbonCommand, Cmd> = {
   edit: { id: "edit", label: "Edit Engineer", icon: icons.edit },
   delete: { id: "delete", label: "Delete Engineer", icon: icons.trash },
   hierarchy: { id: "hierarchy", label: "Hierarchy", icon: icons.hierarchy },
+  zoomIn: { id: "zoomIn", label: "Zoom In", icon: icons.zoomIn },
+  zoomOut: { id: "zoomOut", label: "Zoom Out", icon: icons.zoomOut },
+  fitView: { id: "fitView", label: "Fit View", icon: icons.fitView },
+  lock: { id: "lock", label: "Lock", icon: icons.lock },
 };
 
 type Props = {

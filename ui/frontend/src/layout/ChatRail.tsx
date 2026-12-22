@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
 import { api, issueRef } from "../api";
-import { getIssueDrag } from "../drag";
+import { getFileDrag, getIssueDrag } from "../drag";
 import { icons } from "../icons";
 import type { ChatMessage, ChatMode, Engineer, Issue } from "../types";
 
@@ -26,7 +26,9 @@ type Props = {
   engineers: Engineer[];
   issues: Issue[];
   pendingRef?: Issue | null;
+  pendingCite?: string | null;
   onPendingRefUsed?: () => void;
+  onPendingCiteUsed?: () => void;
 };
 
 export function ChatRail({
@@ -35,7 +37,9 @@ export function ChatRail({
   engineers,
   issues,
   pendingRef,
+  pendingCite,
   onPendingRefUsed,
+  onPendingCiteUsed,
 }: Props) {
   const [agentId, setAgentId] = useState(engineers[0]?.id || "req-guardian");
   const [model, setModel] = useState("default");
@@ -70,6 +74,13 @@ export function ChatRail({
     box.current?.focus();
     onPendingRefUsed?.();
   }, [pendingRef, onPendingRefUsed]);
+
+  useEffect(() => {
+    if (!pendingCite) return;
+    setDraft((cur) => (cur ? `${cur} ${pendingCite}` : pendingCite));
+    box.current?.focus();
+    onPendingCiteUsed?.();
+  }, [pendingCite, onPendingCiteUsed]);
 
   async function send() {
     const text = draft.trim();
@@ -173,8 +184,15 @@ export function ChatRail({
           event.preventDefault();
           setDrop(false);
           const issue = getIssueDrag(event);
-          if (!issue) return;
-          const token = issueRef(issue);
+          if (issue) {
+            const token = issueRef(issue);
+            setDraft((cur) => (cur ? `${cur} ${token}` : token));
+            box.current?.focus();
+            return;
+          }
+          const path = getFileDrag(event);
+          if (!path) return;
+          const token = `@${path}`;
           setDraft((cur) => (cur ? `${cur} ${token}` : token));
           box.current?.focus();
         }}

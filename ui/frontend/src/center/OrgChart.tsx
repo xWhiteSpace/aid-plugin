@@ -36,6 +36,8 @@ import {
   type FlowOrgNode,
   type RankDir,
 } from "../org/layout";
+import { ChartActionsProvider, NodeTag, type FlowCommand } from "./chartActions";
+import { icons } from "../icons";
 import type { Engineer, Issue, OrgNode } from "../types";
 
 function handleEnds(direction: RankDir) {
@@ -47,6 +49,7 @@ function DeptNode({ data, selected }: { data: FlowOrgData; selected?: boolean })
   const ends = handleEnds(data.direction);
   return (
     <div className={`org-node department${selected ? " selected" : ""}`}>
+      <NodeTag label={data.label} />
       <Handle type="target" position={ends.target} />
       {data.label}
       <Handle type="source" position={ends.source} />
@@ -58,6 +61,7 @@ function RoleNode({ data, selected }: { data: FlowOrgData; selected?: boolean })
   const ends = handleEnds(data.direction);
   return (
     <div className={`org-node role${selected ? " selected" : ""}`}>
+      <NodeTag label={data.label} />
       <Handle type="target" position={ends.target} />
       <strong>{data.label}</strong>
       <div className="org-meta">{data.description || data.engineerId}</div>
@@ -70,6 +74,7 @@ function DeliverableNode({ data, selected }: { data: FlowOrgData; selected?: boo
   const ends = handleEnds(data.direction);
   return (
     <div className={`org-node deliverable${selected ? " selected" : ""}`}>
+      <NodeTag label={data.label} />
       <Handle type="target" position={ends.target} />
       <div>
         {data.issueNumber ? `#${data.issueNumber} ` : ""}
@@ -96,6 +101,10 @@ type Props = {
   onCommit: (nodes: OrgNode[]) => Promise<void>;
   saving?: boolean;
   onEdit?: (engineerId: string) => void;
+  onTag: (label: string) => void;
+  flowCommand?: FlowCommand | null;
+  flowTick?: number;
+  interactive?: boolean;
 };
 
 function signature(nodes: OrgNode[]) {
@@ -117,6 +126,9 @@ function ChartCanvas({
   onEdgeClick,
   onPaneClick,
   fitGeneration,
+  flowCommand,
+  flowTick,
+  interactive,
 }: {
   rfNodes: FlowOrgNode[];
   rfEdges: Edge[];
@@ -130,8 +142,18 @@ function ChartCanvas({
   onEdgeClick: (edge: Edge) => void;
   onPaneClick: () => void;
   fitGeneration: number;
+  flowCommand?: FlowCommand | null;
+  flowTick?: number;
+  interactive?: boolean;
 }) {
-  const { setViewport } = useReactFlow();
+  const { setViewport, zoomIn, zoomOut, fitView } = useReactFlow();
+
+  useEffect(() => {
+    if (!flowTick || !flowCommand) return;
+    if (flowCommand === "zoomIn") void zoomIn();
+    if (flowCommand === "zoomOut") void zoomOut();
+    if (flowCommand === "fitView") void fitView({ padding: 0.2 });
+  }, [flowTick, flowCommand, zoomIn, zoomOut, fitView]);
 
   useEffect(() => {
     if (!rfNodes.length) return;
@@ -164,11 +186,11 @@ function ChartCanvas({
       defaultViewport={{ x: 16, y: 16, zoom: 1 }}
       minZoom={0.35}
       maxZoom={2}
-      nodesDraggable
-      nodesConnectable
-      edgesReconnectable
+      nodesDraggable={interactive !== false}
+      nodesConnectable={interactive !== false}
+      edgesReconnectable={interactive !== false}
       edgesFocusable
-      elementsSelectable
+      elementsSelectable={interactive !== false}
       panOnScroll
       deleteKeyCode={["Backspace", "Delete"]}
       connectionRadius={32}
@@ -193,7 +215,12 @@ export function OrgChart({
   onCommit,
   saving,
   onEdit,
+  onTag,
+  flowCommand,
+  flowTick,
+  interactive = true,
 }: Props) {
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [direction, setDirection] = useState<RankDir>(() => inferDirection(nodes) ?? "TB");
   const [notice, setNotice] = useState<string | null>(null);
   const [fitGeneration, setFitGeneration] = useState(0);
@@ -301,6 +328,7 @@ export function OrgChart({
 
   const onNodeClick: NodeMouseHandler = (_event, node) => {
     setPickedEdge(null);
+    setDrawerOpen(true);
     onSelect(node.id);
   };
 
@@ -371,6 +399,7 @@ export function OrgChart({
   }
 
   return (
+    <ChartActionsProvider value={{ onTag }}>
     <div className="pane-body hierarchy-pane">
       <div className="chart-panel">
         <div className="seg" role="group" aria-label="Hierarchy direction">
@@ -395,10 +424,14 @@ export function OrgChart({
           <ReactFlowProvider>
             <ChartCanvas
               rfNodes={rfNodes}
-              rfEdges={rfEdges.map((edge) => ({
+            rfEdges={rfEdges.map((edge) => {
+              const hot = !!selectedId && (edge.source === selectedId || edge.target === selectedId);
+              return {
                 ...edge,
-                animated: !!selectedId && (edge.source === selectedId || edge.target === selectedId),
-              }))}
+                animated: hot,
+                style: hot ? { stroke: "#00e5ff", strokeWidth: 2 } : { stroke: "rgba(240, 240, 250, 0.55)", strokeWidth: 1 },
+              };
+            })}
               onNodesChange={onNodesChange}
               onEdgesChange={onChartEdgesChange}
               onConnect={onConnect}
@@ -406,17 +439,29 @@ export function OrgChart({
               isValidConnection={isValidConnection}
               onNodeDragStop={queueSave}
               onNodeClick={onNodeClick}
-              onEdgeClick={(edge) => setPickedEdge(edge.id)}
+              onEdgeClick={(edge) => {
+                setPickedEdge(edge.id);
+                setDrawerOpen(true);
+              }}
               onPaneClick={() => {
                 setPickedEdge(null);
+                setDrawerOpen(false);
                 onSelect("");
               }}
               fitGeneration={fitGeneration}
+              flowCommand={flowCommand}
+              flowTick={flowTick}
+              interactive={interactive}
             />
           </ReactFlowProvider>
-          {selected || pickedEdge ? (
+          {(selected || pickedEdge) && drawerOpen ? (
             <aside className="prop-drawer" aria-label="Properties">
-              <h2>Properties</h2>
+              <div className="prop-drawer-head">
+                <h2>Properties</h2>
+                <button type="button" className="icon-btn" aria-label="Hide properties" onClick={() => setDrawerOpen(false)}>
+                  {icons.hide}
+                </button>
+              </div>
               {selected ? (
                 <>
                   <label>
@@ -482,5 +527,6 @@ export function OrgChart({
         </select>
       </div>
     </div>
+    </ChartActionsProvider>
   );
 }

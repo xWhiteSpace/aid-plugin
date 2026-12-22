@@ -9,15 +9,21 @@ import {
   Folder,
   FolderGit2,
   Image,
+  Lock,
   Maximize2,
   MessageSquare,
   Mic,
   Minimize2,
   Network,
+  PanelRightClose,
   Pencil,
+  Scan,
+  Sparkles,
   Trash2,
   UserPlus,
   Users,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 
 const stroke = 1.5;
@@ -41,4 +47,10 @@ export const icons: Record<string, ReactElement> = {
   file: <File aria-hidden="true" strokeWidth={stroke} />,
   maximize: <Maximize2 aria-hidden="true" strokeWidth={stroke} />,
   restore: <Minimize2 aria-hidden="true" strokeWidth={stroke} />,
+  zoomIn: <ZoomIn aria-hidden="true" strokeWidth={stroke} />,
+  zoomOut: <ZoomOut aria-hidden="true" strokeWidth={stroke} />,
+  fitView: <Scan aria-hidden="true" strokeWidth={stroke} />,
+  lock: <Lock aria-hidden="true" strokeWidth={stroke} />,
+  ai: <Sparkles aria-hidden="true" strokeWidth={stroke} />,
+  hide: <PanelRightClose aria-hidden="true" strokeWidth={stroke} />,
 };

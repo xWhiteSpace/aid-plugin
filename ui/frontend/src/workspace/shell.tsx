@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
+import type { FlowCommand } from "../center/chartActions";
 import type { ChatMode, Engineer, GitHubUser, Issue, OrgNode, Project, Repo } from "../types";
 
 export type ShellState = {
@@ -23,6 +24,10 @@ export type ShellState = {
   selectedEngineer: string | null;
   mode: ChatMode;
   pendingRef: Issue | null;
+  pendingCite: string | null;
+  flowCommand: FlowCommand | null;
+  flowTick: number;
+  interactive: boolean;
   savingOrg: boolean;
   dialog: "hire" | "edit" | "delete" | null;
   signedIn: boolean;
@@ -40,6 +45,8 @@ export type ShellState = {
   onOpenIssue: (number: number) => void;
   onMode: (mode: ChatMode) => void;
   onPendingRefUsed: () => void;
+  onTagCite: (label: string) => void;
+  onPendingCiteUsed: () => void;
   onSelectNode: (id: string | null) => void;
   onSelectEngineer: (id: string | null) => void;
   onHire: () => void;

@@ -21,7 +21,11 @@ export type RibbonCommand =
   | "hire"
   | "edit"
   | "delete"
-  | "hierarchy";
+  | "hierarchy"
+  | "zoomIn"
+  | "zoomOut"
+  | "fitView"
+  | "lock";
 
 export type ChatMode = "chat" | "plan";
 

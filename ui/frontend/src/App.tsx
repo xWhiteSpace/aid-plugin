@@ -16,11 +16,13 @@ import type {
 import { AidWorkspace, type WorkspaceHandle } from "./workspace/AidWorkspace";
 import type { PaneId } from "./workspace/panes";
 import { ShellProvider, type ShellState } from "./workspace/shell";
+import type { FlowCommand } from "./center/chartActions";
 
 function paneForCommand(id: RibbonCommand): PaneId | null {
   if (id === "explorer") return "github";
   if (id === "chat" || id === "plan") return "chat";
   if (id === "hire" || id === "edit" || id === "delete") return "team";
+  if (id === "zoomIn" || id === "zoomOut" || id === "fitView" || id === "lock") return null;
   return id;
 }
 
@@ -47,6 +49,10 @@ export function App() {
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
   const [selectedEngineer, setSelectedEngineer] = useState<string | null>(null);
   const [pendingRef, setPendingRef] = useState<Issue | null>(null);
+  const [pendingCite, setPendingCite] = useState<string | null>(null);
+  const [flowCommand, setFlowCommand] = useState<FlowCommand | null>(null);
+  const [flowTick, setFlowTick] = useState(0);
+  const [interactive, setInteractive] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savingOrg, setSavingOrg] = useState(false);
@@ -144,6 +150,18 @@ export function App() {
       dialogOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setDialog(id);
     }
+    if (id === "zoomIn" || id === "zoomOut" || id === "fitView" || id === "lock") {
+      if (id === "lock") setInteractive((current) => !current);
+      else {
+        setFlowCommand(id);
+        setFlowTick((tick) => tick + 1);
+      }
+      if (command !== "hierarchy" && command !== "team") {
+        setCommand("team");
+        focus("team");
+      }
+      return;
+    }
     const pane = paneForCommand(id);
     if (pane) focus(pane);
   }
@@ -232,6 +250,10 @@ export function App() {
     selectedEngineer,
     mode,
     pendingRef,
+    pendingCite,
+    flowCommand,
+    flowTick,
+    interactive,
     savingOrg,
     dialog,
     signedIn,
@@ -311,6 +333,11 @@ export function App() {
       setCommand(next);
     },
     onPendingRefUsed: () => setPendingRef(null),
+    onTagCite: (label) => {
+      setPendingCite(`@${label}`);
+      focus("chat");
+    },
+    onPendingCiteUsed: () => setPendingCite(null),
     onSelectNode: setSelectedNode,
     onSelectEngineer: setSelectedEngineer,
     onHire: () => {
@@ -348,7 +375,7 @@ export function App() {
   }), [
     loading, error, repos, issues, projects, engineers, org, owner, repo, signedIn, user, signingIn, signInCode,
     currentRepo, currentProject, currentIssue, selectedIssue, selectedPath, fileContent, fileError, fileLoading, selectedNode, selectedEngineer,
-    mode, pendingRef, savingOrg, dialog, loadAll, focus, attachDeliverable, persistOrg, refreshEngineers,
+    mode, pendingRef, pendingCite, flowCommand, flowTick, interactive, savingOrg, dialog, loadAll, focus, attachDeliverable, persistOrg, refreshEngineers,
   ]);
 
   return (

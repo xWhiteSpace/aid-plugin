@@ -61,6 +61,10 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github" | "chat"> }) {
             onHire={shell.onHire}
             onEdit={shell.onEdit}
             onCommit={shell.onCommit}
+            onTag={shell.onTagCite}
+            flowCommand={shell.flowCommand}
+            flowTick={shell.flowTick}
+            interactive={shell.interactive}
           />
           <EngineerDialog
             mode={shell.dialog}
@@ -84,6 +88,10 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github" | "chat"> }) {
           onCommit={shell.onCommit}
           saving={shell.savingOrg}
           onEdit={shell.onEdit}
+          onTag={shell.onTagCite}
+          flowCommand={shell.flowCommand}
+          flowTick={shell.flowTick}
+          interactive={shell.interactive}
         />
       ) : null}
     </section>
@@ -121,7 +129,9 @@ export function PaneHost({ pane }: { pane: PaneId }) {
         engineers={shell.engineers}
         issues={shell.issues}
         pendingRef={shell.pendingRef}
+        pendingCite={shell.pendingCite}
         onPendingRefUsed={shell.onPendingRefUsed}
+        onPendingCiteUsed={shell.onPendingCiteUsed}
       />
     );
   }

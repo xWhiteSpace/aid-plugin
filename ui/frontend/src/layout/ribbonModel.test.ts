@@ -15,6 +15,10 @@ const ALL: RibbonCommand[] = [
   "edit",
   "delete",
   "hierarchy",
+  "zoomIn",
+  "zoomOut",
+  "fitView",
+  "lock",
 ];
 
 describe("ribbon tabs", () => {
@@ -44,7 +48,7 @@ describe("ribbon tabs", () => {
   it("keeps other software off the open tab", () => {
     expect(commandsOnTab("github")).toEqual(["explorer", "repository", "issues", "projects", "preview"]);
     expect(commandsOnTab("cursor")).toEqual(["chat", "plan"]);
-    expect(commandsOnTab("team")).toEqual(["team", "hierarchy", "hire", "edit", "delete"]);
+    expect(commandsOnTab("team")).toEqual(["team", "hierarchy", "zoomIn", "zoomOut", "fitView", "lock", "hire", "edit", "delete"]);
     expect(commandsOnTab("github").some((id) => commandsOnTab("cursor").includes(id))).toBe(false);
     expect(commandsOnTab("github").some((id) => commandsOnTab("team").includes(id))).toBe(false);
   });
@@ -55,6 +59,7 @@ describe("ribbon tabs", () => {
       [["Chat", ["chat", "plan"]]],
       [
         ["Team", ["team", "hierarchy"]],
+        ["Flow", ["zoomIn", "zoomOut", "fitView", "lock"]],
         ["Engineers", ["hire", "edit", "delete"]],
       ],
     ]);

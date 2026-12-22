@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { setFileDrag } from "../drag";
 import { icons } from "../icons";
 import type { GitHubUser, Repo, RepoEntry } from "../types";
 
@@ -56,6 +57,10 @@ function TreeRows({
               style={{ paddingLeft: 8 + depth * 12 }}
               aria-current={selectedPath === entry.path}
               aria-expanded={entry.type === "dir" ? expanded : undefined}
+              draggable={entry.type === "file"}
+              onDragStart={(event) => {
+                if (entry.type === "file") setFileDrag(event, entry.path);
+              }}
               onClick={() => (entry.type === "dir" ? onToggle(entry.path) : onSelectFile(entry.path))}
             >
               <span className="explorer-twist" aria-hidden="true">

@@ -1297,6 +1297,48 @@ fieldset.field input[type="checkbox"] {
   fill: var(--ink);
 }
 .react-flow__edge-path { stroke: rgba(240, 240, 250, 0.55); }
+.react-flow__edge.animated .react-flow__edge-path {
+  stroke: #00e5ff;
+  stroke-width: 2;
+  filter: drop-shadow(0 0 4px #00e5ff);
+}
+.node-tag {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #00e5ff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.node-tag svg { width: 12px; height: 12px; }
+.team-node, .org-node { position: relative; }
+.prop-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  margin-bottom: var(--s3);
+}
+.icon-btn {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.icon-btn svg { width: 14px; height: 14px; }
 
 @media (max-width: 899px) {
   .status { flex-wrap: wrap; height: auto; min-height: var(--status-h); }

@@ -20,6 +20,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { icons } from "../icons";
+import { ChartActionsProvider, NodeTag, type FlowCommand } from "./chartActions";
 import { applyParent, clearParents } from "../org/layout";
 import { mergeTeamOrg, nodeBox, teamToFlow, type TeamAgentData, type TeamDeptData, type TeamFlowNode } from "../org/teamLayout";
 import type { Engineer, OrgNode } from "../types";
@@ -27,6 +28,7 @@ import type { Engineer, OrgNode } from "../types";
 function RootNode({ data, selected }: { data: { label: string }; selected?: boolean }) {
   return (
     <div className={`team-node team-root${selected ? " selected" : ""}`}>
+      <NodeTag label={data.label} />
       <Handle type="source" position={Position.Bottom} />
       {data.label}
     </div>
@@ -36,6 +38,7 @@ function RootNode({ data, selected }: { data: { label: string }; selected?: bool
 function DeptNode({ data, selected }: { data: TeamDeptData; selected?: boolean }) {
   return (
     <div className={`team-node team-dept${selected ? " selected" : ""}`}>
+      <NodeTag label={data.label} />
       <Handle type="target" position={Position.Top} />
       {data.label}
       <Handle type="source" position={Position.Bottom} />
@@ -46,6 +49,7 @@ function DeptNode({ data, selected }: { data: TeamDeptData; selected?: boolean }
 function AgentNode({ data, selected }: { data: TeamAgentData; selected?: boolean }) {
   return (
     <div className={`team-node team-agent${selected ? " selected" : ""}`} aria-selected={selected}>
+      <NodeTag label={data.name} />
       <Handle type="target" position={Position.Top} />
       <div className="team-agent-name">{data.name}</div>
       <div className="team-agent-role">{data.role}</div>
@@ -69,6 +73,10 @@ type Props = {
   onHire: () => void;
   onEdit: (engineerId: string) => void;
   onCommit: (nodes: OrgNode[]) => Promise<void>;
+  onTag: (label: string) => void;
+  flowCommand?: FlowCommand | null;
+  flowTick?: number;
+  interactive?: boolean;
 };
 
 function TeamCanvas({
@@ -78,14 +86,18 @@ function TeamCanvas({
   onSelect,
   onEdit,
   onCommit,
-}: Omit<Props, "onHire">) {
+  flowCommand,
+  flowTick,
+  interactive = true,
+}: Omit<Props, "onHire" | "onTag">) {
   const merged = useMemo(() => mergeTeamOrg(org, engineers), [org, engineers]);
   const base = useMemo(() => teamToFlow(org, engineers), [org, engineers]);
   const [nodes, setNodes, onNodesChange] = useNodesState(base.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(base.edges);
   const [picked, setPicked] = useState<{ kind: "node" | "edge"; id: string } | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const draftRef = useRef(merged);
-  const { setViewport } = useReactFlow();
+  const { setViewport, zoomIn, zoomOut, fitView } = useReactFlow();
   draftRef.current = merged;
 
   useEffect(() => {
@@ -141,8 +153,16 @@ function TeamCanvas({
     };
   }, [setViewport, base.nodes]);
 
+  useEffect(() => {
+    if (!flowTick || !flowCommand) return;
+    if (flowCommand === "zoomIn") void zoomIn();
+    if (flowCommand === "zoomOut") void zoomOut();
+    if (flowCommand === "fitView") void fitView({ padding: 0.2 });
+  }, [flowTick, flowCommand, zoomIn, zoomOut, fitView]);
+
   const onNodeClick: NodeMouseHandler = (_event, node) => {
     setPicked({ kind: "node", id: node.id });
+    setDrawerOpen(true);
     if (node.type !== "teamAgent") return;
     const data = node.data as TeamAgentData;
     if (data.engineerId) onSelect(data.engineerId);
@@ -150,10 +170,14 @@ function TeamCanvas({
 
   const selectedNode = nodes.find((node) => node.id === picked?.id);
   const selectedEdge = edges.find((edge) => edge.id === picked?.id);
-  const animatedEdges = edges.map((edge) => ({
-    ...edge,
-    animated: picked?.kind === "node" && (edge.source === picked.id || edge.target === picked.id),
-  }));
+  const animatedEdges = edges.map((edge) => {
+    const hot = picked?.kind === "node" && (edge.source === picked.id || edge.target === picked.id);
+    return {
+      ...edge,
+      animated: hot,
+      style: hot ? { stroke: "#00e5ff", strokeWidth: 2 } : { stroke: "rgba(240, 240, 250, 0.55)", strokeWidth: 1 },
+    };
+  });
 
   function persist(next: OrgNode[]) {
     draftRef.current = next;
@@ -183,16 +207,22 @@ function TeamCanvas({
         onConnect={onConnect}
         onReconnect={onReconnect}
         onNodeClick={onNodeClick}
-        onEdgeClick={(_event, edge: Edge) => setPicked({ kind: "edge", id: edge.id })}
-        onPaneClick={() => setPicked(null)}
+        onEdgeClick={(_event, edge: Edge) => {
+          setPicked({ kind: "edge", id: edge.id });
+          setDrawerOpen(true);
+        }}
+        onPaneClick={() => {
+          setPicked(null);
+          setDrawerOpen(false);
+        }}
         defaultViewport={{ x: 16, y: 16, zoom: 0.85 }}
         minZoom={0.4}
         maxZoom={1.6}
         proOptions={{ hideAttribution: true }}
-        nodesDraggable
-        nodesConnectable
-        edgesReconnectable
-        elementsSelectable
+        nodesDraggable={interactive}
+        nodesConnectable={interactive}
+        edgesReconnectable={interactive}
+        elementsSelectable={interactive}
         panOnScroll
         deleteKeyCode={["Backspace", "Delete"]}
       >
@@ -200,9 +230,14 @@ function TeamCanvas({
         <Controls />
         <MiniMap pannable zoomable position="bottom-right" bgColor="#000000" maskColor="rgba(0,0,0,0.55)" nodeColor="#f0f0fa" />
       </ReactFlow>
-      {picked ? (
+      {picked && drawerOpen ? (
         <aside className="prop-drawer" aria-label="Properties">
-          <h2>Properties</h2>
+          <div className="prop-drawer-head">
+            <h2>Properties</h2>
+            <button type="button" className="icon-btn" aria-label="Hide properties" onClick={() => setDrawerOpen(false)}>
+              {icons.hide}
+            </button>
+          </div>
           {picked.kind === "node" && selectedNode ? (
             <>
               <label>
@@ -259,29 +294,46 @@ function TeamCanvas({
   );
 }
 
-export function AiTeam({ engineers, org, selectedId, onSelect, onHire, onEdit, onCommit }: Props) {
+export function AiTeam({
+  engineers,
+  org,
+  selectedId,
+  onSelect,
+  onHire,
+  onEdit,
+  onCommit,
+  onTag,
+  flowCommand,
+  flowTick,
+  interactive,
+}: Props) {
   return (
-    <div className="pane-body team-pane">
-      <button type="button" className="hire-fab" onClick={onHire} aria-label="Hire Engineer" title="Hire Engineer">
-        {icons.hire}
-        <span>Hire Engineer</span>
-      </button>
-      {!engineers.length ? (
-        <p className="pane-empty">No engineers. Hire one to extend the plugin team.</p>
-      ) : (
-        <div className="chart">
-          <ReactFlowProvider>
-            <TeamCanvas
-              engineers={engineers}
-              org={org}
-              selectedId={selectedId}
-              onSelect={onSelect}
-              onEdit={onEdit}
-              onCommit={onCommit}
-            />
-          </ReactFlowProvider>
-        </div>
-      )}
-    </div>
+    <ChartActionsProvider value={{ onTag }}>
+      <div className="pane-body team-pane">
+        <button type="button" className="hire-fab" onClick={onHire} aria-label="Hire Engineer" title="Hire Engineer">
+          {icons.hire}
+          <span>Hire Engineer</span>
+        </button>
+        {!engineers.length ? (
+          <p className="pane-empty">No engineers. Hire one to extend the plugin team.</p>
+        ) : (
+          <div className="chart">
+            <ReactFlowProvider>
+              <TeamCanvas
+                engineers={engineers}
+                org={org}
+                selectedId={selectedId}
+                onSelect={onSelect}
+                onEdit={onEdit}
+                onCommit={onCommit}
+                flowCommand={flowCommand}
+                flowTick={flowTick}
+                interactive={interactive}
+              />
+            </ReactFlowProvider>
+          </div>
+        )}
+      </div>
+    </ChartActionsProvider>
   );
 }
