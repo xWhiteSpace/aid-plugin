@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Digital thread: read-only stage lanes, filters, property drawers, and flow highlighting on the shared dark canvas. `GET /api/thread` reads the SQLite index.
 - Shared dark canvas: Hierarchy and AI Team use one React Flow 13 canvas with minimap, controls, dotted background, and the React Flow label.
 - SQLite index: `scripts/aid_index.py` builds `.aid/cache/index.sqlite` from `.aid/`, `.vmodel/`, git and GitHub. Built-in link types live in `contracts/relationships.default.json`. User links and hides stay in `.aid/relationships.jsonl`. Delete and rebuild keeps those links. Tests: `python3 -m unittest scripts/test_aid_index.py`.
 - Each issue is one piece of work with its own column and Done rule. Five gates move the card. A stranger's gate comment is ignored. `gate-sync` reads authorized GitHub comments and moves the card. Migration has a dry run. Tests: `python3 -m unittest scripts/test_vmodel_board.py`.

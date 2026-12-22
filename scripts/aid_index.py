@@ -1255,6 +1255,291 @@ def dump_index(root):
     return {"items": items, "links": links, "types": types}
 
 
+THREAD_TYPES = ("issue", "pr", "file", "record", "test", "evidence")
+SHARED_KINDS = ("RSH", "TOL", "STD", "VOC")
+LANE_SHARED = "shared"
+LANE_NONE = "none"
+
+
+def parse_item_data(raw):
+    if isinstance(raw, dict):
+        return raw
+    if not raw:
+        return {}
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def stage_alias_map(catalog):
+    alias = {}
+    for row in (catalog.get("stages") or []) + (catalog.get("unused") or []):
+        sid = row.get("id")
+        if not sid:
+            continue
+        alias[sid] = sid
+        for old in row.get("was") or []:
+            alias[old] = sid
+    return alias
+
+
+def record_kind_level(item):
+    data = parse_item_data(item.get("data"))
+    kind = data.get("kind")
+    level = data.get("level")
+    iid = item.get("id") or ""
+    raw = iid[7:] if iid.startswith("record:") else iid
+    match = ID_RE.match(raw) if raw else None
+    if not kind and match:
+        kind = match.group(1)
+    return kind, level, data
+
+
+def home_stage_for(item, homes):
+    kind, level, _data = record_kind_level(item)
+    if item.get("type") == "test" or kind == "TST":
+        if level:
+            return homes.get("TST:%s" % level)
+        return None
+    if kind:
+        return homes.get(kind)
+    return None
+
+
+def delivering_stage(item_id, links, items, alias, known):
+    for link in links:
+        if link.get("type") != "delivers" or link.get("to_id") != item_id:
+            continue
+        issue = items.get(link.get("from_id"))
+        if not issue:
+            continue
+        stage = alias.get(issue.get("stage") or "", issue.get("stage"))
+        if stage in known:
+            return stage
+    return None
+
+
+def assign_thread_lanes(items, links, catalog):
+    homes = catalog.get("homes") or {}
+    known = set(row.get("id") for row in catalog.get("stages") or [] if row.get("id"))
+    alias = stage_alias_map(catalog)
+    by_id = {row["id"]: row for row in items}
+    lanes = {}
+    for item in items:
+        iid = item["id"]
+        itype = item.get("type")
+        if itype == "issue":
+            raw = item.get("stage")
+            mapped = alias.get(raw, raw) if raw else None
+            if mapped in known:
+                lanes[iid] = mapped
+            else:
+                lanes[iid] = LANE_NONE
+            continue
+        if itype in ("record", "test"):
+            home = home_stage_for(item, homes)
+            if home in known:
+                lanes[iid] = home
+                continue
+            delivered = delivering_stage(iid, links, by_id, alias, known)
+            if delivered:
+                lanes[iid] = delivered
+                continue
+            kind, _level, _data = record_kind_level(item)
+            lanes[iid] = LANE_SHARED if kind in SHARED_KINDS else LANE_NONE
+            continue
+        lanes[iid] = None
+    for item in items:
+        if item.get("type") != "evidence":
+            continue
+        lane = None
+        for link in links:
+            if link.get("type") == "evidences" and link.get("from_id") == item["id"]:
+                lane = lanes.get(link.get("to_id"))
+                if lane:
+                    break
+        lanes[item["id"]] = lane or LANE_SHARED
+    for item in items:
+        if item.get("type") != "pr":
+            continue
+        lane = None
+        for link in links:
+            if link.get("type") == "closes" and link.get("from_id") == item["id"]:
+                issue = by_id.get(link.get("to_id"))
+                if not issue:
+                    continue
+                raw = issue.get("stage")
+                mapped = alias.get(raw, raw) if raw else None
+                if mapped in known:
+                    lane = mapped
+                    break
+                lane = LANE_NONE
+        lanes[item["id"]] = lane or LANE_NONE
+    for item in items:
+        if item.get("type") != "file":
+            continue
+        lane = None
+        for link in links:
+            if link.get("type") in ("coded_in", "tested_in") and link.get("to_id") == item["id"]:
+                lane = lanes.get(link.get("from_id"))
+                if lane:
+                    break
+        if not lane:
+            for link in links:
+                if link.get("type") == "changes" and link.get("to_id") == item["id"]:
+                    lane = lanes.get(link.get("from_id"))
+                    if lane:
+                        break
+        lanes[item["id"]] = lane or LANE_SHARED
+    for item in items:
+        if lanes.get(item["id"]) is None:
+            lanes[item["id"]] = LANE_SHARED
+    return lanes
+
+
+def thread_lanes(catalog):
+    rows = []
+    for row in catalog.get("stages") or []:
+        rows.append({
+            "id": row.get("id"),
+            "name": row.get("name") or row.get("id"),
+            "colour": row.get("colour") or "grey",
+        })
+    rows.append({"id": LANE_SHARED, "name": "Shared", "colour": "grey"})
+    rows.append({"id": LANE_NONE, "name": "No stage", "colour": "grey"})
+    return rows
+
+
+def thread_graph(root, plugin_dir=None):
+    plugin_dir = plugin_dir or PLUGIN_DIR
+    root = product_root(root)
+    build_index(root, plugin_dir, root)
+    try:
+        catalog = aid_org.load_stages(root, plugin_dir)
+    except Exception:
+        catalog = aid_org.load_default_stages(plugin_dir)
+        catalog["homes"] = catalog.get("homes") or {}
+    conn = connect_index(root)
+    try:
+        items = [dict(row) for row in conn.execute(
+            "SELECT id, type, title, status, stage, team, url, data, updated_at FROM item ORDER BY id"
+        )]
+        links = [dict(row) for row in conn.execute(
+            "SELECT from_id, type, to_id, origin, state, hidden, added_by, added_at, note FROM link ORDER BY from_id, type, to_id"
+        )]
+        types = [dict(row) for row in conn.execute(
+            "SELECT id, label, reverse, from_types, to_types, out_limit, in_limit, flow, loops, store, can_hide, look FROM link_type ORDER BY id"
+        )]
+        proof = {row["id"]: row["proof"] for row in conn.execute("SELECT id, proof FROM requirement_status")}
+        results = {row["test_id"]: dict(row) for row in conn.execute("SELECT test_id, level, outcome FROM test_result")}
+        waiting = {}
+        for row in conn.execute("SELECT issue_id, waits_for FROM waiting"):
+            waiting.setdefault(row["issue_id"], []).append(row["waits_for"])
+        events = [dict(row) for row in conn.execute(
+            "SELECT at, item_id, actor, action, detail, url FROM event ORDER BY at, id"
+        )]
+    finally:
+        conn.close()
+    for item in items:
+        item["data"] = parse_item_data(item.get("data"))
+    lanes = assign_thread_lanes(items, links, catalog)
+    linked_files = set()
+    for link in links:
+        if link.get("hidden"):
+            continue
+        for end in (link.get("from_id"), link.get("to_id")):
+            if end and str(end).startswith("file:"):
+                linked_files.add(end)
+    visible = []
+    visible_ids = set()
+    events_by = {}
+    for event in events:
+        events_by.setdefault(event.get("item_id"), []).append(event)
+    for item in items:
+        if item.get("type") not in THREAD_TYPES:
+            continue
+        if item.get("type") == "file" and item["id"] not in linked_files:
+            continue
+        row = dict(item)
+        row["lane"] = lanes.get(item["id"]) or LANE_NONE
+        row["proof"] = proof.get(item["id"])
+        row["waiting"] = waiting.get(item["id"]) or []
+        result = results.get(item["id"])
+        if result:
+            row["result"] = result.get("outcome") or "not run"
+            if result.get("level") and not row["data"].get("level"):
+                row["data"]["level"] = result.get("level")
+        elif item.get("type") == "test":
+            row["result"] = "not run"
+        row["history"] = events_by.get(item["id"]) or []
+        if item.get("type") == "issue" and item.get("stage") and lanes.get(item["id"]) == LANE_NONE:
+            row["stage_warning"] = True
+        visible.append(row)
+        visible_ids.add(item["id"])
+    type_by = {row["id"]: row for row in types}
+    shown = []
+    for link in links:
+        if link.get("hidden"):
+            continue
+        if link.get("from_id") not in visible_ids or link.get("to_id") not in visible_ids:
+            continue
+        spec = type_by.get(link.get("type")) or {}
+        packed = dict(link)
+        packed["label"] = spec.get("label") or link.get("type")
+        packed["reverse"] = spec.get("reverse") or spec.get("label") or link.get("type")
+        packed["flow"] = spec.get("flow") or "none"
+        packed["store"] = spec.get("store")
+        packed["look"] = parse_item_data(spec.get("look"))
+        packed["waiting"] = False
+        if link.get("type") == "blocks":
+            packed["waiting"] = bool(waiting.get(link.get("to_id")))
+        if link.get("type") == "evidences":
+            evd = next((row for row in visible if row["id"] == link.get("from_id")), None)
+            outcome = ((evd or {}).get("data") or {}).get("outcome")
+            packed["look"] = dict(packed["look"] or {})
+            packed["look"]["colour"] = "#ff6b6b" if outcome == "fail" else "#57d38c"
+            packed["outcome"] = outcome
+        shown.append(packed)
+    packed_types = []
+    for spec in types:
+        packed_types.append({
+            "id": spec["id"],
+            "label": spec["label"],
+            "reverse": spec["reverse"],
+            "flow": spec["flow"],
+            "store": spec["store"],
+            "look": parse_item_data(spec.get("look")),
+        })
+    return {
+        "lanes": thread_lanes(catalog),
+        "items": visible,
+        "links": shown,
+        "types": packed_types,
+        "readOnly": True,
+    }
+
+
+def thread_flow(root, start, hops=6):
+    root = product_root(root)
+    if not os.path.isfile(cache_path(root)):
+        build_index(root)
+    conn = connect_index(root)
+    try:
+        down = [row[0] for row in conn.execute(FLOW_SQL, {"start": start, "hops": hops})]
+        up = [row[0] for row in conn.execute(UP_SQL, {"start": start, "hops": hops})]
+    finally:
+        conn.close()
+    upstream = [iid for iid in up if iid != start]
+    downstream = [iid for iid in down if iid != start]
+    lit = []
+    for iid in [start] + upstream + downstream:
+        if iid not in lit:
+            lit.append(iid)
+    return {"start": start, "hops": hops, "upstream": upstream, "downstream": downstream, "lit": lit}
+
+
 def parse_args(argv):
     p = argparse.ArgumentParser(prog="aid_index.py")
     p.add_argument("command", choices=("build", "rebuild", "flow", "query", "dump", "add", "hide", "show", "remove"))

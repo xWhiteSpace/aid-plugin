@@ -69,6 +69,14 @@ export const icons = {
       <path d="M8 10h16l-1 16H9L8 10zM6 10h20M12 10V7h8v3" fill="none" stroke="currentColor" strokeWidth="2" />
     </Svg>
   ),
+  thread: (
+    <Svg title="Thread">
+      <circle cx="8" cy="16" r="3" fill="none" stroke="currentColor" strokeWidth="2" />
+      <circle cx="16" cy="10" r="3" fill="none" stroke="currentColor" strokeWidth="2" />
+      <circle cx="24" cy="16" r="3" fill="none" stroke="currentColor" strokeWidth="2" />
+      <path d="M11 16h2M19 12l3 3" fill="none" stroke="currentColor" strokeWidth="2" />
+    </Svg>
+  ),
   hierarchy: (
     <Svg title="Hierarchy">
       <rect x="12" y="4" width="8" height="6" fill="none" stroke="currentColor" strokeWidth="2" />

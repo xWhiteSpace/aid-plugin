@@ -836,6 +836,152 @@ fieldset.field input[type="checkbox"] {
   line-height: 16px;
 }
 
+.thread-pane { gap: 0; }
+.thread-toolbar { align-items: flex-start; }
+.thread-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+.thread-filters button {
+  border: 1px solid var(--line);
+  background: var(--bg-pane);
+  min-height: 24px;
+  padding: 0 var(--s2);
+  font-size: var(--caption);
+  line-height: 16px;
+}
+.thread-filters button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.thread-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  min-width: 0;
+}
+.thread-body .chart { flex: 1; }
+.thread-drawer {
+  width: 280px;
+  flex-shrink: 0;
+  border-left: 1px solid var(--line);
+  background: var(--bg-pane);
+  overflow: auto;
+  padding: var(--s3);
+}
+.thread-drawer-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s2);
+  align-items: center;
+  margin-bottom: var(--s3);
+}
+.thread-drawer h2 {
+  margin: 0;
+  font-size: var(--subtitle);
+  line-height: 24px;
+}
+.thread-drawer dl { margin: 0; }
+.thread-field { margin-bottom: var(--s2); }
+.thread-field dt {
+  font-size: var(--caption);
+  line-height: 16px;
+  color: var(--muted);
+}
+.thread-field dd { margin: 0; }
+.thread-jump {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  text-align: left;
+}
+.thread-lane {
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--canvas-line);
+  background: rgba(36, 36, 36, 0.72);
+  color: var(--canvas-ink);
+}
+.thread-lane-head {
+  width: 100%;
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  border: 0;
+  background: var(--canvas-band);
+  color: var(--canvas-ink);
+  min-height: 40px;
+  padding: var(--s2);
+  text-align: left;
+}
+.thread-lane-id { font-weight: 600; }
+.thread-lane-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--canvas-muted);
+  font-size: var(--caption);
+}
+.thread-lane-count { font-size: var(--caption); }
+.thread-lane.collapsed .thread-lane-name { display: none; }
+.thread-card {
+  position: relative;
+  width: 204px;
+  min-height: 76px;
+  border: 1px solid var(--canvas-line);
+  background: var(--canvas-pane);
+  color: var(--canvas-ink);
+  padding: var(--s2) var(--s2) var(--s2) var(--s3);
+  font-size: var(--caption);
+  line-height: 16px;
+}
+.thread-card strong {
+  display: block;
+  font-size: var(--caption);
+  line-height: 16px;
+}
+.thread-stripe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--canvas-accent);
+}
+.thread-card-top {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s1);
+  color: var(--canvas-muted);
+}
+.thread-meta { color: var(--canvas-muted); }
+.thread-warn { color: #ff6b6b; }
+.thread-card.selected,
+.thread-card.lit { outline: 2px solid var(--canvas-accent); }
+.thread-card.dim { opacity: 0.28; }
+.thread-card .react-flow__handle {
+  width: 8px;
+  height: 8px;
+  background: var(--canvas-accent);
+  border: 2px solid var(--canvas-pane);
+}
+.chart .react-flow__attribution {
+  background: rgba(18, 21, 28, 0.8);
+  color: var(--canvas-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .react-flow__edge.animated path {
+    animation: none;
+  }
+}
+
 @media (max-width: 899px) {
   .status { flex-wrap: wrap; height: auto; min-height: var(--status-h); }
+  .thread-body { flex-direction: column; }
+  .thread-drawer { width: 100%; border-left: 0; border-top: 1px solid var(--line); max-height: 40%; }
 }
