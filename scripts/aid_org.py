@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read, merge and validate AID contracts and hierarchy, and print a brief.
+"""Read, merge and validate AID contracts, hierarchy and stages, and print a brief.
 
 Usage:
   python3 aid_org.py merge [--root DIR] [--team TEAM]
@@ -8,6 +8,15 @@ Usage:
   python3 aid_org.py check [--root DIR] [--team TEAM]
   python3 aid_org.py hierarchy check [--root DIR]
   python3 aid_org.py hierarchy import [--root DIR] [--org-file PATH] [--issue-file PATH]
+  python3 aid_org.py stages [--root DIR] [--compare] [--issues PATH]
+  python3 aid_org.py stages check [--root DIR] [--issues PATH]
+  python3 aid_org.py stages add --id ID --name NAME [--teams LIST] [--records LIST]
+                               [--colour NAME] [--was LIST] [--index N]
+  python3 aid_org.py stages rename --id ID --name NAME
+  python3 aid_org.py stages reorder --id ID --index N
+  python3 aid_org.py stages change-id --id ID --new-id ID
+  python3 aid_org.py stages remove --id ID
+  python3 aid_org.py stages map --id ID --teams LIST
 """
 import argparse
 import hashlib
@@ -363,7 +372,7 @@ def provenance_lines(merged):
     return lines or ["(none)"]
 
 
-def build_brief(merged, agent, team, issue=None, stage=None, task=None, record_id=None, root=".", code_dir=None):
+def build_brief(merged, agent, team, issue=None, stage=None, task=None, record_id=None, root=".", code_dir=None, plugin_dir=None):
     locked = [r for r in merged["rules"] if r.locked]
     team_rules = [r for r in merged["rules"] if r.level == "team"]
     project_rules = [r for r in merged["rules"] if r.level == "project"]
@@ -372,7 +381,7 @@ def build_brief(merged, agent, team, issue=None, stage=None, task=None, record_i
         "agent: %s" % agent,
         "team: %s" % (team or ""),
         "issue: %s" % (issue if issue is not None else ""),
-        "stage: %s" % (stage or ""),
+        "stage: %s" % stage_brief_text(root, plugin_dir, stage),
         "task: %s" % (task or ""),
         "record: %s" % (record_id or ""),
     ]
@@ -1064,9 +1073,531 @@ def hierarchy_report(hierarchy):
     }
 
 
+STAGE_ID_RE = re.compile(r"^[A-Za-z0-9.-]+$")
+RECORD_KINDS = (
+    "USR", "REQ", "FNC", "API", "CMP", "INT", "UNT", "TST",
+    "TOL", "RSH", "STD", "VOC", "EVD",
+)
+TEST_LEVELS = ("unit", "integration", "system", "acceptance")
+STAGE_COLOURS = (
+    "violet", "blue", "teal", "green", "orange", "pink", "yellow", "grey",
+)
+RECORD_TOKEN_RE = re.compile(
+    r"^(USR|REQ|FNC|API|CMP|INT|UNT|TST|TOL|RSH|STD|VOC|EVD)"
+    r"(?::(unit|integration|system|acceptance))?(\*)?$"
+)
+
+
+def default_stages_path(plugin_dir=None):
+    return os.path.join(plugin_dir or PLUGIN_DIR, "contracts", "EngineeringStage.default.md")
+
+
+def stages_path(root, aid_dir=None):
+    base = aid_dir or os.path.join(root, ".aid")
+    return os.path.join(base, "EngineeringStage.md")
+
+
+def split_csv(text):
+    if not text:
+        return []
+    return [part.strip() for part in text.split(",") if part.strip()]
+
+
+def join_csv(items):
+    return ", ".join(items or [])
+
+
+def split_md_row(line):
+    text = line.strip()
+    if text.startswith("|"):
+        text = text[1:]
+    if text.endswith("|"):
+        text = text[:-1]
+    return [cell.strip() for cell in text.split("|")]
+
+
+def is_md_separator(cells):
+    if not cells:
+        return False
+    for cell in cells:
+        body = cell.replace(":", "").replace("-", "").strip()
+        if body or "-" not in cell:
+            return False
+    return True
+
+
+def parse_stage_row(cells, source, unused):
+    if len(cells) < 6:
+        raise OrgError("%s: stage row needs Id, Name, Teams, Records, Colour, Was" % source)
+    sid = cells[0]
+    if not sid:
+        raise OrgError("%s: stage id is empty" % source)
+    return {
+        "id": sid,
+        "name": cells[1],
+        "teams": split_csv(cells[2]),
+        "records": split_csv(cells[3]),
+        "colour": cells[4],
+        "was": split_csv(cells[5]),
+        "unused": unused,
+    }
+
+
+def parse_stages(text, source="EngineeringStage.md"):
+    stages = []
+    unused = []
+    descriptions = {}
+    section = None
+    header_seen = False
+    for raw in (text or "").splitlines():
+        line = raw.rstrip()
+        if line.startswith("## "):
+            title = line[3:].strip().lower()
+            if title == "stages":
+                section = "stages"
+            elif title == "not in use":
+                section = "unused"
+            elif title == "descriptions":
+                section = "descriptions"
+            else:
+                section = None
+            header_seen = False
+            continue
+        if section == "descriptions":
+            if ":" in line and not line.startswith("#"):
+                key, value = line.split(":", 1)
+                key = key.strip()
+                if key:
+                    descriptions[key] = value.strip()
+            continue
+        if section not in ("stages", "unused"):
+            continue
+        if not line.startswith("|"):
+            continue
+        cells = split_md_row(line)
+        if not header_seen:
+            header_seen = True
+            continue
+        if is_md_separator(cells):
+            continue
+        row = parse_stage_row(cells, source, section == "unused")
+        if section == "unused":
+            unused.append(row)
+        else:
+            stages.append(row)
+    return {
+        "stages": stages,
+        "unused": unused,
+        "descriptions": descriptions,
+        "text": text,
+        "source": source,
+    }
+
+
+def format_stage_row(row):
+    return "| %s | %s | %s | %s | %s | %s |" % (
+        row.get("id") or "",
+        row.get("name") or "",
+        join_csv(row.get("teams")),
+        join_csv(row.get("records")),
+        row.get("colour") or "",
+        join_csv(row.get("was")),
+    )
+
+
+def format_stages(catalog):
+    lines = [
+        "# Engineering stages",
+        "",
+        "Based on the process names of Automotive SPICE® 4.1. Rows are in display order.",
+        "Work may start in any stage at any time.",
+        "These defaults use only those process ids and names. They are not a claim of compliance or of a capability level.",
+        "Source: https://vda-qmc.de/wp-content/uploads/2026/09/Automotive-SPICE-PAM-v41.pdf",
+        "",
+        "## Stages",
+        "| Id | Name | Teams | Records | Colour | Was |",
+        "|---|---|---|---|---|---|",
+    ]
+    for row in catalog.get("stages") or []:
+        lines.append(format_stage_row(row))
+    lines.extend([
+        "",
+        "## Not in use",
+        "Move a row up to use it.",
+        "| Id | Name | Teams | Records | Colour | Was |",
+        "|---|---|---|---|---|---|",
+    ])
+    for row in catalog.get("unused") or []:
+        lines.append(format_stage_row(row))
+    descriptions = catalog.get("descriptions") or {}
+    if descriptions:
+        lines.extend(["", "## Descriptions"])
+        for row in (catalog.get("stages") or []) + (catalog.get("unused") or []):
+            text = descriptions.get(row["id"])
+            if text:
+                lines.append("%s: %s" % (row["id"], text))
+        for key in descriptions:
+            known = set(row["id"] for row in (catalog.get("stages") or []) + (catalog.get("unused") or []))
+            if key not in known:
+                lines.append("%s: %s" % (key, descriptions[key]))
+    lines.append("")
+    return "\n".join(lines)
+
+
+def record_home_key(token):
+    match = RECORD_TOKEN_RE.match(token)
+    if not match:
+        return None
+    kind, level, home = match.group(1), match.group(2), match.group(3)
+    if kind == "TST":
+        if not level:
+            return None
+        key = "TST:%s" % level
+    else:
+        if level:
+            return None
+        key = kind
+    if home:
+        return key
+    return None
+
+
+def record_kind_ok(token):
+    match = RECORD_TOKEN_RE.match(token)
+    if not match:
+        return False
+    kind, level = match.group(1), match.group(2)
+    if kind == "TST":
+        return level in TEST_LEVELS
+    return level is None
+
+
+def all_stage_rows(catalog):
+    return list(catalog.get("stages") or []) + list(catalog.get("unused") or [])
+
+
+def find_stage_row(catalog, sid):
+    for row in all_stage_rows(catalog):
+        if row["id"] == sid:
+            return row
+    return None
+
+
+def resolve_stage(catalog, token):
+    if not token:
+        return None
+    value = token
+    if value.startswith("stage:"):
+        value = value[6:]
+    for row in catalog.get("stages") or []:
+        if row["id"] == value or value in (row.get("was") or []):
+            return row
+    return None
+
+
+def hierarchy_team_ids(root, plugin_dir=None, aid_dir=None):
+    loaded = load_hierarchy(root, plugin_dir, aid_dir)
+    return [team["id"] for team in loaded.get("teams") or []]
+
+
+def validate_stages(catalog, root=".", plugin_dir=None, aid_dir=None):
+    stages = catalog.get("stages") or []
+    unused = catalog.get("unused") or []
+    if not stages:
+        raise OrgError("at least one stage is required")
+    seen_ids = {}
+    seen_was = {}
+    homes = {}
+    teams = set(hierarchy_team_ids(root, plugin_dir, aid_dir))
+    for row in stages + unused:
+        sid = row.get("id") or ""
+        if not STAGE_ID_RE.match(sid):
+            raise OrgError("stage id %s must use letters, digits, dots and dashes" % sid)
+        if sid in seen_ids:
+            raise OrgError("duplicate stage id %s" % sid)
+        if sid in seen_was:
+            raise OrgError("stage id %s is already a Was value" % sid)
+        seen_ids[sid] = row
+        colour = row.get("colour") or ""
+        if colour and colour not in STAGE_COLOURS:
+            raise OrgError("unknown colour %s on %s" % (colour, sid))
+        for team in row.get("teams") or []:
+            if team not in teams:
+                raise OrgError("unknown team %s on stage %s" % (team, sid))
+        for token in row.get("records") or []:
+            if not record_kind_ok(token):
+                raise OrgError("unknown record %s on stage %s" % (token, sid))
+            home = record_home_key(token)
+            if home:
+                if home in homes:
+                    raise OrgError("record %s has more than one home" % home)
+                homes[home] = sid
+        for old in row.get("was") or []:
+            if not STAGE_ID_RE.match(old):
+                raise OrgError("Was value %s must use letters, digits, dots and dashes" % old)
+            if old in seen_ids:
+                raise OrgError("Was value %s is already a stage id" % old)
+            if old in seen_was:
+                raise OrgError("duplicate Was value %s" % old)
+            seen_was[old] = sid
+    catalog["homes"] = homes
+    return catalog
+
+
+def load_default_stages(plugin_dir=None):
+    path = default_stages_path(plugin_dir)
+    if not os.path.isfile(path):
+        raise OrgError("contracts/EngineeringStage.default.md is missing")
+    return parse_stages(read_text(path), rel_source(path, plugin_dir or PLUGIN_DIR))
+
+
+def load_stages(root, plugin_dir=None, aid_dir=None):
+    aid_dir = aid_dir or os.path.join(root, ".aid")
+    path = stages_path(root, aid_dir)
+    if os.path.isfile(path):
+        catalog = parse_stages(read_text(path), rel_source(path, root))
+        catalog["source_kind"] = "file"
+        catalog["path"] = path
+    else:
+        catalog = load_default_stages(plugin_dir)
+        catalog["source_kind"] = "default"
+        catalog["path"] = default_stages_path(plugin_dir)
+    return validate_stages(catalog, root, plugin_dir, aid_dir)
+
+
+def write_text(path, text):
+    folder = os.path.dirname(path)
+    if folder:
+        os.makedirs(folder, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def save_stages(catalog, root, aid_dir=None):
+    path = stages_path(root, aid_dir)
+    write_text(path, format_stages(catalog))
+    return path
+
+
+def editable_stages(root, plugin_dir=None, aid_dir=None):
+    catalog = load_stages(root, plugin_dir, aid_dir)
+    catalog["stages"] = [dict(row) for row in catalog.get("stages") or []]
+    catalog["unused"] = [dict(row) for row in catalog.get("unused") or []]
+    catalog["descriptions"] = dict(catalog.get("descriptions") or {})
+    return catalog
+
+
+def commit_stages(catalog, root, plugin_dir=None, aid_dir=None):
+    validate_stages(catalog, root, plugin_dir, aid_dir)
+    save_stages(catalog, root, aid_dir)
+    return load_stages(root, plugin_dir, aid_dir)
+
+
+def add_stage(root, sid, name, teams=None, records=None, colour="", was=None, index=None, plugin_dir=None, aid_dir=None):
+    catalog = editable_stages(root, plugin_dir, aid_dir)
+    if find_stage_row(catalog, sid):
+        raise OrgError("duplicate stage id %s" % sid)
+    row = {
+        "id": sid,
+        "name": name or sid,
+        "teams": list(teams or []),
+        "records": list(records or []),
+        "colour": colour or "",
+        "was": list(was or []),
+        "unused": False,
+    }
+    stages = catalog["stages"]
+    if index is None or index >= len(stages):
+        stages.append(row)
+    else:
+        if index < 0:
+            raise OrgError("stage index must be >= 0")
+        stages.insert(index, row)
+    return commit_stages(catalog, root, plugin_dir, aid_dir)
+
+
+def rename_stage(root, sid, name, plugin_dir=None, aid_dir=None):
+    catalog = editable_stages(root, plugin_dir, aid_dir)
+    row = find_stage_row(catalog, sid)
+    if not row:
+        raise OrgError("unknown stage %s" % sid)
+    row["name"] = name
+    return commit_stages(catalog, root, plugin_dir, aid_dir)
+
+
+def reorder_stage(root, sid, index, plugin_dir=None, aid_dir=None):
+    catalog = editable_stages(root, plugin_dir, aid_dir)
+    stages = catalog["stages"]
+    pos = None
+    for i, row in enumerate(stages):
+        if row["id"] == sid:
+            pos = i
+            break
+    if pos is None:
+        raise OrgError("unknown stage %s" % sid)
+    if index < 0 or index >= len(stages):
+        raise OrgError("stage index out of range")
+    row = stages.pop(pos)
+    stages.insert(index, row)
+    return commit_stages(catalog, root, plugin_dir, aid_dir)
+
+
+def change_stage_id(root, sid, new_id, plugin_dir=None, aid_dir=None):
+    catalog = editable_stages(root, plugin_dir, aid_dir)
+    row = find_stage_row(catalog, sid)
+    if not row:
+        raise OrgError("unknown stage %s" % sid)
+    if not STAGE_ID_RE.match(new_id or ""):
+        raise OrgError("stage id %s must use letters, digits, dots and dashes" % new_id)
+    if new_id != sid and find_stage_row(catalog, new_id):
+        raise OrgError("duplicate stage id %s" % new_id)
+    was = list(row.get("was") or [])
+    if sid not in was:
+        was.insert(0, sid)
+    if new_id in was:
+        was = [item for item in was if item != new_id]
+    descriptions = catalog.get("descriptions") or {}
+    if sid in descriptions and new_id not in descriptions:
+        descriptions[new_id] = descriptions.pop(sid)
+    row["id"] = new_id
+    row["was"] = was
+    catalog["descriptions"] = descriptions
+    return commit_stages(catalog, root, plugin_dir, aid_dir)
+
+
+def remove_stage(root, sid, plugin_dir=None, aid_dir=None):
+    catalog = editable_stages(root, plugin_dir, aid_dir)
+    before = len(catalog["stages"]) + len(catalog["unused"])
+    catalog["stages"] = [row for row in catalog["stages"] if row["id"] != sid]
+    catalog["unused"] = [row for row in catalog["unused"] if row["id"] != sid]
+    after = len(catalog["stages"]) + len(catalog["unused"])
+    if after == before:
+        raise OrgError("unknown stage %s" % sid)
+    catalog.get("descriptions", {}).pop(sid, None)
+    return commit_stages(catalog, root, plugin_dir, aid_dir)
+
+
+def map_stage_teams(root, sid, teams, plugin_dir=None, aid_dir=None):
+    catalog = editable_stages(root, plugin_dir, aid_dir)
+    row = find_stage_row(catalog, sid)
+    if not row:
+        raise OrgError("unknown stage %s" % sid)
+    row["teams"] = list(teams or [])
+    return commit_stages(catalog, root, plugin_dir, aid_dir)
+
+
+def compare_stages(default, repo):
+    left = {}
+    right = {}
+    left_order = []
+    right_order = []
+    for row in all_stage_rows(default):
+        left[row["id"]] = row
+        left_order.append(row["id"])
+    for row in all_stage_rows(repo):
+        right[row["id"]] = row
+        right_order.append(row["id"])
+    lines = []
+    for sid in left_order:
+        if sid not in right:
+            lines.append("only in defaults: %s" % sid)
+    for sid in right_order:
+        if sid not in left:
+            lines.append("only in repo: %s" % sid)
+    for sid in left_order:
+        if sid not in right:
+            continue
+        a = left[sid]
+        b = right[sid]
+        if (a.get("name") or "") != (b.get("name") or ""):
+            lines.append("changed %s name: %s -> %s" % (sid, a.get("name") or "", b.get("name") or ""))
+        if list(a.get("teams") or []) != list(b.get("teams") or []):
+            lines.append("changed %s teams: %s -> %s" % (sid, join_csv(a.get("teams")), join_csv(b.get("teams"))))
+        if list(a.get("records") or []) != list(b.get("records") or []):
+            lines.append("changed %s records: %s -> %s" % (sid, join_csv(a.get("records")), join_csv(b.get("records"))))
+        if (a.get("colour") or "") != (b.get("colour") or ""):
+            lines.append("changed %s colour: %s -> %s" % (sid, a.get("colour") or "", b.get("colour") or ""))
+        if list(a.get("was") or []) != list(b.get("was") or []):
+            lines.append("changed %s was: %s -> %s" % (sid, join_csv(a.get("was")), join_csv(b.get("was"))))
+        if bool(a.get("unused")) != bool(b.get("unused")):
+            lines.append("changed %s section" % sid)
+    if left_order != right_order and set(left_order) == set(right_order):
+        lines.append("order differs")
+    elif [sid for sid in left_order if sid in right] != [sid for sid in right_order if sid in left]:
+        if "order differs" not in lines:
+            lines.append("order differs")
+    return lines
+
+
+def issue_labels(issue):
+    labels = issue.get("labels") if isinstance(issue, dict) else None
+    names = []
+    for item in labels or []:
+        if isinstance(item, dict):
+            name = item.get("name") or item.get("id") or ""
+        else:
+            name = str(item)
+        if name:
+            names.append(name)
+    return names
+
+
+def issue_is_open(issue):
+    if not isinstance(issue, dict):
+        return True
+    if "open" in issue:
+        return bool(issue.get("open"))
+    state = str(issue.get("state") or "open").lower()
+    return state != "closed"
+
+
+def issue_stage_warnings(catalog, issues):
+    warnings = []
+    for issue in issues or []:
+        if not issue_is_open(issue):
+            continue
+        number = issue.get("number") if isinstance(issue, dict) else None
+        label = "#%s" % number if number is not None else "issue"
+        stages = [name for name in issue_labels(issue) if name.startswith("stage:")]
+        if len(stages) != 1:
+            warnings.append("%s: expected exactly one stage: label" % label)
+            if not stages:
+                continue
+        for name in stages:
+            token = name[6:]
+            if not resolve_stage(catalog, token):
+                warnings.append("%s: unknown stage %s" % (label, token))
+    return warnings
+
+
+def load_issues_file(path):
+    data = load_json_file(path)
+    if isinstance(data, dict) and isinstance(data.get("issues"), list):
+        return data["issues"]
+    if isinstance(data, list):
+        return data
+    raise OrgError("%s: issues must be a list" % path)
+
+
+def stage_brief_text(root, plugin_dir, stage):
+    if not stage:
+        return ""
+    try:
+        catalog = load_stages(root, plugin_dir)
+    except OrgError:
+        return stage
+    row = resolve_stage(catalog, stage)
+    if not row:
+        return stage
+    team = (row.get("teams") or [""])[0]
+    if team:
+        return "%s %s (%s)" % (row["id"], row.get("name") or "", team)
+    return "%s %s" % (row["id"], row.get("name") or "")
+
+
 def parse_args(argv):
     p = argparse.ArgumentParser(prog="aid_org.py")
-    p.add_argument("command", choices=("merge", "brief", "check", "hierarchy"))
+    p.add_argument("command", choices=("merge", "brief", "check", "hierarchy", "stages"))
     p.add_argument("action", nargs="?")
     p.add_argument("--root", default=".")
     p.add_argument("--team")
@@ -1079,6 +1610,15 @@ def parse_args(argv):
     p.add_argument("--plugin")
     p.add_argument("--org-file")
     p.add_argument("--issue-file")
+    p.add_argument("--compare", action="store_true")
+    p.add_argument("--issues")
+    p.add_argument("--name")
+    p.add_argument("--new-id")
+    p.add_argument("--teams")
+    p.add_argument("--records")
+    p.add_argument("--colour")
+    p.add_argument("--was")
+    p.add_argument("--index", type=int)
     return p.parse_args(argv)
 
 
@@ -1102,6 +1642,86 @@ def hierarchy_main(args, root, plugin_dir):
     return 0
 
 
+def print_stage_warnings(catalog, issues_path):
+    if not issues_path:
+        return
+    warnings = issue_stage_warnings(catalog, load_issues_file(issues_path))
+    for line in warnings:
+        print("warning: %s" % line)
+
+
+def stages_main(args, root, plugin_dir):
+    action = args.action or "check"
+    if args.compare:
+        default = validate_stages(load_default_stages(plugin_dir), root, plugin_dir)
+        path = stages_path(root)
+        if os.path.isfile(path):
+            repo = load_stages(root, plugin_dir)
+            print("defaults: %s" % rel_source(default_stages_path(plugin_dir), plugin_dir))
+            print("repo: %s" % rel_source(path, root))
+            lines = compare_stages(default, repo)
+            if not lines:
+                print("same")
+            else:
+                for line in lines:
+                    print(line)
+        else:
+            print("repo file missing; built-in defaults apply")
+        return 0
+    if action in (None, "check"):
+        catalog = load_stages(root, plugin_dir)
+        print("ok")
+        print_stage_warnings(catalog, args.issues)
+        return 0
+    if action == "add":
+        if not args.id or not args.name:
+            raise OrgError("stages add needs --id and --name")
+        add_stage(
+            root,
+            args.id,
+            args.name,
+            teams=split_csv(args.teams),
+            records=split_csv(args.records),
+            colour=args.colour or "",
+            was=split_csv(args.was),
+            index=args.index,
+            plugin_dir=plugin_dir,
+        )
+        print("ok")
+        return 0
+    if action == "rename":
+        if not args.id or args.name is None:
+            raise OrgError("stages rename needs --id and --name")
+        rename_stage(root, args.id, args.name, plugin_dir)
+        print("ok")
+        return 0
+    if action == "reorder":
+        if not args.id or args.index is None:
+            raise OrgError("stages reorder needs --id and --index")
+        reorder_stage(root, args.id, args.index, plugin_dir)
+        print("ok")
+        return 0
+    if action == "change-id":
+        if not args.id or not args.new_id:
+            raise OrgError("stages change-id needs --id and --new-id")
+        change_stage_id(root, args.id, args.new_id, plugin_dir)
+        print("ok")
+        return 0
+    if action == "remove":
+        if not args.id:
+            raise OrgError("stages remove needs --id")
+        remove_stage(root, args.id, plugin_dir)
+        print("ok")
+        return 0
+    if action == "map":
+        if not args.id or args.teams is None:
+            raise OrgError("stages map needs --id and --teams")
+        map_stage_teams(root, args.id, split_csv(args.teams), plugin_dir)
+        print("ok")
+        return 0
+    raise OrgError("unknown stages action %s" % action)
+
+
 def main(argv=None):
     args = parse_args(sys.argv[1:] if argv is None else argv)
     root = os.path.abspath(args.root)
@@ -1109,6 +1729,8 @@ def main(argv=None):
     try:
         if args.command == "hierarchy":
             return hierarchy_main(args, root, plugin_dir)
+        if args.command == "stages":
+            return stages_main(args, root, plugin_dir)
         if args.command == "brief" and (not args.agent or not args.team):
             raise OrgError("brief needs --agent and --team")
         merged = merge_contracts(root, args.team, plugin_dir)
@@ -1129,6 +1751,7 @@ def main(argv=None):
             record_id=args.id,
             root=root,
             code_dir=args.code,
+            plugin_dir=plugin_dir,
         )
         sys.stdout.write(text)
         return 0
