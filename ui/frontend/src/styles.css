@@ -35,6 +35,11 @@
   --bg-ribbon: #000000;
   --bg-pane: #000000;
   --bg-raised: #0a0a0a;
+  --bg-chart: #0c2240;
+  --bg-chart-node: #15325a;
+  --bg-chart-raised: #102848;
+  --chart-line: rgba(168, 206, 255, 0.38);
+  --chart-grid: rgba(168, 206, 255, 0.32);
   --line: rgba(240, 240, 250, 0.28);
   --accent: #f0f0fa;
   --accent-soft: rgba(240, 240, 250, 0.08);
@@ -704,8 +709,8 @@ input[type="file"]::file-selector-button {
   flex-shrink: 0;
 }
 .team-node {
-  border: 1px solid var(--line);
-  background: var(--bg-app);
+  border: 1px solid var(--chart-line);
+  background: var(--bg-chart-node);
   padding: var(--s2) var(--s3);
   border-radius: var(--radius);
   -webkit-user-select: none;
@@ -722,7 +727,7 @@ input[type="file"]::file-selector-button {
   letter-spacing: var(--track);
   text-transform: uppercase;
   text-align: center;
-  background: var(--bg-app);
+  background: var(--bg-chart-node);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -756,7 +761,7 @@ input[type="file"]::file-selector-button {
   padding: 0 var(--s2);
   font-size: 10px;
 }
-.team-node.selected { outline: 1px solid var(--ink); }
+.team-node.selected { outline: 1px solid #00e5ff; }
 .chart, .org-node {
   -webkit-user-select: none;
   user-select: none;
@@ -1038,9 +1043,9 @@ input[type="file"]::file-selector-button {
   overflow: hidden;
   border: 0;
   border-radius: 0;
-  background: var(--bg-app);
+  background: var(--bg-chart);
 }
-.chart .react-flow { background: var(--bg-app); }
+.chart .react-flow { background: var(--bg-chart); }
 .chart-panel {
   display: flex;
   flex-wrap: wrap;
@@ -1070,7 +1075,7 @@ input[type="file"]::file-selector-button {
   width: 8px;
   height: 8px;
   background: var(--ink);
-  border: 1px solid var(--bg-app);
+  border: 1px solid var(--bg-chart-node);
 }
 .org-meta {
   color: var(--muted);
@@ -1079,8 +1084,8 @@ input[type="file"]::file-selector-button {
   white-space: nowrap;
 }
 .org-node {
-  border: 1px solid var(--line);
-  background: var(--bg-app);
+  border: 1px solid var(--chart-line);
+  background: var(--bg-chart-node);
   padding: var(--s2) var(--s3);
   width: 160px;
   font-size: var(--caption);
@@ -1090,13 +1095,13 @@ input[type="file"]::file-selector-button {
 .org-node.department {
   font-weight: var(--light);
   text-align: center;
-  background: var(--bg-app);
+  background: var(--bg-chart-node);
   letter-spacing: var(--track);
   text-transform: uppercase;
 }
 .org-node.role { min-height: 56px; }
 .org-node.deliverable { min-height: 56px; border-left-width: 1px; }
-.org-node.selected { outline: 1px solid var(--ink); }
+.org-node.selected { outline: 1px solid #00e5ff; }
 .org-node:hover { border-color: var(--ink); }
 
 .modal-back {
@@ -1393,17 +1398,17 @@ fieldset.field input[type="checkbox"] {
 }
 
 .react-flow__controls {
-  background: var(--bg-app);
-  border: 1px solid var(--line);
+  background: var(--bg-chart-raised);
+  border: 1px solid var(--chart-line);
   border-radius: var(--radius);
   box-shadow: none;
 }
 .react-flow__controls-button {
-  background: var(--bg-app);
-  border-bottom-color: var(--line);
+  background: var(--bg-chart-raised);
+  border-bottom-color: var(--chart-line);
   fill: var(--ink);
 }
-.react-flow__edge-path { stroke: rgba(240, 240, 250, 0.55); }
+.react-flow__edge-path { stroke: rgba(168, 206, 255, 0.62); }
 .react-flow__edge.animated .react-flow__edge-path {
   stroke: #00e5ff;
   stroke-width: 2;
@@ -1488,9 +1493,9 @@ fieldset.field input[type="checkbox"] {
   height: 36px;
   min-height: 36px;
   padding: 0;
-  border: 1px solid var(--line);
+  border: 1px solid var(--chart-line);
   border-radius: var(--radius);
-  background: var(--bg-app);
+  background: var(--bg-chart-raised);
   color: var(--ink);
   display: inline-flex;
   align-items: center;
@@ -1533,8 +1538,8 @@ fieldset.field input[type="checkbox"] {
   z-index: 8;
   overflow: auto;
   padding: var(--s4);
-  background: var(--bg-pane);
-  border-left: 1px solid var(--line);
+  background: var(--bg-chart-raised);
+  border-left: 1px solid var(--chart-line);
 }
 .side-drawer { width: min(360px, 100%); }
 .side-drawer-head {
@@ -1565,17 +1570,17 @@ fieldset.field input[type="checkbox"] {
 .prop-drawer input {
   width: 100%;
   min-height: 32px;
-  background: var(--bg-app);
+  background: var(--bg-chart);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: 1px solid var(--chart-line);
 }
 .chart-shell:has(.prop-drawer) .react-flow__minimap,
 .team-host:has(.side-drawer) .react-flow__minimap {
   right: 328px;
 }
 .react-flow__minimap {
-  border: 1px solid var(--line);
-  background: #000000;
+  border: 1px solid var(--chart-line);
+  background: var(--bg-chart);
 }
 .preview-md { line-height: 22px; }
 .preview-md h1, .preview-md h2, .preview-md h3 { margin: 0 0 var(--s3); }

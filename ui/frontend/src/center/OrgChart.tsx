@@ -219,13 +219,13 @@ function ChartCanvas({
       panOnScroll
       deleteKeyCode={["Backspace", "Delete"]}
       connectionRadius={32}
-      connectionLineStyle={{ stroke: "rgba(240, 240, 250, 0.55)", strokeWidth: 1 }}
+          connectionLineStyle={{ stroke: "rgba(168, 206, 255, 0.62)", strokeWidth: 1 }}
       proOptions={{ hideAttribution: true }}
       aria-label="Hierarchy chart"
     >
-      <Background variant={BackgroundVariant.Dots} gap={22} size={1.2} color="rgba(240, 240, 250, 0.18)" />
+      <Background variant={BackgroundVariant.Dots} gap={22} size={1.2} color="rgba(168, 206, 255, 0.32)" />
       <Controls showInteractive={false} />
-      <MiniMap pannable zoomable position="bottom-right" bgColor="#000000" maskColor="rgba(0,0,0,0.55)" nodeColor="#f0f0fa" />
+      <MiniMap pannable zoomable position="bottom-right" bgColor="#0c2240" maskColor="rgba(6, 16, 32, 0.55)" nodeColor="#9ec4ff" />
     </ReactFlow>
   );
 }
@@ -388,7 +388,7 @@ export function OrgChart({
           id: `${connection.source}-${connection.target}`,
           type: "smoothstep",
           reconnectable: true,
-          style: { stroke: "rgba(240, 240, 250, 0.55)", strokeWidth: 1 },
+          style: { stroke: "rgba(168, 206, 255, 0.62)", strokeWidth: 1 },
         },
         withoutOld,
       );
@@ -459,7 +459,7 @@ export function OrgChart({
               return {
                 ...edge,
                 animated: hot,
-                style: hot ? { stroke: "#00e5ff", strokeWidth: 2 } : { stroke: "rgba(240, 240, 250, 0.55)", strokeWidth: 1 },
+                style: hot ? { stroke: "#00e5ff", strokeWidth: 2 } : { stroke: "rgba(168, 206, 255, 0.62)", strokeWidth: 1 },
               };
             })}
               onNodesChange={onNodesChange}

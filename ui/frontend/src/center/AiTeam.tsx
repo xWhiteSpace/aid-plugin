@@ -194,7 +194,7 @@ function TeamCanvas({
     return {
       ...edge,
       animated: hot,
-      style: hot ? { stroke: "#00e5ff", strokeWidth: 2 } : { stroke: "rgba(240, 240, 250, 0.55)", strokeWidth: 1 },
+      style: hot ? { stroke: "#00e5ff", strokeWidth: 2 } : { stroke: "rgba(168, 206, 255, 0.62)", strokeWidth: 1 },
     };
   });
 
@@ -245,9 +245,9 @@ function TeamCanvas({
         panOnScroll
         deleteKeyCode={["Backspace", "Delete"]}
       >
-        <Background color="rgba(240, 240, 250, 0.18)" />
+        <Background color="rgba(168, 206, 255, 0.32)" />
         <Controls />
-        <MiniMap pannable zoomable position="bottom-right" bgColor="#000000" maskColor="rgba(0,0,0,0.55)" nodeColor="#f0f0fa" />
+        <MiniMap pannable zoomable position="bottom-right" bgColor="#0c2240" maskColor="rgba(6, 16, 32, 0.55)" nodeColor="#9ec4ff" />
       </ReactFlow>
       {picked && drawerOpen ? (
         <aside className="prop-drawer" aria-label="Properties">
