@@ -177,7 +177,6 @@ function TeamCanvas({
       defaultViewport={{ x: 16, y: 16, zoom: 0.85 }}
       minZoom={0.85}
       maxZoom={1.25}
-      proOptions={{ hideAttribution: true }}
       nodesDraggable={false}
       nodesConnectable={false}
       panOnScroll

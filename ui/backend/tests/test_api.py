@@ -56,22 +56,27 @@ class ApiTests(unittest.TestCase):
         self.assertGreaterEqual(len(issues["issues"]), 1)
         org = self.client.get("/api/org").json()
         self.assertTrue(any(n["type"] == "role" for n in org["nodes"]))
-        payload = {
-            "nodes": [
-                {"id": "org-aid", "type": "department", "label": "A.I.D"},
-                {
-                    "id": "del-1",
-                    "type": "deliverable",
-                    "label": "USR UI",
-                    "kind": "USR",
-                    "issueNumber": 1,
-                    "parentId": "org-aid",
-                },
-            ]
-        }
-        saved = self.client.put("/api/org", json=payload)
+        self.assertEqual(org["source"], "default")
+        nodes = list(org["nodes"])
+        nodes[0]["x"] = 12
+        nodes[0]["y"] = 40
+        nodes.append({
+            "id": "del-1",
+            "type": "deliverable",
+            "label": "USR UI",
+            "kind": "USR",
+            "issueNumber": 1,
+            "parentId": "role-req-guardian",
+        })
+        saved = self.client.put("/api/org", json={"nodes": nodes})
         self.assertEqual(saved.status_code, 200)
-        self.assertEqual(saved.json()["nodes"][1]["kind"], "USR")
+        body = saved.json()
+        self.assertTrue(any(n.get("kind") == "USR" for n in body["nodes"]))
+        self.assertEqual(next(n for n in body["nodes"] if n["id"] == "org-aid")["x"], 12.0)
+        again = self.client.get("/api/org").json()
+        self.assertEqual(again["source"], "file")
+        self.assertTrue(os.path.isfile(os.path.join(self.tmp.name, "hierarchy.json")))
+        self.assertTrue(os.path.isfile(os.path.join(self.tmp.name, "canvases", "hierarchy.layout.json")))
 
     def test_hire_and_chat_and_a2a_rpc(self):
         hired = self.client.post("/api/engineers", json={

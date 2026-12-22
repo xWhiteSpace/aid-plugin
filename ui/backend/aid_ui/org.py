@@ -1,68 +1,44 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
 from typing import Any
 
 from aid_ui import VMODEL_KINDS
 from aid_ui.catalog import list_engineers
-from aid_ui.paths import aid_home, org_cache_path
+from aid_ui.paths import aid_home, plugin_root, workspace_root
 
-DEPT_MAP = (
-    ("dept-requirements", "Requirements", ("req-guardian",)),
-    ("dept-design", "Design", ("functional-specs", "system-designer", "unit-designer")),
-    ("dept-build", "Build", ("adept", "tools-manager")),
-    ("dept-verify", "Verify", ("test-master", "last-boss")),
-    ("dept-knowledge", "Knowledge", ("researcher", "ssot-gate")),
-    ("dept-board", "Board", ("issue-manager",)),
-)
+SCRIPTS = plugin_root() / "scripts"
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+import aid_org  # noqa: E402
+
+
+def _root() -> str:
+    return str(workspace_root())
+
+
+def _aid() -> str:
+    return str(aid_home())
+
+
+def _plugin() -> str:
+    return str(plugin_root())
 
 
 def default_org(engineers: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     roster = engineers if engineers is not None else list_engineers()
-    by_id = {row["id"]: row for row in roster}
-    nodes: list[dict[str, Any]] = [{
-        "id": "org-aid",
-        "type": "department",
-        "label": "A.I.D",
-        "parentId": None,
-    }]
-    placed = set()
-    for dept_id, label, member_ids in DEPT_MAP:
-        members = [mid for mid in member_ids if mid in by_id]
-        if not members:
-            continue
-        nodes.append({
-            "id": dept_id,
-            "type": "department",
-            "label": label,
-            "parentId": "org-aid",
-        })
-        for mid in members:
-            row = by_id[mid]
-            nodes.append(_role_node(row, dept_id))
-            placed.add(mid)
-    hired = [row for row in roster if row["id"] not in placed]
-    if hired:
-        nodes.append({
-            "id": "dept-hired",
-            "type": "department",
-            "label": "Hired",
-            "parentId": "org-aid",
-        })
-        for row in hired:
-            nodes.append(_role_node(row, "dept-hired"))
-    return {"nodes": nodes, "source": "default"}
-
-
-def _role_node(row: dict[str, Any], parent_id: str) -> dict[str, Any]:
-    return {
-        "id": "role-%s" % row["id"],
-        "type": "role",
-        "label": row.get("name") or row["id"],
-        "engineerId": row["id"],
-        "parentId": parent_id,
-        "kinds": [k for k in (row.get("kinds") or []) if k in VMODEL_KINDS],
-    }
+    hierarchy = aid_org.validate_hierarchy(
+        aid_org.load_default_hierarchy(_plugin()),
+        _root(),
+        _plugin(),
+        _aid(),
+    )
+    chart = aid_org.hierarchy_to_chart(hierarchy, roster, aid_org.load_layout(_root(), _aid()))
+    chart["source"] = "default"
+    chart["unassigned"] = hierarchy.get("unassigned") or chart.get("unassigned") or []
+    return chart
 
 
 def validate_org(data: dict[str, Any]) -> dict[str, Any]:
@@ -83,9 +59,15 @@ def validate_org(data: dict[str, Any]) -> dict[str, Any]:
             "label": str(raw.get("label") or raw["id"]),
             "parentId": raw.get("parentId") or None,
         }
+        if raw.get("teamId"):
+            node["teamId"] = str(raw["teamId"])
         if ntype == "role":
             node["engineerId"] = raw.get("engineerId") or None
             node["kinds"] = [k for k in (raw.get("kinds") or []) if k in VMODEL_KINDS]
+            if raw.get("leader"):
+                node["leader"] = True
+            if raw.get("unassigned"):
+                node["unassigned"] = True
         if ntype == "deliverable":
             kind = raw.get("kind")
             if kind not in VMODEL_KINDS:
@@ -117,16 +99,48 @@ def validate_org(data: dict[str, Any]) -> dict[str, Any]:
     return {"nodes": clean, "source": data.get("source") or "local"}
 
 
+def chart_from_hierarchy(hierarchy: dict[str, Any], engineers: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    roster = engineers if engineers is not None else list_engineers()
+    layout = aid_org.load_layout(_root(), _aid())
+    chart = aid_org.hierarchy_to_chart(hierarchy, roster, layout)
+    chart["source"] = hierarchy.get("source") or "file"
+    chart["unassigned"] = hierarchy.get("unassigned") or []
+    return chart
+
+
+def load_live_hierarchy(issue_body: str | None = None) -> dict[str, Any]:
+    try:
+        loaded = aid_org.load_hierarchy(
+            _root(),
+            _plugin(),
+            _aid(),
+            issue_body=issue_body,
+            write_import=True,
+        )
+    except aid_org.OrgError as exc:
+        raise ValueError(str(exc)) from exc
+    return chart_from_hierarchy(loaded)
+
+
+def save_live_hierarchy(data: dict[str, Any]) -> dict[str, Any]:
+    clean = validate_org(data)
+    previous = None
+    path = aid_org.hierarchy_path(_root(), _aid())
+    try:
+        if os.path.isfile(path):
+            previous = aid_org.normalize_hierarchy(aid_org.load_json_file(path))
+        hierarchy = aid_org.chart_to_hierarchy(clean, previous)
+        checked = aid_org.validate_hierarchy(hierarchy, _root(), _plugin(), _aid())
+        aid_org.save_hierarchy(checked, _root(), _aid())
+        aid_org.save_layout(aid_org.layout_from_chart(clean), _root(), _aid())
+        checked["source"] = "file"
+        return chart_from_hierarchy(checked)
+    except aid_org.OrgError as exc:
+        raise ValueError(str(exc)) from exc
+
+
 def load_org_cache() -> dict[str, Any] | None:
-    path = org_cache_path()
+    path = aid_home() / "org.json"
     if not path.is_file():
         return None
     return validate_org(json.loads(path.read_text(encoding="utf-8")))
-
-
-def save_org_cache(data: dict[str, Any]) -> dict[str, Any]:
-    clean = validate_org(data)
-    path = org_cache_path()
-    aid_home().mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(clean, indent=2) + "\n", encoding="utf-8")
-    return clean

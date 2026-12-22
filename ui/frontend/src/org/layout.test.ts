@@ -61,6 +61,12 @@ describe("orgToFlow", () => {
     expect(connectionError(org, "role", "org")).toMatch(/loop/);
     expect(connectionError(org, "org", "del")).toMatch(/role/);
     expect(connectionError(org, "role", "del")).toBeNull();
+    const nested: OrgNode[] = [
+      { id: "org-aid", type: "department", label: "A.I.D" },
+      { id: "dept-design", type: "department", label: "Design", parentId: "org-aid" },
+      { id: "dept-build", type: "department", label: "Build", parentId: "org-aid" },
+    ];
+    expect(connectionError(nested, "dept-design", "dept-build")).toMatch(/team/);
   });
 
   it("reads direction from saved positions", () => {
