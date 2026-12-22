@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Board view of SSOT + GitHub. The Issue Manager is not an SSOT publisher.
 
-A parent is SYS.1 (requirement) or SUP.9 (fix). Sub-issues are the
-Automotive SPICE processes A.I.D names. Workflow Status moves only on a
+Each issue is one piece of work. Workflow Status moves only on a
 /gate- comment. The manager's job is to empty Backlog.
 
 Usage:
   python3 vmodel_board.py .vmodel setup [--owner LOGIN] [--title TITLE]
   python3 vmodel_board.py .vmodel check --body TEXT [--allowed SWE.3,SWE.4]
-  python3 vmodel_board.py .vmodel attach ISSUE USR --kind Requirement --processes SWE.3,SWE.4 --what TEXT
+  python3 vmodel_board.py .vmodel attach ISSUE USR --kind Requirement --stage SWE.3 --what TEXT
   python3 vmodel_board.py .vmodel gate --body TEXT --issue N [--signer AID]
+  python3 vmodel_board.py .vmodel migrate [--apply|--undo]
   python3 vmodel_board.py .vmodel status
   python3 vmodel_board.py .vmodel note ISSUE TEXT --signer AGENT [--req ID]
   python3 vmodel_board.py .vmodel trail USR-or-REQ [--system|--notes]
@@ -22,6 +22,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vmodel_common import by_kind, in_edges, load, out_edges, tst_has_passing_evidence  # noqa: E402
+import aid_issues  # noqa: E402
 
 COLUMNS = ["Backlog", "Ready", "In progress", "In review", "Done"]
 PHASES = [
@@ -644,34 +645,8 @@ def _sections(body):
     return found
 
 
-def check_parent(body, allowed=None):
-    sections = _sections(body)
-    errors = []
-    kind_lines = sections.get("Kind") or []
-    kind_raw = kind_lines[0] if kind_lines else ""
-    parent = PARENT_PROCESS.get(kind_raw)
-    if not parent:
-        errors.append("Kind must be Requirement or Fix")
-    for heading in FIELD_HEADINGS:
-        lines = sections.get(heading) or []
-        if not lines:
-            errors.append("missing %s" % heading)
-        elif len(lines) > 3:
-            errors.append("%s is longer than 3 lines" % heading)
-    when = (sections.get("When") or [""])[0]
-    if when and when not in PROCESS_TITLES:
-        errors.append("When is not a process id")
-    if allowed is not None and when and when not in allowed:
-        errors.append("When is not on the process list")
-    what = (sections.get("What") or [""])[0]
-    return {
-        "ok": not errors,
-        "errors": errors,
-        "kind": parent,
-        "when": when,
-        "what": what,
-        "sections": sections,
-    }
+def check_parent(body, allowed=None, root=None):
+    return aid_issues.check_form(body, root=root, allowed=allowed)
 
 
 def gate_line(body):
@@ -683,34 +658,29 @@ def gate_line(body):
 
 
 def gate_effect(body, signer, column):
-    line = gate_line(body)
-    fail = line == GATE_SUB_REVIEW + " fail"
-    token = GATE_SUB_REVIEW if fail else line
-    allowed = GATE_SIGNERS.get(token)
-    if not allowed:
+    parsed = aid_issues.parse_gate(body)
+    if not parsed:
         return {"moved": False, "reason": "not a gate"}
-    if signer not in allowed and SIGNERS.get(signer) not in {SIGNERS[s] for s in allowed if s in SIGNERS}:
-        return {"moved": False, "reason": "signer", "token": token}
+    token = parsed["token"]
     column = column or "Backlog"
-    if token == GATE_PARENT_ACCEPT:
-        if column != "Backlog":
-            return {"moved": False, "reason": "column", "token": token}
-        return {"moved": False, "accepted": True, "token": token, "column": "Backlog"}
-    if token == GATE_PARENT_BREAKDOWN:
-        if column != "Backlog":
-            return {"moved": False, "reason": "column", "token": token}
-        return {"moved": True, "token": token, "to": "Ready", "open": True}
-    if token == GATE_SUB_START:
-        if column != "Ready":
-            return {"moved": False, "reason": "column", "token": token}
+    need = aid_issues.GATE_FROM.get(token)
+    if column != need:
+        return {"moved": False, "reason": "column", "token": token}
+    if token == aid_issues.GATE_ACCEPT:
+        if not aid_issues.accept_signer_ok(signer):
+            return {"moved": False, "reason": "signer", "token": token}
+        return {"moved": True, "token": token, "to": "Ready"}
+    if token == aid_issues.GATE_START:
         return {"moved": True, "token": token, "to": "In progress"}
-    if token == GATE_SUB_REVIEW:
-        if column != "In review":
-            return {"moved": False, "reason": "column", "token": token}
-        if fail:
-            return {"moved": False, "token": token, "fail": True, "raise_backlog": True}
-        return {"moved": True, "token": token, "to": "Done"}
-    if token == GATE_PR_ACCEPT:
+    if token == aid_issues.GATE_SUBMIT:
+        return {"moved": True, "token": token, "to": "In review"}
+    if token == aid_issues.GATE_REVIEW:
+        if parsed.get("verdict") == "fail":
+            return {"moved": True, "token": token, "fail": True, "to": "In progress"}
+        return {"moved": False, "token": token, "review": "pass", "column": "In review"}
+    if token == aid_issues.GATE_APPROVE:
+        if parsed.get("verdict") == "fail":
+            return {"moved": True, "token": token, "fail": True, "to": "In progress"}
         return {"moved": True, "token": token, "to": "Done", "merge": True}
     return {"moved": False, "reason": "not a gate"}
 
@@ -738,6 +708,14 @@ def install_project_files(root):
         with open(dest, "w", encoding="utf-8") as f:
             f.write(text)
         written.append(dest)
+    gate_src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "aid_gate.py")
+    gate_dest = os.path.join(dest_root, ".github", "aid-gate.py")
+    os.makedirs(os.path.dirname(gate_dest), exist_ok=True)
+    with open(gate_src, encoding="utf-8") as f:
+        text = f.read()
+    with open(gate_dest, "w", encoding="utf-8") as f:
+        f.write(text)
+    written.append(gate_dest)
     return written
 
 
@@ -1023,49 +1001,7 @@ def ensure_issue(root, row, board, runner=None, title=None):
 
 
 def ensure_sub_issues(root, req_id, board, ssot, runner=None, gh=False):
-    skipped = skipped_stages(ssot.get("effort"), ssot.get("empty_test_levels"))
-    reasons = {p: skip_reason(p, ssot.get("effort"), ssot.get("empty_test_levels"))
-               for p in skipped}
-    subs = init_sub_issues(board, req_id, skipped, reasons)
-    scope_map = ssot.get("scope") or {}
-    for phase, rec in subs.items():
-        if not rec.get("scope"):
-            rec["scope"] = scope_map.get(phase)
-    parent = (board.get("issues") or {}).get(req_id)
-    nwo = board.get("nwo")
-    if not (gh and parent and nwo):
-        save_board(root, board)
-        return subs
-    for phase in PHASES:
-        rec = subs[phase]
-        if rec.get("number"):
-            continue
-        try:
-            created = gh_json([
-                "issue", "create",
-                "--title", rec["title"],
-                "--body", "%s\n\nStage: %s\nScope: %s" % (
-                    req_id, phase, format_scope(rec.get("scope"))),
-                "--json", "number,url,id",
-            ], runner=runner)
-            rec["number"] = created.get("number")
-            rec["id"] = created.get("id")
-            gh_json([
-                "api", "-X", "POST",
-                "repos/%s/issues/%s/sub_issues" % (nwo, parent),
-                "-f", "sub_issue_id=%s" % created.get("id"),
-            ], runner=runner)
-            if rec.get("reason") == "not_planned":
-                run_gh([
-                    "api", "-X", "PATCH",
-                    "repos/%s/issues/%s" % (nwo, rec["number"]),
-                    "-f", "state=closed", "-f", "state_reason=not_planned",
-                    "-f", "body=%s" % rec.get("why"),
-                ], runner=runner)
-        except (OSError, subprocess.CalledProcessError, json.JSONDecodeError, TypeError):
-            pass
-    save_board(root, board)
-    return subs
+    return (board.get("sub_issues") or {}).get(req_id) or {}
 
 
 def close_stage(board, req_id, phase, why="completed", runner=None, gh=False):
@@ -1242,7 +1178,6 @@ def cmd_apply(root, gh=False, runner=None, payload=None, signer="issue-manager")
             if created:
                 nxt = "Backlog"
         ssot = usr_facts(nodes, edges, row["id"])
-        ensure_sub_issues(root, row["id"], board, ssot, runner=runner, gh=gh)
         back = last_system_back(root, row["id"], sub_only=True)
         fields = merge_payload(fields, {"phase": fields.get("phase")})
         body, _log = record_comment(
@@ -1325,7 +1260,7 @@ def cmd_event(root, kind, nid, gh=False, runner=None, payload=None, signer="issu
             "label": usr_id,
         }
         issue, _created = ensure_issue(root, row, board, runner=runner)
-    subs = ensure_sub_issues(root, req_id, board, ssot, runner=runner, gh=gh)
+    subs = (board.get("sub_issues") or {}).get(req_id) or {}
     phase = payload.get("phase") if payload.get("phase") in PHASES else DEFAULT_PHASE.get(kind)
     rec = subs.get(phase) or {}
     if kind in ("published", "phase", "pr_merged") and rec.get("reason") != "not_planned":
@@ -1420,12 +1355,7 @@ def cmd_note(root, issue, text, signer, req_id=None, stage=None, gh=True, runner
         stage=stage, sub_issue=issue if stage else None)
     key = usr_id or req_id
     rec = ((board.get("sub_issues") or {}).get(key) or {}).get(stage) if stage else None
-    owners = [p.strip() for p in (PROCESS_OWNERS.get(stage) or "").split(",") if p.strip()]
     moved = False
-    if rec and rec.get("column") == "In progress" and signer in owners:
-        rec["column"] = "In review"
-        board.setdefault("status", {})[key] = _advance_parent(board, key)
-        moved = True
     save_board(root, board)
     return {"issue": issue, "body": body, "log": log_row, "usr": usr_id,
             "req": req_id, "stage": stage, "moved": moved,
@@ -1520,7 +1450,7 @@ def parse_args(argv):
     while i < len(argv):
         a = argv[i]
         if a in ("status", "setup", "apply", "comment", "event", "trail", "note",
-                 "check", "attach", "gate"):
+                 "check", "attach", "gate", "gate-sync", "migrate"):
             cmd = a
             rest = argv[i + 1:]
             break
@@ -1556,6 +1486,7 @@ def positional(rest):
         "--owner", "--title", "--signer", "--phase", "--who", "--changed",
         "--proof", "--next", "--json", "--from", "--to", "--req",
         "--body", "--kind", "--processes", "--issue", "--what", "--allowed",
+        "--stage", "--team", "--association", "--author",
     }
     skip_vals = set(SIGNERS.keys()) | set(SIGNERS.values())
     for a in rest:
@@ -1634,26 +1565,28 @@ def parent_title(usr_id, kind, what):
     return "%s · %s" % (usr_id, first)
 
 
-def cmd_check(body, allowed=None):
-    return check_parent(body, allowed=allowed)
+def cmd_check(body, allowed=None, root=None):
+    return check_parent(body, allowed=allowed, root=root)
 
 
-def cmd_attach(root, issue, usr_id, kind, processes, what=None, runner=None):
+def cmd_attach(root, issue, usr_id, kind, processes, what=None, runner=None,
+               stage=None, team=None, body=None):
     parent = PARENT_PROCESS.get(kind)
     if parent not in ("SYS.1", "SUP.9"):
         return {"ok": False, "errors": ["Kind must be Requirement or Fix"]}
-    named = processes_for(named=processes)
-    if parent == "SUP.9" and "SYS.2" in named and "SYS.2" not in (processes or []):
-        named = [p for p in named if p != "SYS.2"]
-    if not named:
-        return {"ok": False, "errors": ["no processes"]}
+    named = processes_for(named=processes) if processes else []
+    stage = stage or (named[0] if named else None) or ((processes or [None])[0])
+    if not stage:
+        return {"ok": False, "errors": ["no stage"]}
     board = load_board(root)
     board.setdefault("issues", {})[str(usr_id)] = issue
     title = parent_title(usr_id, parent, what)
+    team = team or aid_issues.stage_team(root, stage)
+    aid_issues.attach_card(
+        board, issue, usr_id, parent, title, body or "", stage, team, root)
     board.setdefault("parents", {})[usr_id] = {
-        "kind": parent, "title": title, "issue": issue, "processes": named,
+        "kind": parent, "title": title, "issue": issue, "stage": stage, "team": team,
     }
-    open_named_processes(board, usr_id, named)
     board.setdefault("status", {}).setdefault(usr_id, "Backlog")
     if runner and board.get("nwo") and issue:
         try:
@@ -1662,7 +1595,8 @@ def cmd_attach(root, issue, usr_id, kind, processes, what=None, runner=None):
         except (OSError, subprocess.CalledProcessError):
             pass
     save_board(root, board)
-    return {"ok": True, "kind": parent, "title": title, "processes": named, "issue": issue}
+    return {"ok": True, "kind": parent, "title": title, "stage": stage,
+            "team": team, "issue": issue}
 
 
 def _subs_done(board, usr_id):
@@ -1688,44 +1622,134 @@ def _advance_parent(board, usr_id):
     return "Backlog"
 
 
-def cmd_gate(root, body, signer="AID", issue=None, runner=None):
+def cmd_gate(root, body, signer="AID", issue=None, runner=None, association=None):
     board = load_board(root)
-    req, stage = lookup_issue(board, issue) if issue else (None, None)
-    if stage and req:
-        column = ((board.get("sub_issues") or {}).get(req) or {}).get(stage, {}).get("column") or "Backlog"
-    elif req:
-        column = (board.get("status") or {}).get(req) or "Backlog"
-    else:
-        column = "Backlog"
-    effect = gate_effect(body, signer, column)
-    if effect.get("merge") and stage:
-        return {"moved": False, "reason": "pr gate is on the pull request", "merge": False, "req": req, "stage": stage}
-    if effect.get("merge") and req and not _subs_done(board, req):
-        effect = {"moved": False, "reason": "subs open", "token": effect.get("token"), "merge": False}
-    if effect.get("moved") and req:
-        dest = effect.get("to")
-        if stage:
-            board["sub_issues"][req][stage]["column"] = dest
-        elif effect.get("open"):
-            subs = (board.get("sub_issues") or {}).get(req) or {}
-            for pid in PROCESS_ORDER:
-                rec = subs.get(pid)
-                if rec and (rec.get("column") or "Backlog") == "Backlog":
-                    rec["column"] = "Ready"
-                    break
+    if issue and aid_issues.get_card(board, issue) is None:
+        req, stage = lookup_issue(board, issue)
         if req:
-            board.setdefault("status", {})[req] = _advance_parent(board, req) if stage or effect.get("open") else dest
+            aid_issues.put_card(
+                board, issue, id=req,
+                column=(board.get("status") or {}).get(req) or "Backlog")
+    effect = aid_issues.apply_gate(
+        root, board, body, signer, issue, association=association)
+    if effect.get("merge") and runner and board.get("nwo"):
+        card = aid_issues.get_card(board, issue) or {}
+        pr = card.get("pr")
+        if pr:
+            try:
+                run_gh(["pr", "merge", str(pr), "--repo", board["nwo"], "--merge"],
+                       runner=runner)
+                card["pr_merged"] = True
+            except (OSError, subprocess.CalledProcessError):
+                pass
+        if card.get("pr_merged"):
+            effect = aid_issues.finish_merge(root, board, issue, signer)
+    if effect.get("moved") or effect.get("review") or effect.get("merge"):
+        card = aid_issues.get_card(board, issue)
+        item = (board.get("items") or {}).get(str(issue))
+        if runner and item and card and card.get("column"):
+            try:
+                set_status(board, item, card.get("column"), runner=runner)
+            except (OSError, subprocess.CalledProcessError):
+                pass
         save_board(root, board)
-        effect["column"] = (board.get("status") or {}).get(req)
-    if effect.get("raise_backlog"):
-        effect["linked_issue"] = issue
-        board.setdefault("raised", []).append({
-            "from": issue, "column": "Backlog", "comment": body,
-        })
-        save_board(root, board)
+    req, stage = lookup_issue(board, issue) if issue else (None, None)
     effect["req"] = req
-    effect["stage"] = stage
+    effect["stage"] = (aid_issues.get_card(board, issue) or {}).get("stage") or stage
     return effect
+
+
+def signer_from_comment(body):
+    for line in reversed((body or "").splitlines()):
+        text = line.strip()
+        if not text:
+            continue
+        if text.startswith("—") or text.startswith("--"):
+            name = text.lstrip("—- ").strip()
+            for key, label in SIGNERS.items():
+                if name == key or name == label:
+                    return key
+            return None
+        break
+    return None
+
+
+def cmd_sync_gates(root, issue=None, runner=None):
+    board = load_board(root)
+    nwo = board.get("nwo")
+    if not nwo:
+        return {"error": "board has no repository"}
+    issues = [str(issue)] if issue else sorted((board.get("cards") or {}).keys())
+    applied = []
+    ignored = []
+    for number in issues:
+        card = aid_issues.get_card(board, number)
+        if card is None:
+            continue
+        seen = set(card.get("gate_comments") or [])
+        try:
+            comments = gh_json([
+                "api", "repos/%s/issues/%s/comments" % (nwo, number),
+            ], runner=runner)
+        except (OSError, subprocess.CalledProcessError, json.JSONDecodeError, TypeError) as exc:
+            return {"error": str(exc), "applied": applied, "ignored": ignored}
+        if not isinstance(comments, list):
+            continue
+        for comment in comments:
+            cid = comment.get("id")
+            if cid in seen:
+                continue
+            body = comment.get("body") or ""
+            association = comment.get("author_association") or ""
+            author = ((comment.get("user") or {}).get("login")) or ""
+            first = ""
+            for line in body.splitlines():
+                if line.strip():
+                    first = line.strip()
+                    break
+            if not first.startswith("/gate-"):
+                continue
+            if not aid_issues.allowed_author(association):
+                ignored.append({"issue": number, "comment": cid, "author": author, "reason": "stranger"})
+                seen.add(cid)
+                continue
+            signer = signer_from_comment(body)
+            if not signer:
+                ignored.append({"issue": number, "comment": cid, "reason": "signer"})
+                seen.add(cid)
+                continue
+            effect = cmd_gate(
+                root, first, signer=signer, issue=number, runner=runner,
+                association=association)
+            board = load_board(root)
+            card = aid_issues.get_card(board, number) or card
+            seen.add(cid)
+            card["gate_comments"] = sorted(seen)
+            board.setdefault("cards", {})[str(number)] = card
+            save_board(root, board)
+            applied.append({
+                "issue": number,
+                "comment": cid,
+                "signer": signer,
+                "moved": bool(effect.get("moved")),
+                "reason": effect.get("reason"),
+                "column": effect.get("column"),
+            })
+        board = load_board(root)
+        card = aid_issues.get_card(board, number)
+        if card is not None:
+            card["gate_comments"] = sorted(seen)
+            board.setdefault("cards", {})[str(number)] = card
+            save_board(root, board)
+    return {"applied": applied, "ignored": ignored}
+
+
+def cmd_migrate(root, apply=False, undo=False):
+    board = load_board(root)
+    out = aid_issues.migrate(root, board, apply=apply, undo=undo)
+    if apply or undo:
+        save_board(root, board)
+    return out
 
 
 def main():
@@ -1744,7 +1768,7 @@ def main():
         body = opt(rest, "--body") or ""
         allowed = opt(rest, "--allowed") or opt(rest, "--processes")
         allowed_list = [p.strip() for p in allowed.split(",")] if allowed else None
-        print(json.dumps(cmd_check(body, allowed_list), indent=2))
+        print(json.dumps(cmd_check(body, allowed_list, root=root), indent=2))
         return 0
     if cmd == "attach":
         pos = positional(rest)
@@ -1754,12 +1778,22 @@ def main():
         processes = [p.strip() for p in (opt(rest, "--processes") or "").split(",") if p.strip()]
         print(json.dumps(cmd_attach(
             root, pos[0], pos[1], opt(rest, "--kind") or "", processes,
-            what=opt(rest, "--what")), indent=2))
+            what=opt(rest, "--what"), stage=opt(rest, "--stage"),
+            team=opt(rest, "--team"), body=opt(rest, "--body")), indent=2))
         return 0
     if cmd == "gate":
         print(json.dumps(cmd_gate(
             root, opt(rest, "--body") or "", signer=signer,
-            issue=opt(rest, "--issue")), indent=2))
+            issue=opt(rest, "--issue"),
+            association=opt(rest, "--association")), indent=2))
+        return 0
+    if cmd == "gate-sync":
+        print(json.dumps(cmd_sync_gates(
+            root, issue=opt(rest, "--issue"), runner=None), indent=2))
+        return 0
+    if cmd == "migrate":
+        print(json.dumps(cmd_migrate(
+            root, apply=flag(rest, "--apply"), undo=flag(rest, "--undo")), indent=2))
         return 0
     if cmd == "status":
         print(json.dumps(cmd_status(root, gh=gh), indent=2))

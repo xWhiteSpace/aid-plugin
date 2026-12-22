@@ -83,7 +83,7 @@ Find this plugin's `scripts/vmodel_board.py` (the aid-plugin copy Cursor loaded)
 python3 <plugin>/scripts/vmodel_board.py .vmodel setup
 ```
 
-That writes `.github/ISSUE_TEMPLATE/aid-request.yml` and `.github/workflows/aid-gates.yml`, and creates a new Project with Workflow Status (Backlog, Ready, In progress, In review, Done) and one kanban named Board. `gh` must be authenticated for this repo. If `.vmodel/board.json` already has a `project_id`, the script stops and reports that project. If `gh` is missing or the call fails, say so. Do not invent a project id.
+That writes `.github/ISSUE_TEMPLATE/aid-request.yml`, `.github/workflows/aid-gates.yml` and `.github/aid-gate.py`, and creates a new Project with Workflow Status (Backlog, Ready, In progress, In review, Done) and one kanban named Board. `gh` must be authenticated for this repo. If `.vmodel/board.json` already has a `project_id`, the script stops and reports that project. If `gh` is missing or the call fails, say so. Do not invent a project id.
 
 Do not open a parent issue here. The person files that with `/issue`.
 
