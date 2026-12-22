@@ -35,7 +35,7 @@ Use the exact detected slug for "grok-4.6 with fast on" (it may be spelled like 
 Run the `stack-detect` skill. Show the detection table and wait until the user confirms or changes every slot: language, framework, package manager, test runner, linter, deploy target (or `none` / `unspecified` where they say so). If the repo is empty or unclear, ask those questions directly. **Never assume.** After the stack is confirmed, Tools Manager may propose common APIs/libraries up front (`library`/`api` TOL) from a Researcher reuse-scan or the user's list — never by guessing.
 
 ## 5. Publish TOL
-Spawn `tools-manager` with the confirmed table. It proposes `TOL-{PROJECT}-NNN` nodes (`confirmed: true`) into `.vmodel/proposals/`. Then spawn `ssot-gate` to publish them. If `.vmodel/` does not exist yet, create the empty layout from `references/vmodel-schema.md` first (this is the only time the runner writes there directly). Do not write `registries/tol.json` yourself.
+Spawn `tools-manager` with the confirmed table. It proposes `TOL-{PROJECT}-NNN` nodes (`confirmed: true`) into `.vmodel/proposals/`. Then spawn `ssot-gate` to publish them. If `.vmodel/` does not exist yet, run `python3 <plugin>/scripts/vmodel_publish.py .vmodel --bootstrap` first. Do not write `registries/tol.json` yourself.
 
 ## 6. Write the rule (overwrite the whole file so re-runs are idempotent)
 
@@ -68,7 +68,7 @@ issue-manager: inherit-parent
 The `stack` / `tol` lines are the confirmed catalog Adept and Test Master must follow. If a slot is `none`, write `none`. Do not write a model slug you have not confirmed. A.I.D is this chat (`inherit-parent`). Do not store `gpt-6-luna`.
 
 ## 7. Create `.vmodel/`
-If missing, create the layout in `references/vmodel-schema.md` with empty registries and `graph/meta.json` `{"graph_version": 0, "projects": [...]}`. Suggest committing `.vmodel/` (except `docs/`, which can be rebuilt) to git.
+If missing, run `python3 <plugin>/scripts/vmodel_publish.py .vmodel --bootstrap`. Suggest committing `.vmodel/` (except `docs/`, which can be rebuilt) to git.
 
 ## 8. Board
 Find this plugin's `scripts/vmodel_board.py` (the aid-plugin copy Cursor loaded). From the product repo run:

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `scripts/vmodel_publish.py` is the only writer of published `.vmodel` registries, graph files and baselines. Hooks deny direct edits of those files. `EVD` `outcome` must be exactly `pass` or `fail`; a failed run cannot pass a test. Existing `.vmodel` trees still publish through the script. Tests: `python3 -m unittest scripts/test_vmodel_publish.py scripts/test_vmodel_board.py`.
+
 ## 0.14.0 — 2026-12-16
 
 - Local A.I.D web UI (`ui/`): Office ribbon, GitHub left nav, center views, Cursor chat rail. Command `/aid-ui`. Design record: `ui/docs/ui-design.md`.
