@@ -289,7 +289,13 @@ def validate_proposal(proposal, nodes, edges, batch_nodes, reserved_ids):
         return "unknown action"
     if kind not in KINDS:
         return "unknown kind"
-    if OWNERS.get(kind) != author:
+    link_edit = bool(proposal.get("link_edit"))
+    if link_edit:
+        if action != "amend":
+            return "link edit must amend"
+        if not author:
+            return "proposed_by required"
+    elif OWNERS.get(kind) != author:
         return "author %s does not own %s" % (author, kind)
     m = ID_RE.match(nid or "")
     if not m or m.group(1) != kind:
@@ -334,7 +340,9 @@ def validate_proposal(proposal, nodes, edges, batch_nodes, reserved_ids):
         previous = proposal.get("previous")
         if previous != live:
             return "previous does not match the live node"
-        if action == "amend":
+        if action == "amend" and proposal.get("link_edit"):
+            pass
+        elif action == "amend":
             if kind == "TST" and new_full.get("level") not in TST_LEVELS:
                 return "TST needs a level"
             if kind == "EVD" and new_full.get("outcome") not in EVD_OUTCOMES:

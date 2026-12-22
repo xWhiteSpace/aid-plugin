@@ -64,3 +64,58 @@ class ThreadApiTests(unittest.TestCase):
         self.assertIn(posted.status_code, (404, 405, 401))
         deleted = self.client.delete("/api/thread")
         self.assertIn(deleted.status_code, (404, 405, 401))
+        body = self.client.get("/api/thread").json()
+        self.assertTrue(body["readOnly"])
+        self.assertTrue(body["canEdit"])
+
+    def test_save_requires_token(self):
+        bare = TestClient(self.app, base_url="http://127.0.0.1")
+        missing = bare.post("/api/thread/save", json={"drafts": []})
+        self.assertEqual(missing.status_code, 401)
+
+    def test_save_user_link_and_refuse_circle(self):
+        write_json = __import__("json")
+        docs = os.path.join(self.tmp.name, "docs")
+        os.makedirs(docs, exist_ok=True)
+        with open(os.path.join(docs, "login.md"), "w", encoding="utf-8") as f:
+            f.write("notes\n")
+        circle = self.client.post("/api/thread/preview", json={"drafts": [{
+            "op": "create", "from": "issue:43", "type": "blocks", "to": "issue:42",
+        }]})
+        self.assertEqual(circle.status_code, 400)
+        self.assertIn("circle", circle.json()["detail"])
+        saved = self.client.post("/api/thread/save", json={
+            "by": "adrian",
+            "drafts": [{
+                "op": "create", "from": "file:docs/login.md", "type": "documents", "to": "record:REQ-ACME-012",
+            }],
+        })
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(saved.json()["writes"][0]["where"], ".aid/relationships.jsonl")
+        path = os.path.join(self.tmp.name, ".aid", "relationships.jsonl")
+        self.assertTrue(os.path.isfile(path))
+        with open(path, encoding="utf-8") as f:
+            line = write_json.loads(f.readline())
+        self.assertEqual(line["type"], "documents")
+        graph = self.client.get("/api/thread").json()
+        keys = {(row["from_id"], row["type"], row["to_id"]) for row in graph["links"]}
+        self.assertIn(("file:docs/login.md", "documents", "record:REQ-ACME-012"), keys)
+
+    def test_custom_type_cannot_block_and_hide_rules(self):
+        refused = self.client.put("/api/thread/link-types", json={
+            "types": [{
+                "id": "x:wait",
+                "label": "blocks",
+                "reverse": "waits for",
+                "from": ["issue"],
+                "to": ["issue"],
+                "store": "github",
+            }],
+        })
+        self.assertEqual(refused.status_code, 400)
+        self.assertIn("cannot make work wait", refused.json()["detail"])
+        hide = self.client.post("/api/thread/preview", json={"drafts": [{
+            "op": "hide", "from": "issue:42", "type": "blocks", "to": "issue:43",
+        }]})
+        self.assertEqual(hide.status_code, 400)
+        self.assertIn("cannot hide", hide.json()["detail"])

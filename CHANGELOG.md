@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Relationship editing: add, change, hide, and remove digital-thread links as drafts, then Save. Undo, copy, paste, and a right-click menu. Custom types live in `.aid/link-types.json` and cannot make work wait. Engineering edits become proposals.
 - Digital thread: read-only stage lanes, filters, property drawers, and flow highlighting on the shared dark canvas. `GET /api/thread` reads the SQLite index.
 - Shared dark canvas: Hierarchy and AI Team use one React Flow 13 canvas with minimap, controls, dotted background, and the React Flow label.
 - SQLite index: `scripts/aid_index.py` builds `.aid/cache/index.sqlite` from `.aid/`, `.vmodel/`, git and GitHub. Built-in link types live in `contracts/relationships.default.json`. User links and hides stay in `.aid/relationships.jsonl`. Delete and rebuild keeps those links. Tests: `python3 -m unittest scripts/test_aid_index.py`.

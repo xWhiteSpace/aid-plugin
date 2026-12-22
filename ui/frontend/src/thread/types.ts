@@ -47,14 +47,44 @@ export type ThreadType = {
   flow: string;
   store?: string | null;
   look?: Record<string, unknown>;
+  from?: string[];
+  to?: string[];
+  out?: string;
+  in?: string;
+  loops?: boolean;
+  can_hide?: boolean;
 };
 
 export type ThreadPayload = {
   lanes: ThreadLane[];
   items: ThreadItem[];
   links: ThreadLink[];
+  hiddenLinks?: ThreadLink[];
+  hiddenCount?: number;
   types: ThreadType[];
+  customTypes?: Array<Record<string, unknown>>;
+  look?: Record<string, unknown>;
   readOnly: boolean;
+  canEdit?: boolean;
+};
+
+export type LinkDraft = {
+  op: "create" | "retype" | "reverse" | "reconnect" | "hide" | "show" | "delete";
+  from: string;
+  type: string;
+  to: string;
+  new_type?: string;
+  new_from?: string;
+  new_to?: string;
+};
+
+export type SaveWrite = {
+  action: string;
+  from?: string;
+  type?: string;
+  to?: string;
+  store?: string;
+  where: string;
 };
 
 export type DrawerField = {

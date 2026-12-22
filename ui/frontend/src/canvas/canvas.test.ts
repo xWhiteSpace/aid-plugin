@@ -16,7 +16,8 @@ describe("shared dark canvas", () => {
     expect(org).toContain("AidCanvas");
     expect(team).toContain("AidCanvas");
     expect(thread).toContain("AidCanvas");
-    expect(thread).toContain("nodesConnectable={false}");
+    expect(thread).toContain("nodesConnectable={editing}");
+    expect(thread).toContain("Read-only");
     expect(org).not.toContain("applyNodeChanges");
     expect(org).toContain("changes.applyTo");
   });

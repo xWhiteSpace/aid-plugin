@@ -109,6 +109,57 @@ class PublishFlow(unittest.TestCase):
         self.assertTrue(os.path.isdir(os.path.join(self.root, "proposals", "processed")))
         self.assertTrue(read_checksum(self.root))
 
+    def test_user_link_edit_proposal_publishes(self):
+        write_proposal(self.root, "usr.json", {
+            "action": "create",
+            "kind": "USR",
+            "id": "USR-KTL-001",
+            "proposed_by": "req-guardian",
+            "base_version": 0,
+            "new_full": {
+                "id": "USR-KTL-001", "kind": "USR", "project": "KTL",
+                "title": "Boil", "statement": "Boil water.",
+                "status": "published", "effort": effort(),
+            },
+            "decision": decision(),
+            "edges_add": [],
+        })
+        write_proposal(self.root, "req.json", {
+            "action": "create",
+            "kind": "REQ",
+            "id": "REQ-KTL-001",
+            "proposed_by": "req-guardian",
+            "base_version": 0,
+            "new_full": {
+                "id": "REQ-KTL-001", "kind": "REQ", "project": "KTL",
+                "title": "Boil", "statement": "Start boils water.",
+                "status": "published", "acceptance": "boils",
+                "effort": effort(),
+            },
+            "decision": decision(),
+            "edges_add": [],
+        })
+        first = publish(self.root)
+        self.assertEqual(first["refused"], [])
+        nodes, _edges, _meta = load(self.root)
+        live = nodes["REQ-KTL-001"]
+        write_proposal(self.root, "link.json", {
+            "action": "amend",
+            "kind": "REQ",
+            "id": "REQ-KTL-001",
+            "proposed_by": "adrian",
+            "base_version": live.get("version"),
+            "previous": live,
+            "new_full": dict(live),
+            "link_edit": True,
+            "edges_add": [{"from": "REQ-KTL-001", "to": "USR-KTL-001", "type": "derives"}],
+            "edges_remove": [],
+        })
+        report = publish(self.root)
+        self.assertEqual(report["refused"], [])
+        _nodes, edges, _meta = load(self.root)
+        self.assertTrue(any(e.get("type") == "derives" and e.get("from") == "REQ-KTL-001" for e in edges))
+
     def test_existing_tree_still_publishes(self):
         registries = os.path.join(self.root, "registries")
         usr = {

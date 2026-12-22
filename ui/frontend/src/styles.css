@@ -836,7 +836,7 @@ fieldset.field input[type="checkbox"] {
   line-height: 16px;
 }
 
-.thread-pane { gap: 0; }
+.thread-pane { gap: 0; position: relative; }
 .thread-toolbar { align-items: flex-start; }
 .thread-filters {
   display: flex;
@@ -870,6 +870,58 @@ fieldset.field input[type="checkbox"] {
   background: var(--bg-pane);
   overflow: auto;
   padding: var(--s3);
+}
+.thread-switch {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  font-size: var(--caption);
+}
+.thread-drawer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin-top: var(--s3);
+}
+.thread-dialog {
+  position: absolute;
+  right: var(--s3);
+  top: 72px;
+  z-index: 8;
+  width: 280px;
+  max-height: 70%;
+  overflow: auto;
+  border: 1px solid var(--line);
+  background: var(--bg-pane);
+  padding: var(--s3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.thread-dialog label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--caption);
+}
+.thread-menu {
+  position: fixed;
+  z-index: 9;
+  min-width: 140px;
+  border: 1px solid var(--line);
+  background: var(--bg-pane);
+  display: flex;
+  flex-direction: column;
+}
+.thread-menu button,
+.thread-dialog button,
+.thread-drawer-actions button,
+.thread-toolbar button {
+  border: 1px solid var(--line);
+  background: var(--bg-pane);
+  min-height: 24px;
+  padding: 0 var(--s2);
+  font-size: var(--caption);
 }
 .thread-drawer-head {
   display: flex;
@@ -964,8 +1016,8 @@ fieldset.field input[type="checkbox"] {
 .thread-card.lit { outline: 2px solid var(--canvas-accent); }
 .thread-card.dim { opacity: 0.28; }
 .thread-card .react-flow__handle {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
   background: var(--canvas-accent);
   border: 2px solid var(--canvas-pane);
 }
