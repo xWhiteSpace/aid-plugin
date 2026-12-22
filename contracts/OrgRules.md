@@ -7,7 +7,7 @@ MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119 and RFC 8174.
 A rule heading carries its id. `(locked)` means no narrower contract may replace it. A narrower contract changes a default by naming it with `Replaces:`.
 
 ### ORG-PUB-01 One publisher (locked)
-Only the agent that holds `publish` MAY write published records under `.vmodel/registries/`, `.vmodel/graph/`, `.vmodel/baselines/` and `.vmodel/lint/`. Every other role MUST propose into `.vmodel/proposals/` and MUST NOT edit published files.
+Only `scripts/vmodel_publish.py` MAY write published records under `.vmodel/registries/`, `.vmodel/graph/`, `.vmodel/baselines/` and `.vmodel/lint/`. The agent that holds `publish` runs that script. Every other role MUST propose into `.vmodel/proposals/` and MUST NOT edit published files.
 
 ### ORG-EVD-01 No pass without evidence (locked)
 A test MUST stay `not_run` until a real run is recorded as an EVD whose outcome is a pass. Nothing MUST be marked passed, verified or accepted unless that EVD points at the run result. A new test MUST start as `not_run`.

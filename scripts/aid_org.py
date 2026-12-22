@@ -17,6 +17,9 @@ Usage:
   python3 aid_org.py stages change-id --id ID --new-id ID
   python3 aid_org.py stages remove --id ID
   python3 aid_org.py stages map --id ID --teams LIST
+  python3 aid_org.py agents check [--plugin DIR]
+  python3 aid_org.py agents path --agent NAME [--root DIR]
+  python3 aid_org.py contracts [--root DIR]
 """
 import argparse
 import hashlib
@@ -372,7 +375,141 @@ def provenance_lines(merged):
     return lines or ["(none)"]
 
 
+def config_path(root):
+    return os.path.join(root, ".cursor", "rules", "aid-config.mdc")
+
+
+def require_setup(root, plugin_dir=None):
+    plugin_dir = plugin_dir or PLUGIN_DIR
+    if os.path.abspath(root) == os.path.abspath(plugin_dir):
+        return
+    if not os.path.isfile(config_path(root)):
+        raise OrgError("aid-config.mdc is missing. Stop and run /setup-aid.")
+
+
+def contracts_mode(root):
+    paths = [
+        os.path.join(root, ".aid", "ProjectRules.md"),
+        config_path(root),
+        os.path.join(root, ".aid", "CustomOrgRules.md"),
+    ]
+    for path in paths:
+        if not os.path.isfile(path):
+            continue
+        match = CONTRACTS_RE.search(read_text(path))
+        if match:
+            return match.group(1).lower()
+    return "on"
+
+
+def agent_prompt_path(root, plugin_dir, agent):
+    plugin_dir = plugin_dir or PLUGIN_DIR
+    if contracts_mode(root) == "off":
+        return os.path.join(plugin_dir, "legacy", "agents", "%s.md" % agent)
+    return os.path.join(plugin_dir, "agents", "%s.md" % agent)
+
+
+def confirmed_tol_slots(root):
+    path = os.path.join(root, ".vmodel", "registries", "tol.json")
+    slots = {}
+    if not os.path.isfile(path):
+        return slots
+    try:
+        data = json.loads(read_text(path))
+    except ValueError:
+        return slots
+    if not isinstance(data, dict):
+        return slots
+    for node in data.values():
+        if not isinstance(node, dict):
+            continue
+        if node.get("status") == "retired":
+            continue
+        if node.get("confirmed") is True and node.get("slot"):
+            slots[node.get("slot")] = node
+    return slots
+
+
+def require_stack_for_task(root, agent, task):
+    text = task or ""
+    need_code = bool(CODE_TASK_RE.search(text)) or (agent == "adept" and bool(text))
+    need_test = bool(TEST_TASK_RE.search(text)) or (agent == "test-master" and bool(text))
+    if not need_code and not need_test:
+        return
+    if not os.path.isdir(os.path.join(root, ".vmodel")) and not os.path.isfile(config_path(root)):
+        return
+    slots = confirmed_tol_slots(root)
+    if need_code and "language" not in slots:
+        raise OrgError("code task needs a confirmed language slot")
+    if need_test and "test_runner" not in slots:
+        raise OrgError("test task needs a confirmed test_runner slot")
+
+
+def team_roster_text(root, plugin_dir, team, agent):
+    try:
+        loaded = load_hierarchy(root, plugin_dir)
+    except OrgError:
+        return ""
+    for row in loaded.get("teams") or []:
+        if row.get("id") != team:
+            continue
+        members = row.get("members") or []
+        return "leader: %s\nmembers: %s\nagent: %s" % (
+            row.get("leader") or "",
+            ", ".join(members),
+            agent or "",
+        )
+    return ""
+
+
+def lint_agent_files(plugin_dir=None):
+    plugin_dir = plugin_dir or PLUGIN_DIR
+    folder = os.path.join(plugin_dir, "agents")
+    errors = []
+    if not os.path.isdir(folder):
+        raise OrgError("agents/ is missing")
+    names = sorted(n for n in os.listdir(folder) if n.endswith(".md"))
+    if len(names) != 11:
+        errors.append("expected 11 agent files, found %d" % len(names))
+    for name in names:
+        agent = name[:-3]
+        text = read_text(os.path.join(folder, name))
+        if ".vmodel" in text:
+            errors.append("%s names a .vmodel path" % name)
+        if "/gate-" in text:
+            errors.append("%s names a /gate- token" % name)
+        for other, pattern in AGENT_NAME_RES.items():
+            if other == agent:
+                continue
+            if pattern.search(text):
+                errors.append("%s names agent %s" % (name, other))
+    return errors
+
+
+def extract_brief(text):
+    if not text:
+        return None
+    idx = text.find("AID-BRIEF 1 sha256:")
+    if idx < 0:
+        return None
+    block = text[idx:]
+    if not block.endswith("\n"):
+        block += "\n"
+    return block
+
+
+def brief_hash_ok(text):
+    block = extract_brief(text)
+    if not block or "\n" not in block:
+        return False
+    header, body = block.split("\n", 1)
+    digest = header.split("sha256:", 1)[-1].strip()
+    actual = hashlib.sha256(body.encode("utf-8")).hexdigest()
+    return bool(digest) and digest == actual and "1 Locked rules" in body
+
+
 def build_brief(merged, agent, team, issue=None, stage=None, task=None, record_id=None, root=".", code_dir=None, plugin_dir=None):
+    require_stack_for_task(root, agent, task)
     locked = [r for r in merged["rules"] if r.locked]
     team_rules = [r for r in merged["rules"] if r.level == "team"]
     project_rules = [r for r in merged["rules"] if r.level == "project"]
@@ -386,6 +523,10 @@ def build_brief(merged, agent, team, issue=None, stage=None, task=None, record_i
         "record: %s" % (record_id or ""),
     ]
     team_path = (merged.get("paths") or {}).get("team")
+    roster = team_roster_text(root, plugin_dir, team, agent)
+    team_block = team_prose(team_path, root)
+    if roster:
+        team_block = roster + "\n\n" + team_block
     sections = [
         "1 Locked rules",
         rule_block(locked),
@@ -394,7 +535,7 @@ def build_brief(merged, agent, team, issue=None, stage=None, task=None, record_i
         "\n".join(task_lines),
         "",
         "3 Your team",
-        team_prose(team_path, root),
+        team_block,
         "",
         "Team rules after replacement",
         rule_block(team_rules),
@@ -458,6 +599,23 @@ def merged_report(merged):
 HIERARCHY_SCHEMA = "aid-hierarchy/1"
 DEFAULT_HIERARCHY = os.path.join(PLUGIN_DIR, "contracts", "hierarchy.default.json")
 ISSUE_JSON_RE = re.compile(r"```json\n(.*)\n```", re.S)
+CONTRACTS_RE = re.compile(r"(?im)^\s*contracts:\s*(on|off)\s*$")
+CODE_TASK_RE = re.compile(r"\b(code|implement|source)\b", re.I)
+TEST_TASK_RE = re.compile(r"\b(tests?|tst)\b", re.I)
+AGENT_NAME_RES = {
+    "adept": re.compile(r"\badept\b", re.I),
+    "functional-specs": re.compile(r"\bfunctional[- ]specs\b", re.I),
+    "issue-manager": re.compile(r"\bissue[- ]manager\b", re.I),
+    "last-boss": re.compile(r"\blast[- ]boss\b", re.I),
+    "req-guardian": re.compile(r"\breq[- ]guardian\b", re.I),
+    "researcher": re.compile(r"\bresearcher\b", re.I),
+    "ssot-gate": re.compile(r"\bssot[- ]gate\b", re.I),
+    "system-designer": re.compile(r"\bsystem[- ]designer\b", re.I),
+    "test-master": re.compile(r"\btest[- ]master\b|\btest engineer\b", re.I),
+    "tools-manager": re.compile(r"\btools[- ]manager\b", re.I),
+    "unit-designer": re.compile(r"\bunit[- ]designer\b", re.I),
+}
+
 PLUGIN_AGENTS = (
     "req-guardian",
     "researcher",
@@ -1597,7 +1755,7 @@ def stage_brief_text(root, plugin_dir, stage):
 
 def parse_args(argv):
     p = argparse.ArgumentParser(prog="aid_org.py")
-    p.add_argument("command", choices=("merge", "brief", "check", "hierarchy", "stages"))
+    p.add_argument("command", choices=("merge", "brief", "check", "hierarchy", "stages", "agents", "contracts"))
     p.add_argument("action", nargs="?")
     p.add_argument("--root", default=".")
     p.add_argument("--team")
@@ -1731,8 +1889,32 @@ def main(argv=None):
             return hierarchy_main(args, root, plugin_dir)
         if args.command == "stages":
             return stages_main(args, root, plugin_dir)
+        if args.command == "contracts":
+            print(contracts_mode(root))
+            return 0
+        if args.command == "agents":
+            action = args.action or "check"
+            if action == "check":
+                errors = lint_agent_files(plugin_dir)
+                if errors:
+                    for line in errors:
+                        print(line, file=sys.stderr)
+                    return 1
+                print("ok")
+                return 0
+            if action == "path":
+                if not args.agent:
+                    raise OrgError("agents path needs --agent")
+                path = agent_prompt_path(root, plugin_dir, args.agent)
+                if not os.path.isfile(path):
+                    raise OrgError("agent file missing: %s" % path)
+                print(path)
+                return 0
+            raise OrgError("unknown agents action %s" % action)
         if args.command == "brief" and (not args.agent or not args.team):
             raise OrgError("brief needs --agent and --team")
+        if args.command == "brief":
+            require_setup(root, plugin_dir)
         merged = merge_contracts(root, args.team, plugin_dir)
         if args.command == "check":
             print("ok")

@@ -13,9 +13,10 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from vmodel_common import (EDGE_TYPES, ID_RE, TOL_SLOTS, TST_LEVELS,  # noqa: E402
-                           UNIQUE_TOL_SLOTS, by_kind, in_edges, load, out_edges,
-                           project_of)
+from vmodel_common import (EDGE_TYPES, EVD_OUTCOMES, ID_RE, TOL_SLOTS,  # noqa: E402
+                           TST_LEVELS, UNIQUE_TOL_SLOTS, by_kind, in_edges,
+                           load, out_edges, project_of, published_digest,
+                           read_checksum, tst_has_passing_evidence)
 
 SKIP_DIRS = {".git", "node_modules", ".vmodel", "__pycache__", ".venv", "venv"}
 SOURCE_EXT = {
@@ -94,9 +95,11 @@ def lint(root):
             flag("inconsistency", nid, "id kind %s but registry kind %s" % (m.group(1), n["kind"]))
         if n.get("project") != m.group(2):
             flag("inconsistency", nid, "project field %r does not match id" % n.get("project"))
+        if n["kind"] == "EVD" and n.get("outcome") not in EVD_OUTCOMES:
+            flag("inconsistency", nid, "EVD outcome must be pass or fail")
         if n["kind"] == "TST" and n.get("status") == "passed":
-            if not in_edges(edges, nid, "evidences"):
-                flag("inconsistency", nid, "status passed without an EVD evidences edge")
+            if not tst_has_passing_evidence(nodes, edges, nid):
+                flag("inconsistency", nid, "status passed without an EVD whose outcome is pass")
 
     # Edges
     seen = set()
@@ -211,6 +214,14 @@ def lint(root):
                 leaf = path.split(".")[-1].lower()
                 if not any(leaf in t for t in texts):
                     flag("unconnected_variable", api["id"], "%s.%s is not used by any UNT" % (slot, path))
+
+    stored = read_checksum(root)
+    if stored is not None:
+        actual = published_digest(root)
+        if stored != actual:
+            flag("inconsistency", "(checksum)", "published records do not match stored checksum")
+    elif nodes or edges:
+        flag("inconsistency", "(checksum)", "published records have no stored checksum")
 
     counts = {}
     for f in flags:

@@ -7,8 +7,8 @@ alwaysApply: true
 
 These rules hold for every A.I.D skill and subagent.
 
-1. **One publisher.** Only the `ssot-gate` subagent writes the published registry under `.vmodel/registries/`, `.vmodel/graph/`, `.vmodel/baselines/` and `.vmodel/lint/`. Every other role proposes into `.vmodel/proposals/` and never edits published files.
-2. **No pass without evidence.** Nothing is marked passed, verified or accepted unless an evidence record (`EVD`) points at a real run result. With no run result, a test's status is `not_run`.
+1. **One publisher.** Only `scripts/vmodel_publish.py` writes the published registry under `.vmodel/registries/`, `.vmodel/graph/` and `.vmodel/baselines/`. The `ssot-gate` subagent runs that script. Every other role proposes into `.vmodel/proposals/` and never edits published files.
+2. **No pass without evidence.** Nothing is marked passed, verified or accepted unless an evidence record (`EVD`) points at a real run whose `outcome` is exactly `pass`. An `EVD` `outcome` is exactly `pass` or `fail`. A failed run cannot pass a test. With no run result, a test's status is `not_run`.
 3. **Strict project isolation.** Each project label has its own id space. No edge may connect nodes of two different projects. A counterpart id from another project may appear only as plain text in a note, never as an edge or a link field.
 4. **ID scheme.** `{KIND}-{PROJECT}-NNN`, zero-padded to three digits. Kinds: `USR` (stakeholder need, 要求), `REQ` (requirement, 要件), `FNC` (function), `API` (interface contract), `CMP` (component), `INT` (integration seam), `UNT` (unit design), `TST` (test case), `TOL` (allowed tool), `RSH` (research brief), plus SSOT-only `STD` (standard), `VOC` (vocabulary) and `EVD` (evidence). Ids are never reused, even after retirement.
 5. **Typed edges only.** `derives` (REQ→USR, also read as `linked_from`), `implements` (FNC/API→REQ), `allocated_to` (FNC→CMP), `integrates_with` (INT→CMP), `depends_on`, `refines` (UNT→FNC/CMP), `verifies` (TST→REQ/FNC/UNT), `uses` (UNT|TST→TOL), `supersedes`, `evidences` (EVD→TST), `coded_in` (UNT→source file). No free-form links.

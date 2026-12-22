@@ -8,5 +8,18 @@
     { "id": "verification", "name": "Verification", "parent": "aid", "leader": "test-master", "members": ["test-master"] },
     { "id": "quality", "name": "Quality", "parent": "aid", "leader": "last-boss", "members": ["last-boss"] },
     { "id": "records", "name": "Records", "parent": "aid", "leader": "ssot-gate", "members": ["ssot-gate", "issue-manager"] }
-  ]
+  ],
+  "models": {
+    "adept": "inherit",
+    "functional-specs": "inherit",
+    "issue-manager": "inherit",
+    "last-boss": "inherit",
+    "req-guardian": "inherit",
+    "researcher": "inherit",
+    "ssot-gate": "inherit",
+    "system-designer": "inherit",
+    "test-master": "inherit",
+    "tools-manager": "inherit",
+    "unit-designer": "inherit"
+  }
 }

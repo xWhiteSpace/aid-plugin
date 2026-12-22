@@ -21,7 +21,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from vmodel_common import by_kind, in_edges, load, out_edges  # noqa: E402
+from vmodel_common import by_kind, in_edges, load, out_edges, tst_has_passing_evidence  # noqa: E402
 
 COLUMNS = ["Backlog", "Ready", "In progress", "In review", "Done"]
 PHASES = [
@@ -244,7 +244,7 @@ def req_facts(nodes, edges, nid):
     tsts = in_edges(edges, nid, "verifies")
     tests_pass = False
     for t in tsts:
-        if in_edges(edges, t, "evidences"):
+        if tst_has_passing_evidence(nodes, edges, t):
             tests_pass = True
             break
     effort = n.get("effort")
@@ -253,7 +253,7 @@ def req_facts(nodes, edges, nid):
             effort = (nodes.get(usr) or {}).get("effort") or effort
     empty = n.get("empty_test_levels") or []
     acc = [t for t in tsts if (nodes.get(t) or {}).get("level") == "acceptance"]
-    acc_pass = bool(acc) and all(in_edges(edges, t, "evidences") for t in acc)
+    acc_pass = bool(acc) and all(tst_has_passing_evidence(nodes, edges, t) for t in acc)
     return {
         "published": published,
         "design_ready": published,
