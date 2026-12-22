@@ -58,7 +58,11 @@ export function ChatRail({
   }, [engineers, agentId]);
 
   useEffect(() => {
-    live.current?.scrollTo({ top: live.current.scrollHeight });
+    const thread = live.current;
+    if (!thread) return;
+    const last = thread.lastElementChild;
+    if (last instanceof HTMLElement) last.scrollIntoView({ block: "start" });
+    else thread.scrollTo({ top: thread.scrollHeight });
   }, [messages, sending]);
 
   useEffect(() => {
