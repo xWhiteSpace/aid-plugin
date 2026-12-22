@@ -15,6 +15,7 @@ from aid_ui.catalog import delete_engineer, edit_engineer, get_engineer, hire_en
 from aid_ui.github import GitHubClient, default_repo
 from aid_ui.guard import LocalGuardMiddleware, new_session_token, ui_origins
 from aid_ui.org import load_live_hierarchy, save_live_hierarchy
+from aid_ui.canvas import CanvasError, list_canvases, load_canvas, save_canvas
 from aid_ui.paths import aid_home, frontend_dist
 from aid_ui.runtime import complete_chat, status_payload, try_agentos
 from aid_ui.thread import (
@@ -253,6 +254,30 @@ def create_base_app() -> FastAPI:
         try:
             return save_link_types(body.model_dump())
         except aid_links.LinkError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.get("/api/canvases")
+    def canvases() -> dict[str, Any]:
+        return list_canvases()
+
+    @app.get("/api/canvases/{name}")
+    def get_canvas(name: str) -> dict[str, Any]:
+        try:
+            return load_canvas(name)
+        except FileNotFoundError as exc:
+            raise HTTPException(404, "canvas not found") from exc
+        except CanvasError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.put("/api/canvases/{name}")
+    def put_canvas(name: str, body: dict[str, Any]) -> dict[str, Any]:
+        try:
+            return save_canvas(name, body)
+        except CanvasError as exc:
             raise HTTPException(400, str(exc)) from exc
         except Exception as exc:
             raise HTTPException(400, str(exc)) from exc

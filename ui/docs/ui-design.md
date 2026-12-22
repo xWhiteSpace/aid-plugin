@@ -123,7 +123,7 @@ HTML files and issue bodies that contain markup open in the Preview iframe. The 
 
 ## Shared canvas
 
-Hierarchy and AI Team render through one dark React Flow 13 canvas (`forceColorMode="dark"`). It shows a dotted background, zoom controls, a minimap, and the React Flow label. Digital thread and workspace will use the same component later. Node and edge changes apply with `changes.applyTo`. Styles from `@xyflow/react` sit in the `xyflow` CSS layer.
+Hierarchy, AI Team, digital thread, and workspace render through one dark React Flow 13 canvas (`forceColorMode="dark"`). It shows a dotted background, zoom controls, a minimap, and the React Flow label. Workspace canvases save as JSON Canvas 1.0 files in `.aid/canvases/`. Node and edge changes apply with `changes.applyTo`. Styles from `@xyflow/react` sit in the `xyflow` CSS layer.
 
 ## Org / hierarchy
 

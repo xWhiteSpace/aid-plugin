@@ -6,6 +6,7 @@ import type {
   Repo,
   StatusPayload,
 } from "./types";
+import type { JsonCanvasFile } from "./board/jsonCanvas";
 import type { LinkDraft, SaveWrite, ThreadPayload } from "./thread/types";
 
 async function readJson<T>(res: Response): Promise<T> {
@@ -119,6 +120,15 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }).then((r) => readJson<{ ok: boolean; types: Array<Record<string, unknown>> }>(r)),
+  canvases: () => apiFetch("/api/canvases").then((r) => readJson<{ canvases: string[] }>(r)),
+  canvas: (name: string) =>
+    apiFetch(`/api/canvases/${encodeURIComponent(name)}`).then((r) => readJson<JsonCanvasFile>(r)),
+  saveCanvas: (name: string, body: JsonCanvasFile) =>
+    apiFetch(`/api/canvases/${encodeURIComponent(name)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => readJson<JsonCanvasFile>(r)),
   saveOrg: (owner: string, repo: string, nodes: OrgNode[]) =>
     apiFetch(`/api/org?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`, {
       method: "PUT",

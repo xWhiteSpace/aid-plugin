@@ -32,6 +32,7 @@ export const PANE_TITLES = {
   hierarchy: "Hierarchy",
   team: "AI Team",
   thread: "Digital thread",
+  workspace: "Workspace",
   chat: "Chat",
 } as const;
 
@@ -39,7 +40,7 @@ export type PaneId = keyof typeof PANE_TITLES;
 
 export type PaneTabData = { pane: PaneId };
 
-const CENTER_PANES: PaneId[] = ["projects", "issues", "repository", "preview", "thread", "hierarchy", "team"];
+const CENTER_PANES: PaneId[] = ["projects", "issues", "repository", "preview", "thread", "workspace", "hierarchy", "team"];
 
 export const WORKSPACE_STORAGE_KEY = "aid-ui-workspace-v1";
 
