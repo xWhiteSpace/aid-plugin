@@ -14,7 +14,8 @@ from vmodel_board import (  # noqa: E402
     format_sub_dashboard, format_system, link_reqs, log_matches, next_column,
     plan_rows, proof_ok, read_log, req_facts, resolve_usr, sign_comment,
     skipped_stages, usr_facts, check_parent, processes_for, PROCESS_ORDER,
-    gate_effect, cmd_attach, cmd_gate, cmd_setup, cmd_migrate, LANE_PROCESSES,
+    gate_effect, cmd_attach, cmd_gate, cmd_setup, cmd_migrate, cmd_sync_gates,
+    LANE_PROCESSES,
 )
 import aid_gate  # noqa: E402
 import aid_issues  # noqa: E402
@@ -675,6 +676,38 @@ class FlatIssues(unittest.TestCase):
         approved = cmd_gate(self.root, "/gate-approve", signer="test-master", issue=12)
         self.assertTrue(approved["moved"])
         self.assertEqual(self.column(), "Done")
+
+    def test_gate_sync_moves_authorized_comment(self):
+        self.card()
+        with open(os.path.join(self.root, "board.json"), encoding="utf-8") as f:
+            board = json.load(f)
+        board["nwo"] = "acme/app"
+        with open(os.path.join(self.root, "board.json"), "w", encoding="utf-8") as f:
+            json.dump(board, f)
+
+        def runner(args, stderr=None):
+            payload = [
+                {
+                    "id": 1,
+                    "body": "/gate-accept small\n\n— A.I.D",
+                    "author_association": "NONE",
+                    "user": {"login": "stranger"},
+                },
+                {
+                    "id": 2,
+                    "body": "/gate-accept small\n\n— A.I.D",
+                    "author_association": "OWNER",
+                    "user": {"login": "owner"},
+                },
+            ]
+            return json.dumps(payload).encode("utf-8")
+
+        out = cmd_sync_gates(self.root, issue=12, runner=runner)
+        self.assertEqual(out["ignored"][0]["reason"], "stranger")
+        self.assertTrue(out["applied"][0]["moved"])
+        self.assertEqual(self.column(), "Ready")
+        again = cmd_sync_gates(self.root, issue=12, runner=runner)
+        self.assertEqual(again["applied"], [])
 
     def test_claimed_pass_needs_evidence(self):
         write_published(self.root, {

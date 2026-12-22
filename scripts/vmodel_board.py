@@ -1450,7 +1450,7 @@ def parse_args(argv):
     while i < len(argv):
         a = argv[i]
         if a in ("status", "setup", "apply", "comment", "event", "trail", "note",
-                 "check", "attach", "gate", "migrate"):
+                 "check", "attach", "gate", "gate-sync", "migrate"):
             cmd = a
             rest = argv[i + 1:]
             break
@@ -1659,6 +1659,91 @@ def cmd_gate(root, body, signer="AID", issue=None, runner=None, association=None
     return effect
 
 
+def signer_from_comment(body):
+    for line in reversed((body or "").splitlines()):
+        text = line.strip()
+        if not text:
+            continue
+        if text.startswith("—") or text.startswith("--"):
+            name = text.lstrip("—- ").strip()
+            for key, label in SIGNERS.items():
+                if name == key or name == label:
+                    return key
+            return None
+        break
+    return None
+
+
+def cmd_sync_gates(root, issue=None, runner=None):
+    board = load_board(root)
+    nwo = board.get("nwo")
+    if not nwo:
+        return {"error": "board has no repository"}
+    issues = [str(issue)] if issue else sorted((board.get("cards") or {}).keys())
+    applied = []
+    ignored = []
+    for number in issues:
+        card = aid_issues.get_card(board, number)
+        if card is None:
+            continue
+        seen = set(card.get("gate_comments") or [])
+        try:
+            comments = gh_json([
+                "api", "repos/%s/issues/%s/comments" % (nwo, number),
+            ], runner=runner)
+        except (OSError, subprocess.CalledProcessError, json.JSONDecodeError, TypeError) as exc:
+            return {"error": str(exc), "applied": applied, "ignored": ignored}
+        if not isinstance(comments, list):
+            continue
+        for comment in comments:
+            cid = comment.get("id")
+            if cid in seen:
+                continue
+            body = comment.get("body") or ""
+            association = comment.get("author_association") or ""
+            author = ((comment.get("user") or {}).get("login")) or ""
+            first = ""
+            for line in body.splitlines():
+                if line.strip():
+                    first = line.strip()
+                    break
+            if not first.startswith("/gate-"):
+                continue
+            if not aid_issues.allowed_author(association):
+                ignored.append({"issue": number, "comment": cid, "author": author, "reason": "stranger"})
+                seen.add(cid)
+                continue
+            signer = signer_from_comment(body)
+            if not signer:
+                ignored.append({"issue": number, "comment": cid, "reason": "signer"})
+                seen.add(cid)
+                continue
+            effect = cmd_gate(
+                root, first, signer=signer, issue=number, runner=runner,
+                association=association)
+            board = load_board(root)
+            card = aid_issues.get_card(board, number) or card
+            seen.add(cid)
+            card["gate_comments"] = sorted(seen)
+            board.setdefault("cards", {})[str(number)] = card
+            save_board(root, board)
+            applied.append({
+                "issue": number,
+                "comment": cid,
+                "signer": signer,
+                "moved": bool(effect.get("moved")),
+                "reason": effect.get("reason"),
+                "column": effect.get("column"),
+            })
+        board = load_board(root)
+        card = aid_issues.get_card(board, number)
+        if card is not None:
+            card["gate_comments"] = sorted(seen)
+            board.setdefault("cards", {})[str(number)] = card
+            save_board(root, board)
+    return {"applied": applied, "ignored": ignored}
+
+
 def cmd_migrate(root, apply=False, undo=False):
     board = load_board(root)
     out = aid_issues.migrate(root, board, apply=apply, undo=undo)
@@ -1701,6 +1786,10 @@ def main():
             root, opt(rest, "--body") or "", signer=signer,
             issue=opt(rest, "--issue"),
             association=opt(rest, "--association")), indent=2))
+        return 0
+    if cmd == "gate-sync":
+        print(json.dumps(cmd_sync_gates(
+            root, issue=opt(rest, "--issue"), runner=None), indent=2))
         return 0
     if cmd == "migrate":
         print(json.dumps(cmd_migrate(

@@ -33,6 +33,7 @@ python3 <plugin>/scripts/vmodel_board.py .vmodel setup
 python3 <plugin>/scripts/vmodel_board.py .vmodel check --body "..." --allowed SYS.2,SWE.3
 python3 <plugin>/scripts/vmodel_board.py .vmodel attach 12 USR-APP-001 --kind Requirement --stage SYS.2 --what "Boil water"
 python3 <plugin>/scripts/vmodel_board.py .vmodel gate --body "/gate-accept small" --issue 12 --signer AID
+python3 <plugin>/scripts/vmodel_board.py .vmodel gate-sync --issue 12
 python3 <plugin>/scripts/vmodel_board.py .vmodel migrate
 python3 <plugin>/scripts/vmodel_board.py .vmodel note 12 "what I did, why, concern" --signer req-guardian
 python3 <plugin>/scripts/vmodel_board.py .vmodel trail USR-APP-001
