@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- SQLite index: `scripts/aid_index.py` builds `.aid/cache/index.sqlite` from `.aid/`, `.vmodel/`, git and GitHub. Built-in link types live in `contracts/relationships.default.json`. User links and hides stay in `.aid/relationships.jsonl`. Delete and rebuild keeps those links. Tests: `python3 -m unittest scripts/test_aid_index.py`.
 - Each issue is one piece of work with its own column and Done rule. Five gates move the card. A stranger's gate comment is ignored. `gate-sync` reads authorized GitHub comments and moves the card. Migration has a dry run. Tests: `python3 -m unittest scripts/test_vmodel_board.py`.
 - Agents keep expertise, skills, and tools only. Rules live in the contracts. A brief hook refuses an AID agent start without a matching `AID-BRIEF` hash. `contracts: off` uses `legacy/agents/`. Tests: `python3 scripts/aid_org.py agents check` and `python3 -m unittest scripts/test_aid_org.py`.
 - Engineering stages: `contracts/EngineeringStage.default.md` lists 12 default phases named after Automotive SPICE® 4.1, plus unused HWE and MLE rows. Product repos store `.aid/EngineeringStage.md`; a missing file uses the built-in list, and a plugin update does not rewrite a user's file. `scripts/aid_org.py stages` parses, checks, and edits stages (add, rename, reorder, change id, remove, map to a team). `stages --compare` shows how the shipped defaults differ from the repo file. An unknown stage on an issue is a warning and never blocks. Tests: `python3 -m unittest scripts/test_aid_org.py`.
