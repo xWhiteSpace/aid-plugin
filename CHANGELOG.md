@@ -11,6 +11,7 @@
 - Composer Chat, Plan, Speak, and Send are icon buttons. Model and Agent are dropdowns.
 - Selecting a chart node or edge centers it in the view left of the property drawer.
 - AI Team and Hierarchy charts use a dark blue canvas, lighter blue nodes, and a matching minimap.
+- AI Team and Hierarchy share one chart with AI, Responsibility, and Stage views. Agent nodes show duty, stages, kinds, and live issue work. View icons sit by the minimap and move with the property drawer.
 
 - Local A.I.D web UI follows the SpaceX visual system: black canvas, uppercase tracked labels, hairline separators, and white primary actions. Type is Barlow Condensed, a DIN-compatible condensed face with Thin, Light, Regular, and Bold.
 - The ribbon uses the Microsoft layout: 32px icon, function name under the icon, group name under the group. Related commands share a group: GitHub Views, Cursor Chat, AI Team Manager Team and Engineers.

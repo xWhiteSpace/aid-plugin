@@ -70,12 +70,13 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github" | "chat"> }) {
         <div className="team-host">
           <AiTeam
             engineers={shell.engineers}
-            org={shell.org}
+            issues={shell.issues}
+            owner={shell.owner}
+            repo={shell.repo}
             selectedId={shell.selectedEngineer}
             onSelect={shell.onSelectEngineer}
             onHire={shell.onHire}
             onEdit={shell.onEdit}
-            onCommit={shell.onCommit}
             onTag={shell.onTagCite}
             flowCommand={shell.flowCommand}
             flowTick={shell.flowTick}
@@ -94,14 +95,12 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github" | "chat"> }) {
       ) : null}
       {!shell.loading && pane === "hierarchy" ? (
         <OrgChart
-          nodes={shell.org}
           engineers={shell.engineers}
           issues={shell.issues}
-          selectedId={shell.selectedNode}
-          onSelect={(id) => shell.onSelectNode(id || null)}
-          onAttach={shell.onAttach}
-          onCommit={shell.onCommit}
-          saving={shell.savingOrg}
+          owner={shell.owner}
+          repo={shell.repo}
+          selectedId={shell.selectedEngineer}
+          onSelect={(id) => shell.onSelectEngineer(id || null)}
           onEdit={shell.onEdit}
           onTag={shell.onTagCite}
           flowCommand={shell.flowCommand}

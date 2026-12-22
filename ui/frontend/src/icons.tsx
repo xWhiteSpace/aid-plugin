@@ -3,6 +3,7 @@ import {
   ChevronDown,
   ChevronRight,
   CircleAlert,
+  BadgeCheck,
   ClipboardList,
   Columns3,
   Cpu,
@@ -10,6 +11,7 @@ import {
   Folder,
   FolderGit2,
   Image,
+  ListOrdered,
   Lock,
   Maximize2,
   MessageSquare,
@@ -61,4 +63,6 @@ export const icons: Record<string, ReactElement> = {
   model: <Cpu aria-hidden="true" strokeWidth={stroke} />,
   speak: <Volume2 aria-hidden="true" strokeWidth={stroke} />,
   send: <Send aria-hidden="true" strokeWidth={stroke} />,
+  responsibility: <BadgeCheck aria-hidden="true" strokeWidth={stroke} />,
+  stage: <ListOrdered aria-hidden="true" strokeWidth={stroke} />,
 };
