@@ -44,7 +44,7 @@ describe("workspace panes", () => {
     eachTabset(loaded, (tabset) => tabset.tabs.forEach((tab) => ids.push(tab.id)));
     expect(ids).toContain("issues");
     expect(ids).not.toContain("obsolete");
-    expect(WORKSPACE_STORAGE_KEY).toBe("aid-ui-workspace-v1");
+    expect(WORKSPACE_STORAGE_KEY).toBe("aid-ui-workspace-v2");
   });
 
   it("ignores a corrupt save and uses the default", () => {

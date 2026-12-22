@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.2 — 2026-12-22
+
+- Panels follow the MATLAB desktop: unequal docked blocks, an 8px divider that resizes the blocks on either side, and no button row under the tabs. Drag a tab onto a block edge to dock it, or onto the tab strip to stack it.
+
 ## 0.14.1 — 2026-12-22
 
 - Dark shell. Hierarchy and AI Team use the React Flow dark canvas, minimap, controls, and the React Flow label.

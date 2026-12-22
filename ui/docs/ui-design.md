@@ -6,19 +6,19 @@ Confirmed stack (user-locked, all-free): TypeScript, React, Vite, `@xyflow/react
 
 ## Layout
 
-Ribbon on top, status on the bottom, and Panels between them. Panels are `react-resizable-panels`' `Workspace`: tabsets are blocks. A software tab on the ribbon opens that software's window (GitHub → Projects, Cursor → Chat, AI Team Manager → AI Team). A command opens its own window. Drag a tab: six snap zones appear (upper left, upper center, upper right, lower left, lower center, lower right). Drop on a zone to place the window there. The library still splits on a block edge and stacks on a tab list. Each block has window controls: minimize and maximize. The tab is the only title. Ctrl+M moves the focused tab. The arrangement is saved in `localStorage` key `aid-ui-workspace-v1`. Reset layout restores the default. No overlapping chrome except modal dialogs, the snap overlay while a tab is dragged, and floating blocks the user tears out.
+Ribbon on top, status on the bottom, and Panels between them. Panels are `react-resizable-panels`' `Workspace`, arranged like the MATLAB desktop: a toolstrip on top, a narrow side panel, a wide center document area, and a side or bottom tool. Blocks are not equal squares. Default wide layout is GitHub 240px, center fills the rest, Chat 320px. A software tab on the ribbon opens that software's window (GitHub → Projects, Cursor → Chat, AI Team Manager → AI Team). A command opens its own window. Drag a tab onto a block edge to dock it left, right, top, or bottom of that block; drop on the tab strip to stack it as another tab. The drop indicator covers the region the tab will occupy. Each pair of blocks is separated by a visible 8px divider. Drag the divider, or focus it and use the arrow keys, to resize the blocks on either side. The tab strip is the only title. There is no extra button row under the tabs. Ctrl+M moves the focused tab. The arrangement is saved in `localStorage` key `aid-ui-workspace-v2`. Reset layout restores the default. No overlapping chrome except modal dialogs and floating blocks the user tears out.
 
 | Region | Position | Role |
 |---|---|---|
 | Ribbon | Top, full width, 152px | Office ribbon: tab strip 32px, then that tab's groups only. Tabs are the softwares (GitHub, Cursor, AI Team Manager). A software tab shows its sections and opens that software's window. A command opens its window, or adds the tab back if it was closed. Chat and Plan live on the ribbon only. |
-| Panels | Between ribbon and status, fills the rest | Blocks. Default (wide): GitHub 240px · center tabs · Chat 320px. Default (under 900px, only when nothing is saved): the same three blocks stacked. While a tab is dragged, the six snap zones cover the panels. |
+| Panels | Between ribbon and status, fills the rest | MATLAB-style docked blocks of unequal size. Default (wide): GitHub 240px · center tabs · Chat 320px. Default (under 900px, only when nothing is saved): the same three blocks stacked. An 8px divider sits between neighboring blocks. While a tab is dragged, the library drop indicator shows the dock region. |
 | Status | Bottom, 28px | Live vs stub: GitHub, Agno, A2A, chat adapter. Reset layout. |
 
 Hidden until needed: Hire / Edit / Delete dialogs; confirm-delete; Preview file picker. A closed block comes back from its ribbon command. Side blocks collapse to their tab strip when the window is too narrow.
 
-Primary vs supporting: the open blocks are the work. Ribbon focuses a block (and engineer CRUD). GitHub supplies source-of-truth context. Chat may cite visible issues. Any block can be resized, stacked, split, collapsed, or expanded to fill the panels.
+Primary vs supporting: the open blocks are the work. Ribbon focuses a block (and engineer CRUD). GitHub supplies source-of-truth context. Chat may cite visible issues. Any block can be resized by its divider, stacked as a tab, or docked to an edge. Side blocks stay narrower than the center.
 
-Alignment: ribbon tabs left-aligned on the window chrome. The open tab's sections are left-aligned with 8px inner padding and 1px separators. Switching a software tab opens that software's window and shows its sections. A command opens its own window. Panes share a 1px border. Density is compact (Office). No extra UI kit: the control is the Office tab → group → command ribbon, not a new bar.
+Alignment: ribbon tabs left-aligned on the window chrome. The open tab's sections are left-aligned with 8px inner padding and 1px separators. Switching a software tab opens that software's window and shows its sections. A command opens its own window. Neighboring blocks are separated by an 8px divider. Density is compact (Office). No extra UI kit: the control is the Office tab → group → command ribbon, not a new bar.
 
 ## Visual hierarchy
 
@@ -33,7 +33,7 @@ Size, weight, position: ribbon icons 32px, command labels 11px/400, group labels
 
 ## Spacing and type scale
 
-Spacing: 4 / 8 / 12 / 16 / 24 / 32 (`--s1` … `--s5`). Ribbon height 152: tab strip 32 plus command band 120 (icon 32, wrapped command name, group label). Default GitHub block 240px, default Chat block 320px; both are starting sizes inside Panels, not fixed columns. Status 28. Card padding 12, list row 32 tall, dialog padding 24. Ribbon tab hit target is at least 32px tall. Ribbon command hit target 76×80. Block toolbar buttons are at least 24px.
+Spacing: 4 / 8 / 12 / 16 / 24 / 32 (`--s1` … `--s5`). Ribbon height 152: tab strip 32 plus command band 120 (icon 32, wrapped command name, group label). Default GitHub block 240px, default Chat block 320px; both are starting sizes inside Panels, not fixed columns. Panel divider 8px. Status 28. Card padding 12, list row 32 tall, dialog padding 24. Ribbon tab hit target is at least 32px tall. Ribbon command hit target 76×80. Tab close hit target is at least 24px.
 
 Type (`Segoe UI`, `system-ui`, sans-serif):
 
@@ -86,7 +86,7 @@ Selected software tab: `--bg-ribbon` fill joined to the command band, `--accent`
 | selected | Software tab `aria-selected`. Ribbon command `aria-pressed`. Nav `aria-current`. Org node accent outline + selected class. |
 | offline/stub | Status: “GitHub stub”, “Agno stub”, “Chat local”. Demo data is labelled Stub in the pane. |
 | dirty | Hire/Edit Save enabled only when id+name are non-empty. |
-| drop-target | Chat pane dashed `--accent` outline while dragging an issue. Snap zones cover the panels while a tab is dragged. |
+| drop-target | Chat pane dashed `--accent` outline while dragging an issue. While a tab is dragged, the drop indicator covers the dock region. A divider uses `--accent` on hover, focus, and drag. |
 
 ## Keyboard and accessibility
 
@@ -97,6 +97,7 @@ Tab order: the selected software tab, then that tab's commands left to right, th
 - Left/Right on a command move within the open tab only (across its sections). Home/End go to the first/last command on that tab. Up returns to the software tab. Arrows move focus; they do not run the command.
 - Left nav: Up/Down between issues; Enter opens the Issues block.
 - Panels tabs: arrow keys move between tabs in a block. Ctrl+M starts moving the focused tab; arrow keys pick the drop target, Enter drops it, Escape cancels. Delete or Backspace closes the focused tab.
+- Panel divider: Tab to the divider. Left/Right on a vertical divider, or Up/Down on a horizontal divider, resize the blocks on either side.
 - Org chart: Tab to a node, Enter selects. Delete on a selected edge disconnects it. Delete on a selected hired role is not global (use ribbon Delete Engineer).
 - Chat: Enter sends, Shift+Enter newline. Drop or button inserts `#123` refs. Voice: Space on Mic starts/stops; result goes to the composer, never auto-sends.
 - Live region `polite` on status and new assistant messages.
