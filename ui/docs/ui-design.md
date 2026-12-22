@@ -119,7 +119,7 @@ Composer, thread, Plan/Chat toggle, model select, mic (Web Speech API, free), sp
 
 ## Org / hierarchy
 
-React Flow + Dagre on an infinite dotted grid. The view toggle lays the same tree top to bottom or left to right. Department = group node; role = engineer node (plugin `agents/*.md` or hired); reporting = one parent edge, rewired live by dragging a handle or dragging the edge onto a new node; Delete on a selected edge disconnects it. A deliverable hangs off a role and is tagged with a GitHub issue number + V-model kind (USR, REQ, FNC, CMP, UNT, TST). Dragged positions are saved with the tree. GitHub Issues/Projects remain source of truth; local `.aid/org.json` is the offline cache.
+React Flow + Dagre on an infinite dotted grid. The view toggle lays the same tree top to bottom or left to right. Department = team node; role = engineer node (plugin `agents/*.md` or hired); reporting = one parent edge, rewired live by dragging a handle or dragging the edge onto a new node; Delete on a selected edge disconnects it. A deliverable hangs off a role and is tagged with a GitHub issue number + V-model kind (USR, REQ, FNC, CMP, UNT, TST). Structure is `.aid/hierarchy.json`. Dragged positions are saved in `.aid/canvases/hierarchy.layout.json`. The React Flow attribution stays visible.
 
 ## AI Team (center)
 

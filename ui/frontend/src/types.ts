@@ -85,6 +85,9 @@ export type OrgNode = {
   label: string;
   parentId?: string | null;
   engineerId?: string | null;
+  leader?: boolean;
+  unassigned?: boolean;
+  teamId?: string;
   kinds?: VKind[];
   kind?: VKind;
   issueNumber?: number | null;

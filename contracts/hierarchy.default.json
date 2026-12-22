@@ -1,0 +1,12 @@
+{
+  "schema": "aid-hierarchy/1",
+  "orchestrator": { "id": "aid", "name": "A.I.D" },
+  "teams": [
+    { "id": "requirements", "name": "Requirements", "parent": "aid", "leader": "req-guardian", "members": ["req-guardian", "researcher"] },
+    { "id": "design", "name": "Design", "parent": "aid", "leader": "system-designer", "members": ["system-designer", "functional-specs", "unit-designer"] },
+    { "id": "build", "name": "Build", "parent": "aid", "leader": "adept", "members": ["adept", "tools-manager"] },
+    { "id": "verification", "name": "Verification", "parent": "aid", "leader": "test-master", "members": ["test-master"] },
+    { "id": "quality", "name": "Quality", "parent": "aid", "leader": "last-boss", "members": ["last-boss"] },
+    { "id": "records", "name": "Records", "parent": "aid", "leader": "ssot-gate", "members": ["ssot-gate", "issue-manager"] }
+  ]
+}

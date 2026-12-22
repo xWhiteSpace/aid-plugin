@@ -269,21 +269,25 @@ class GitHubClient:
                 })
             return out
 
-    def load_hierarchy_issue(self, owner: str, repo: str) -> dict[str, Any] | None:
+    def load_hierarchy_issue_body(self, owner: str, repo: str) -> str | None:
         if not self.live:
             return None
         issues = self.issues(owner, repo)
         for issue in issues:
             if issue.get("title") == HIERARCHY_TITLE or HIERARCHY_MARKER in (issue.get("body") or ""):
-                body = issue.get("body") or ""
-                match = re.search(r"```json\n(.*)\n```", body, re.S)
-                if not match:
-                    return None
-                data = validate_org(json.loads(match.group(1)))
-                data["source"] = "github"
-                data["issueNumber"] = issue.get("number")
-                return data
+                return issue.get("body") or ""
         return None
+
+    def load_hierarchy_issue(self, owner: str, repo: str) -> dict[str, Any] | None:
+        body = self.load_hierarchy_issue_body(owner, repo)
+        if not body:
+            return None
+        match = re.search(r"```json\n(.*)\n```", body, re.S)
+        if not match:
+            return None
+        data = validate_org(json.loads(match.group(1)))
+        data["source"] = "github"
+        return data
 
     def save_hierarchy_issue(self, owner: str, repo: str, org: dict[str, Any]) -> dict[str, Any]:
         clean = validate_org(org)

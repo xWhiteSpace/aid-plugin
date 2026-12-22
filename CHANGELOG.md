@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Hierarchy file: `contracts/hierarchy.default.json` places all 11 agents in six teams. Product repos store `.aid/hierarchy.json`; missing files fall back to the default and can import `.aid/org.json` or the `[AID] Hierarchy` issue. `GET /api/org` and `PUT /api/org` read and write that file. Chart positions and attached deliverables are stored in `.aid/canvases/hierarchy.layout.json`. `scripts/aid_org.py hierarchy check` and `hierarchy import` validate the file. After a successful read, the UI does not need the GitHub hierarchy issue. Tests: `python3 -m unittest scripts/test_aid_org.py`.
 - Contract files: `contracts/OrgRules.md`, `contracts/CustomOrgRules.template.md`, `contracts/ProjectRules.template.md`, and one `contracts/teams/<team>/TeamRules.md` per team. `scripts/aid_org.py` merges them into one brief. Locked rules cannot be replaced. Closest rule wins: TeamRules, then ProjectRules, then CustomOrgRules, then OrgRules. Tests: `python3 -m unittest scripts/test_aid_org.py`.
 
 ## 0.14.0 — 2026-12-16

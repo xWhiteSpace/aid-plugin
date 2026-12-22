@@ -43,6 +43,10 @@ class OrgTests(unittest.TestCase):
         ids = {n["id"] for n in data["nodes"]}
         self.assertIn("role-req-guardian", ids)
         self.assertIn("org-aid", ids)
+        self.assertIn("dept-requirements", ids)
+        self.assertIn("dept-quality", ids)
+        placed = {n["engineerId"] for n in data["nodes"] if n.get("engineerId")}
+        self.assertEqual(len(placed), 11)
 
     def test_validate_deliverable(self):
         raw = {

@@ -167,6 +167,9 @@ export function connectionError(nodes: OrgNode[], parentId: string, childId: str
   if (child.type === "deliverable" && parent.type !== "role") return "Connect a deliverable to a role.";
   if (child.type === "role" && parent.type === "deliverable") return "Connect a role to a department or another role.";
   if (child.type === "department" && parent.type !== "department") return "Connect a department to another department.";
+  if (child.type === "department" && parent.id !== "org-aid" && parent.id !== "aid") {
+    return "A team cannot sit under another team.";
+  }
   return null;
 }
 
