@@ -5,3 +5,7 @@ __pycache__/
 .pytest_cache/
 ui/frontend/dist/
 .aid/
+.aid/cache/
+.aid/cache/index.sqlite
+.aid/cache/index.sqlite-wal
+.aid/cache/index.sqlite-shm

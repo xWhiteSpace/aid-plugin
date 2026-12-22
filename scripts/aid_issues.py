@@ -745,17 +745,10 @@ def relates_path(root):
 
 
 def append_relates(root, child, parent):
-    path = relates_path(root)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    row = {
-        "op": "add",
-        "from": "issue:%s" % child,
-        "type": "relates_to",
-        "to": "issue:%s" % parent,
-    }
-    with open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(row, sort_keys=True) + "\n")
-    return row
+    from aid_index import add_relationship
+    return add_relationship(
+        root, "issue:%s" % child, "relates_to", "issue:%s" % parent,
+    )
 
 
 def migrate(root, board, apply=False, undo=False):
@@ -811,19 +804,16 @@ def undo_migration(root, board):
             cards.pop(card_key(row.get("number")), None)
             restored.append(row.get("number"))
     if os.path.isfile(path):
-        with open(path, encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                item = json.loads(line)
-                key = (item.get("from"), item.get("to"))
-                if item.get("type") == "relates_to" and key in drop:
-                    continue
-                keep.append(item)
-        with open(path, "w", encoding="utf-8") as f:
-            for item in keep:
-                f.write(json.dumps(item, sort_keys=True) + "\n")
+        from aid_index import read_relationship_rows, write_relationship_rows
+        rows, raw = read_relationship_rows(root)
+        keep_raw = []
+        for item, text in zip(rows, raw):
+            key = (item.get("from"), item.get("to"))
+            if item.get("type") == "relates_to" and key in drop:
+                continue
+            keep.append(item)
+            keep_raw.append(text)
+        write_relationship_rows(root, keep, kept_raw=keep_raw)
     append_migrate_log(root, {"action": "undo", "restored": restored})
     return {"undone": True, "restored": restored}
 
