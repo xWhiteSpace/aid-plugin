@@ -7,6 +7,7 @@ import type {
   Issue,
   OrgNode,
   Project,
+  ChatTag,
   GitHubUser,
   Repo,
   RibbonCommand,
@@ -49,7 +50,7 @@ export function App() {
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
   const [selectedEngineer, setSelectedEngineer] = useState<string | null>(null);
   const [pendingRef, setPendingRef] = useState<Issue | null>(null);
-  const [pendingCite, setPendingCite] = useState<string | null>(null);
+  const [pendingCite, setPendingCite] = useState<ChatTag | null>(null);
   const [flowCommand, setFlowCommand] = useState<FlowCommand | null>(null);
   const [flowTick, setFlowTick] = useState(0);
   const [interactive, setInteractive] = useState(true);
@@ -336,7 +337,7 @@ export function App() {
     },
     onPendingRefUsed: () => setPendingRef(null),
     onTagCite: (label) => {
-      setPendingCite(`@${label}`);
+      setPendingCite({ id: `node-${label}-${Date.now()}`, kind: "node", label });
       focus("chat");
     },
     onPendingCiteUsed: () => setPendingCite(null),

@@ -840,6 +840,52 @@ input[type="file"]::file-selector-button {
   min-height: 72px;
   resize: vertical;
 }
+.composer-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+.composer-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-app);
+  color: var(--ink);
+  font-size: var(--caption);
+  line-height: 20px;
+}
+.composer-tag-icon,
+.composer-tag-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #00e5ff;
+}
+.composer-tag-icon svg,
+.composer-tag-remove svg {
+  width: 12px;
+  height: 12px;
+}
+.composer-tag-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.composer-tag-remove {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.bubble .composer-tags { margin-bottom: var(--s1); }
 .composer-tools {
   display: flex;
   justify-content: flex-start;

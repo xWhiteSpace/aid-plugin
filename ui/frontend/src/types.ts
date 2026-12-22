@@ -144,9 +144,19 @@ export type StatusPayload = {
   version: string;
 };
 
+export type ChatTag = {
+  id: string;
+  kind: "node" | "file" | "issue";
+  label: string;
+  issueNumber?: number;
+  issueTitle?: string;
+  issueKind?: VKind | null;
+};
+
 export type ChatMessage = {
   id: string;
   role: "user" | "assistant";
   content: string;
+  tags?: ChatTag[];
   adapter?: string;
 };

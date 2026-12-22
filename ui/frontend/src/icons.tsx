@@ -22,6 +22,7 @@ import {
   Trash2,
   UserPlus,
   Users,
+  X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -53,4 +54,5 @@ export const icons: Record<string, ReactElement> = {
   lock: <Lock aria-hidden="true" strokeWidth={stroke} />,
   ai: <Sparkles aria-hidden="true" strokeWidth={stroke} />,
   hide: <PanelRightClose aria-hidden="true" strokeWidth={stroke} />,
+  close: <X aria-hidden="true" strokeWidth={stroke} />,
 };

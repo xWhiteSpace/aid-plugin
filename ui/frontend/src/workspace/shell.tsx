@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { FlowCommand } from "../center/chartActions";
-import type { ChatMode, Engineer, GitHubUser, Issue, OrgNode, Project, Repo } from "../types";
+import type { ChatMode, ChatTag, Engineer, GitHubUser, Issue, OrgNode, Project, Repo } from "../types";
 
 export type ShellState = {
   loading: boolean;
@@ -24,7 +24,7 @@ export type ShellState = {
   selectedEngineer: string | null;
   mode: ChatMode;
   pendingRef: Issue | null;
-  pendingCite: string | null;
+  pendingCite: ChatTag | null;
   flowCommand: FlowCommand | null;
   flowTick: number;
   interactive: boolean;
