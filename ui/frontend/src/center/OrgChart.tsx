@@ -11,6 +11,7 @@ import {
   applyNodeChanges,
   reconnectEdge,
   useEdgesState,
+  getNodesBounds,
   useNodesState,
   useReactFlow,
   type Connection,
@@ -125,15 +126,21 @@ function ChartCanvas({
   onNodeClick: NodeMouseHandler;
   fitGeneration: number;
 }) {
-  const { fitView } = useReactFlow();
+  const { setViewport } = useReactFlow();
 
   useEffect(() => {
     if (!rfNodes.length) return;
     const frame = window.requestAnimationFrame(() => {
-      void fitView({ padding: 0.16, minZoom: 0.7, maxZoom: 1 });
+      const pane = document.querySelector(".hierarchy-pane .react-flow");
+      const width = pane instanceof HTMLElement ? pane.clientWidth : 800;
+      const bounds = getNodesBounds(rfNodes);
+      const zoom = 1;
+      const x = (width - bounds.width * zoom) / 2 - bounds.x * zoom;
+      const y = 16 - bounds.y * zoom;
+      void setViewport({ x, y, zoom });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [fitGeneration, fitView, rfNodes.length]);
+  }, [fitGeneration, setViewport, rfNodes]);
 
   return (
     <ReactFlow
@@ -147,8 +154,7 @@ function ChartCanvas({
       onNodeDragStop={onNodeDragStop}
       onNodeClick={onNodeClick}
       isValidConnection={isValidConnection}
-      fitView
-      fitViewOptions={{ padding: 0.16, minZoom: 0.7, maxZoom: 1 }}
+      defaultViewport={{ x: 16, y: 16, zoom: 1 }}
       minZoom={0.35}
       maxZoom={2}
       nodesDraggable

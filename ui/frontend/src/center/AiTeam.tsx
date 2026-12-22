@@ -136,7 +136,7 @@ function TeamCanvas({
     const pad = 16;
     function pinTop(width: number) {
       const bounds = getNodesBounds(base.nodes);
-      const fit = Math.min(zoom, Math.max(0.7, (width - pad * 2) / Math.max(bounds.width, 1)));
+      const fit = Math.min(zoom, Math.max(0.7, (width - 32) / Math.max(bounds.width, 1)));
       const x = (width - bounds.width * fit) / 2 - bounds.x * fit;
       const y = pad - bounds.y * fit;
       void setViewport({ x, y, zoom: fit });

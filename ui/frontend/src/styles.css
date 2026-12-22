@@ -1015,5 +1015,13 @@ fieldset.field input[type="checkbox"] {
     border-bottom: 1px solid var(--line);
   }
   .issue-detail { min-height: 0; }
-  .chips { max-height: 64px; overflow: auto; }
+  .issues-list { max-height: 96px; }
+  .rail-toolbar { flex-wrap: nowrap; overflow-x: auto; }
+  .chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-height: 32px;
+  }
+  .composer { padding: var(--s2); }
+  .composer textarea { min-height: 64px; }
 }
