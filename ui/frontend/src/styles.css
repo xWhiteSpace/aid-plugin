@@ -71,6 +71,21 @@ input, select, textarea {
 select, input { min-height: var(--s6); }
 input, select, textarea { padding: 0 var(--s2); }
 textarea { padding: var(--s2); }
+input[type="file"] {
+  padding: var(--s1) var(--s2);
+  background: var(--bg-app);
+  color: var(--muted);
+}
+input[type="file"]::file-selector-button {
+  margin-right: var(--s2);
+  min-height: 24px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  color: var(--ink);
+  cursor: pointer;
+}
 [hidden] { display: none !important; }
 
 :focus-visible {
@@ -228,7 +243,8 @@ textarea { padding: var(--s2); }
 }
 .center { overflow: hidden; }
 .nav, .rail { border: 0; }
-.rail { display: flex; flex-direction: column; }
+.nav { overflow: auto; }
+.rail { display: flex; flex-direction: column; overflow: hidden; }
 .center { display: flex; flex-direction: column; }
 
 .pane-head {
@@ -531,6 +547,7 @@ textarea { padding: var(--s2); }
   padding: var(--s2) var(--s3);
   border-bottom: 1px solid var(--line);
   align-items: center;
+  flex-shrink: 0;
 }
 .seg {
   display: flex;
@@ -550,6 +567,7 @@ textarea { padding: var(--s2); }
 }
 .thread {
   flex: 1;
+  min-height: 0;
   overflow: auto;
   padding: var(--s3);
   display: flex;
@@ -565,7 +583,7 @@ textarea { padding: var(--s2); }
 }
 .bubble.user { align-self: flex-end; background: var(--accent-soft); }
 .bubble.assistant { align-self: flex-start; background: var(--bg-raised); }
-.chips { display: flex; flex-wrap: wrap; gap: var(--s1); padding: var(--s2) var(--s3) 0; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s1); padding: var(--s2) var(--s3) 0; flex-shrink: 0; }
 .chips button {
   border: 1px solid var(--line);
   background: var(--bg-raised);
@@ -585,6 +603,7 @@ textarea { padding: var(--s2); }
   display: flex;
   flex-direction: column;
   gap: var(--s2);
+  flex-shrink: 0;
 }
 .composer.drop {
   outline: 2px dashed var(--accent);
@@ -751,6 +770,10 @@ fieldset.field {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--s3);
+  margin: 0 0 var(--s3);
 }
 fieldset.field legend {
   width: 100%;
@@ -896,9 +919,18 @@ fieldset.field input[type="checkbox"] {
   background: var(--accent);
 }
 .aid-workspace [data-tabset-header] {
+  display: flex;
+  align-items: center;
   background: var(--bg-ribbon);
   border-bottom: 1px solid var(--line);
   min-height: 32px;
+  min-width: 0;
+}
+.aid-workspace [data-tabset-toolbar] {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding-right: var(--s1);
 }
 .aid-workspace [data-tab] {
   display: inline-flex;
@@ -931,6 +963,8 @@ fieldset.field input[type="checkbox"] {
   line-height: 16px;
   color: var(--ink);
   border-radius: var(--radius);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .ws-tool { border-color: var(--line); background: var(--bg-raised); margin-left: var(--s1); }
 .ws-close:hover, .ws-tool:hover { background: var(--hover); }
@@ -968,6 +1002,7 @@ fieldset.field input[type="checkbox"] {
 
 @media (max-width: 899px) {
   .status { flex-wrap: wrap; height: auto; min-height: var(--status-h); }
+  .center > .issues-split,
   .issues-split { flex-direction: column; }
   .issues-list {
     flex: 0 0 auto;
@@ -976,4 +1011,5 @@ fieldset.field input[type="checkbox"] {
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
+  .issue-detail { min-height: 0; }
 }

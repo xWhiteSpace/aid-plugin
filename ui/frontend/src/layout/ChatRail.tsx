@@ -58,6 +58,10 @@ export function ChatRail({
   }, [engineers, agentId]);
 
   useEffect(() => {
+    live.current?.scrollTo({ top: live.current.scrollHeight });
+  }, [messages, sending]);
+
+  useEffect(() => {
     if (!pendingRef) return;
     const token = issueRef(pendingRef);
     setDraft((cur) => (cur ? `${cur} ${token}` : token));
