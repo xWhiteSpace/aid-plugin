@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Contract files: `contracts/OrgRules.md`, `contracts/CustomOrgRules.template.md`, `contracts/ProjectRules.template.md`, and one `contracts/teams/<team>/TeamRules.md` per team. `scripts/aid_org.py` merges them into one brief. Locked rules cannot be replaced. Closest rule wins: TeamRules, then ProjectRules, then CustomOrgRules, then OrgRules. Tests: `python3 -m unittest scripts/test_aid_org.py`.
+
 ## 0.14.0 — 2026-12-16
 
 - Local A.I.D web UI (`ui/`): Office ribbon, GitHub left nav, center views, Cursor chat rail. Command `/aid-ui`. Design record: `ui/docs/ui-design.md`.
