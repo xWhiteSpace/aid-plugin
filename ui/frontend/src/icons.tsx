@@ -77,6 +77,12 @@ export const icons = {
       <path d="M11 16h2M19 12l3 3" fill="none" stroke="currentColor" strokeWidth="2" />
     </Svg>
   ),
+  workspace: (
+    <Svg title="Workspace">
+      <rect x="5" y="7" width="22" height="18" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
+      <path d="M9 13h8M9 18h12" fill="none" stroke="currentColor" strokeWidth="2" />
+    </Svg>
+  ),
   hierarchy: (
     <Svg title="Hierarchy">
       <rect x="12" y="4" width="8" height="6" fill="none" stroke="currentColor" strokeWidth="2" />

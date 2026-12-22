@@ -1,5 +1,6 @@
 import { AiTeam } from "../center/AiTeam";
 import { OrgChart } from "../center/OrgChart";
+import { WorkspaceCanvas } from "../board/WorkspaceCanvas";
 import { DigitalThread } from "../thread/DigitalThread";
 import { PreviewPane } from "../center/PreviewPane";
 import { ProjectsBoard } from "../center/ProjectsBoard";
@@ -49,6 +50,7 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github" | "chat"> }) {
         />
       ) : null}
       {pane === "thread" ? <DigitalThread /> : null}
+      {pane === "workspace" ? <WorkspaceCanvas /> : null}
       {!shell.loading && pane === "hierarchy" ? (
         <OrgChart
           nodes={shell.org}

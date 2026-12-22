@@ -1021,6 +1021,46 @@ fieldset.field input[type="checkbox"] {
   background: var(--canvas-accent);
   border: 2px solid var(--canvas-pane);
 }
+.board-node {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--canvas-line);
+  background: var(--canvas-pane);
+  color: var(--canvas-ink);
+  padding: var(--s2);
+  font-size: var(--caption);
+  line-height: 16px;
+  overflow: hidden;
+}
+.board-node.note { color: #141414; }
+.board-node.selected { outline: 2px solid var(--canvas-accent); }
+.board-node strong { display: block; }
+.board-kind, .board-meta, .board-group-label { color: var(--canvas-muted); }
+.board-node.note .board-kind,
+.board-node.note .board-meta { color: #141414; }
+.board-note {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  resize: none;
+  background: transparent;
+  color: inherit;
+}
+.board-node.type-group { background: transparent; }
+.board-colors { display: flex; gap: var(--s1); }
+.board-colors button {
+  min-width: 24px;
+  min-height: 24px;
+  border: 1px solid var(--line);
+  color: #141414;
+}
+.board-node .react-flow__handle {
+  width: 10px;
+  height: 10px;
+  background: var(--canvas-accent);
+  border: 2px solid var(--canvas-pane);
+}
 .chart .react-flow__attribution {
   background: rgba(18, 21, 28, 0.8);
   color: var(--canvas-muted);

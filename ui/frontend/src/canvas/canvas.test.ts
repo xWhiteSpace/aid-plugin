@@ -7,6 +7,7 @@ describe("shared dark canvas", () => {
     const org = readFileSync(new URL("../center/OrgChart.tsx", import.meta.url), "utf8");
     const team = readFileSync(new URL("../center/AiTeam.tsx", import.meta.url), "utf8");
     const thread = readFileSync(new URL("../thread/DigitalThread.tsx", import.meta.url), "utf8");
+    const workspace = readFileSync(new URL("../board/WorkspaceCanvas.tsx", import.meta.url), "utf8");
     expect(canvas).toContain('forceColorMode="dark"');
     expect(canvas).toContain("MiniMap");
     expect(canvas).toContain("Controls");
@@ -16,6 +17,7 @@ describe("shared dark canvas", () => {
     expect(org).toContain("AidCanvas");
     expect(team).toContain("AidCanvas");
     expect(thread).toContain("AidCanvas");
+    expect(workspace).toContain("AidCanvas");
     expect(thread).toContain("nodesConnectable={editing}");
     expect(thread).toContain("Read-only");
     expect(org).not.toContain("applyNodeChanges");
