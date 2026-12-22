@@ -15,6 +15,28 @@ async function readJson<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+let sessionToken: Promise<string> | null = null;
+
+export function resetSessionToken(): void {
+  sessionToken = null;
+}
+
+async function loadSessionToken(): Promise<string> {
+  if (!sessionToken) {
+    sessionToken = fetch("/api/session")
+      .then((r) => readJson<{ token: string }>(r))
+      .then((body) => body.token);
+  }
+  return sessionToken;
+}
+
+async function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  const token = await loadSessionToken();
+  const headers = new Headers(init.headers);
+  headers.set("X-AID-Token", token);
+  return fetch(input, { ...init, headers });
+}
+
 export function issueRef(issue: Pick<Issue, "number" | "title" | "kind">): string {
   return `#${issue.number} ${issue.title}`.trim();
 }
@@ -31,40 +53,40 @@ export function parseIssueRefs(text: string): number[] {
 }
 
 export const api = {
-  status: () => fetch("/api/status").then((r) => readJson<StatusPayload>(r)),
+  status: () => apiFetch("/api/status").then((r) => readJson<StatusPayload>(r)),
   engineers: () =>
-    fetch("/api/engineers").then((r) => readJson<{ engineers: Engineer[] }>(r)),
+    apiFetch("/api/engineers").then((r) => readJson<{ engineers: Engineer[] }>(r)),
   hire: (body: Partial<Engineer> & { name: string }) =>
-    fetch("/api/engineers", {
+    apiFetch("/api/engineers", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }).then((r) => readJson<Engineer>(r)),
   edit: (id: string, body: Partial<Engineer>) =>
-    fetch(`/api/engineers/${encodeURIComponent(id)}`, {
+    apiFetch(`/api/engineers/${encodeURIComponent(id)}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }).then((r) => readJson<Engineer>(r)),
   remove: (id: string) =>
-    fetch(`/api/engineers/${encodeURIComponent(id)}`, { method: "DELETE" }).then((r) =>
+    apiFetch(`/api/engineers/${encodeURIComponent(id)}`, { method: "DELETE" }).then((r) =>
       readJson<{ ok: boolean }>(r),
     ),
-  repos: () => fetch("/api/github/repos").then((r) => readJson<{ live: boolean; repos: Repo[] }>(r)),
+  repos: () => apiFetch("/api/github/repos").then((r) => readJson<{ live: boolean; repos: Repo[] }>(r)),
   issues: (owner: string, repo: string) =>
-    fetch(`/api/github/issues?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`).then(
+    apiFetch(`/api/github/issues?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`).then(
       (r) => readJson<{ live: boolean; issues: Issue[] }>(r),
     ),
   projects: (owner: string, repo: string) =>
-    fetch(`/api/github/projects?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`).then(
+    apiFetch(`/api/github/projects?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`).then(
       (r) => readJson<{ live: boolean; projects: Project[] }>(r),
     ),
   org: (owner: string, repo: string) =>
-    fetch(`/api/org?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`).then((r) =>
+    apiFetch(`/api/org?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`).then((r) =>
       readJson<{ live: boolean; nodes: OrgNode[]; source?: string }>(r),
     ),
   saveOrg: (owner: string, repo: string, nodes: OrgNode[]) =>
-    fetch(`/api/org?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`, {
+    apiFetch(`/api/org?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ nodes }),
@@ -76,13 +98,13 @@ export const api = {
     model?: string;
     issueRefs: Array<{ number: number; title: string; kind?: string | null }>;
   }) =>
-    fetch("/api/chat", {
+    apiFetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     }).then((r) => readJson<{ content: string; adapter: string; engineerId: string }>(r)),
   agentCard: (id: string) =>
-    fetch(`/a2a/agents/${encodeURIComponent(id)}/.well-known/agent-card.json`).then((r) =>
+    apiFetch(`/a2a/agents/${encodeURIComponent(id)}/.well-known/agent-card.json`).then((r) =>
       readJson<Record<string, unknown>>(r),
     ),
 };
