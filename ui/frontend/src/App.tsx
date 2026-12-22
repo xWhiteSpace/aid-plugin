@@ -82,7 +82,9 @@ export function App() {
       setIssues(issueList.issues);
       setProjects(projectList.projects);
       setOrg(orgList.nodes);
-      setProjectId(projectList.projects[0]?.id || null);
+      setProjectId((current) => (
+        projectList.projects.some((item) => item.id === current) ? current : (projectList.projects[0]?.id || null)
+      ));
       if (!repoList.repos.some((r) => r.owner === nextOwner && r.name === nextRepo) && repoList.repos[0]) {
         setOwner(repoList.repos[0].owner);
         setRepo(repoList.repos[0].name);

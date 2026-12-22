@@ -451,79 +451,123 @@ class GitHubClient:
                 })
             return rows
 
+    def _graphql(self, client: httpx.Client, query: str, variables: dict[str, Any]) -> dict[str, Any]:
+        res = client.post("/graphql", json={"query": query, "variables": variables})
+        res.raise_for_status()
+        payload = res.json()
+        return payload.get("data") or {}
+
+    def _project_nodes(self, client: httpx.Client, query: str, variables: dict[str, Any], path: tuple[str, ...]) -> list[dict[str, Any]]:
+        nodes: list[dict[str, Any]] = []
+        cursor = None
+        for _ in range(10):
+            data = self._graphql(client, query, {**variables, "cursor": cursor})
+            current: Any = data
+            for key in path:
+                current = (current or {}).get(key) if isinstance(current, dict) else None
+            connection = current or {}
+            nodes.extend(connection.get("nodes") or [])
+            page = connection.get("pageInfo") or {}
+            if not page.get("hasNextPage"):
+                break
+            cursor = page.get("endCursor")
+            if not cursor:
+                break
+        return nodes
+
+    def _project_row(self, project: dict[str, Any]) -> dict[str, Any]:
+        columns: dict[str, list] = {
+            "Backlog": [], "Ready": [], "In progress": [], "In review": [], "Done": [], "Other": [],
+        }
+        for item in (project.get("items") or {}).get("nodes") or []:
+            status = "Other"
+            for fv in (item.get("fieldValues") or {}).get("nodes") or []:
+                field = (fv.get("field") or {}).get("name") or ""
+                if field.lower() in ("status", "workflow status") and fv.get("name"):
+                    status = fv["name"]
+            content = item.get("content") or {}
+            title = content.get("title") or "Item"
+            number = content.get("number")
+            bucket = status if status in columns else "Other"
+            columns[bucket].append({
+                "id": item.get("id"),
+                "title": title,
+                "issueNumber": number,
+                "url": content.get("url"),
+            })
+        return {
+            "id": project.get("id"),
+            "number": project.get("number"),
+            "title": project.get("title"),
+            "url": project.get("url"),
+            "stub": False,
+            "columns": [{"name": name, "items": items} for name, items in columns.items() if name != "Other" or items],
+        }
+
     def projects(self, owner: str, repo: str) -> list[dict[str, Any]]:
         if not self.live:
             return demo_projects()
-        query = """
-        query($owner: String!, $name: String!) {
-          repository(owner: $owner, name: $name) {
-            projectsV2(first: 10) {
-              nodes {
-                id
-                title
-                number
-                url
-                views(first: 1) { nodes { name } }
-                items(first: 50) {
-                  nodes {
-                    id
-                    content {
-                      ... on Issue { number title url state }
-                    }
-                    fieldValues(first: 20) {
-                      nodes {
-                        ... on ProjectV2ItemFieldSingleSelectValue {
-                          name
-                          field { ... on ProjectV2SingleSelectField { name } }
-                        }
-                      }
-                    }
+        item_fields = """
+          id
+          title
+          number
+          url
+          items(first: 50) {
+            nodes {
+              id
+              content {
+                ... on Issue { number title url state }
+              }
+              fieldValues(first: 20) {
+                nodes {
+                  ... on ProjectV2ItemFieldSingleSelectValue {
+                    name
+                    field { ... on ProjectV2SingleSelectField { name } }
                   }
                 }
               }
             }
           }
-        }
         """
+        repo_query = """
+        query($owner: String!, $name: String!, $cursor: String) {
+          repository(owner: $owner, name: $name) {
+            projectsV2(first: 50, after: $cursor) {
+              pageInfo { hasNextPage endCursor }
+              nodes { %s }
+            }
+          }
+        }
+        """ % item_fields
+        owner_query = """
+        query($owner: String!, $cursor: String) {
+          repositoryOwner(login: $owner) {
+            ... on User {
+              projectsV2(first: 50, after: $cursor) {
+                pageInfo { hasNextPage endCursor }
+                nodes { %s }
+              }
+            }
+            ... on Organization {
+              projectsV2(first: 50, after: $cursor) {
+                pageInfo { hasNextPage endCursor }
+                nodes { %s }
+              }
+            }
+          }
+        }
+        """ % (item_fields, item_fields)
+        found: dict[str, dict[str, Any]] = {}
         with _client(self.token) as client:
-            res = client.post("/graphql", json={"query": query, "variables": {"owner": owner, "name": repo}})
-            res.raise_for_status()
-            payload = res.json()
-            if payload.get("errors"):
-                return demo_projects()
-            nodes = (((payload.get("data") or {}).get("repository") or {}).get("projectsV2") or {}).get("nodes") or []
-            if not nodes:
-                return []
-            out = []
-            for project in nodes:
-                columns: dict[str, list] = {
-                    "Backlog": [], "Ready": [], "In progress": [], "In review": [], "Done": [], "Other": [],
-                }
-                for item in (project.get("items") or {}).get("nodes") or []:
-                    status = "Other"
-                    for fv in (item.get("fieldValues") or {}).get("nodes") or []:
-                        field = (fv.get("field") or {}).get("name") or ""
-                        if field.lower() in ("status", "workflow status") and fv.get("name"):
-                            status = fv["name"]
-                    content = item.get("content") or {}
-                    title = content.get("title") or "Item"
-                    number = content.get("number")
-                    bucket = status if status in columns else "Other"
-                    columns[bucket].append({
-                        "id": item.get("id"),
-                        "title": title,
-                        "issueNumber": number,
-                        "url": content.get("url"),
-                    })
-                out.append({
-                    "id": project.get("id"),
-                    "number": project.get("number"),
-                    "title": project.get("title"),
-                    "url": project.get("url"),
-                    "stub": False,
-                    "columns": [{"name": name, "items": items} for name, items in columns.items() if name != "Other" or items],
-                })
-            return out
+            for project in self._project_nodes(client, repo_query, {"owner": owner, "name": repo}, ("repository", "projectsV2")):
+                if project.get("id"):
+                    found[str(project["id"])] = project
+            for project in self._project_nodes(client, owner_query, {"owner": owner}, ("repositoryOwner", "projectsV2")):
+                if project.get("id"):
+                    found[str(project["id"])] = project
+        rows = [self._project_row(project) for project in found.values()]
+        rows.sort(key=lambda row: str(row.get("title") or "").lower())
+        return rows
 
     def contents(self, owner: str, repo: str, path: str = "") -> list[dict[str, Any]]:
         clean = clean_repo_path(path)

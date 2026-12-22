@@ -49,7 +49,12 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github" | "chat"> }) {
         />
       ) : null}
       {!shell.loading && pane === "projects" ? (
-        <ProjectsBoard project={shell.currentProject} onOpenIssue={shell.onOpenIssue} />
+        <ProjectsBoard
+          projects={shell.projects}
+          project={shell.currentProject}
+          onSelectProject={shell.onSelectProject}
+          onOpenIssue={shell.onOpenIssue}
+        />
       ) : null}
       {!shell.loading && pane === "preview" ? (
         <PreviewPane

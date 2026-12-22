@@ -54,6 +54,9 @@ class ApiTests(unittest.TestCase):
         issues = self.client.get("/api/github/issues").json()
         self.assertFalse(issues["live"])
         self.assertGreaterEqual(len(issues["issues"]), 1)
+        projects = self.client.get("/api/github/projects").json()
+        self.assertFalse(projects["live"])
+        self.assertGreaterEqual(len(projects["projects"]), 1)
         org = self.client.get("/api/org").json()
         self.assertTrue(any(n["type"] == "role" for n in org["nodes"]))
         payload = {
