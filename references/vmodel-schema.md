@@ -58,7 +58,7 @@ Kind-specific extras (all optional unless noted):
 - **INT:** `from_cmp`, `to_cmp`, `carries_api`, `implements_fnc`
 - **UNT:** `fields[]` `{name,type,meaning,set_by,read_by}`, `inputs[]`, `returns`, `rules[]`, `algorithms[]`, `source_files[]`. Optional `ui` when the unit is a user-facing screen, page, dialog or visible control: `layout`, `visual_hierarchy`, `spacing`, `type_scale`, `colour`, `contrast` (WCAG AA), `states[]` (must include empty, loading, error, hover, focus, disabled), `keyboard`, `accessibility`, `breakpoints[]`. Adept designs this (`ui-design` skill) before coding; unit-designer records it here, or Adept writes `.vmodel/docs/<PROJECT>/ui/<UNT-id>.md`. Code must follow the record.
 - **TST:** `level` (required: `unit` \| `integration` \| `system` \| `acceptance`; mirrors UNT / CMP·INT / FNC·API / USR·REQ), `cases[]` `{input,expected}`, `verifies` is carried as edges. A missing `level` is a lint inconsistency. Honestly unused levels belong on the proposal as `empty_test_levels[]` `{level, reason}`, copied into the baseline — not filled with extra unit tests.
-- **EVD:** `command`, `commit`, `ran_at`, `outcome`, `artifact_path`
+- **EVD:** `command`, `commit`, `ran_at`, `outcome` (`pass` \| `fail` only), `artifact_path`. Any other `outcome` is not proof.
 - **RSH:** `question`, `answer`, `sources[]`, `asked_by`
 - **TOL:** `slot` (required: `language` \| `framework` \| `package_manager` \| `test_runner` \| `linter` \| `deploy_target` \| `library` \| `api`), `tool` (required; the chosen name, or `none`), `tool_version` (semver, exact, or `unspecified`; do not overload the node integer `version`), `purpose`, `evidence[]` (repo files that justified detection; empty if the user stated the slot), `confirmed` (required boolean; `true` only after the user accepted the stack), `comment_syntax` (language slot: how source comments are written, e.g. `#`, `//`, `/* */`, `--`, `<!-- -->`), `command` (test_runner / package_manager / linter invocation), optional `api_id` (`library`/`api` slots: published `API` id). One live TOL per exclusive slot (`language`…`deploy_target`) per project; many `library`/`api` allowed. `tools-manager` is the only author.
 - **STD / VOC:** `rule` or `term` + `definition`
@@ -102,7 +102,7 @@ For `create`, omit `previous` and set `base_version` to `0`. For `retire`, `new_
 `derives` (REQ→USR), `implements` (FNC|API→REQ), `allocated_to` (FNC→CMP), `integrates_with` (INT→CMP), `depends_on`, `refines` (UNT→FNC|CMP), `verifies` (TST→REQ|FNC|UNT|API|INT|CMP), `uses` (UNT|TST→TOL), `supersedes`, `evidences` (EVD→TST), `coded_in` (UNT→source file path). Both ends of an edge must share the same `project`, except `coded_in` whose `to` is a relative file path (not a registry node). `uses` is optional catalog linkage (a unit or test names the tool it depends on); TOL nodes are valid with no incoming edges. `coded_in` is written by ssot-gate / `vmodel_vview.py` from `@trace UNT-…` hits (one per file+UNT; identical edges are dropped).
 
 ## Empty bootstrap
-`/setup-aid` creates empty registries (`{}`), `edges.json` as `[]`, and `meta.json` with `graph_version: 0`.
+`/setup-aid` creates empty registries (`{}`), `edges.json` as `[]`, and `meta.json` with `graph_version: 0` by running `python3 <plugin>/scripts/vmodel_publish.py .vmodel --bootstrap`. Published registries, graph files and baselines are written only by `vmodel_publish.py`. `graph/checksum.json` stores the sha256 of those published files.
 
 
 ## Code traceability
