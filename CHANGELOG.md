@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.14.0 — 2026-12-16
+
+- Local A.I.D web UI (`ui/`): Microsoft-style ribbon, GitHub left nav, center workspace, Cursor chat rail. Command `/aid-ui`. Design record: `ui/docs/ui-design.md`.
+- Stack is all-free: GitHub Issues/Projects as source of truth; Agno AgentOS (Apache-2.0) locally; A2A Agent Cards; org/dept/role/deliverable chart is React Flow `@xyflow/react` + Dagre (MIT). Not JointJS+. Not Agno Control Plane Pro.
+- Plugin agent identity from `agents/*.md`. Hire / Edit / Delete persist hired engineers in `.aid/engineers/`. Deliverable kinds: USR, REQ, FNC, CMP, UNT, TST.
+- Right rail is a working chat (drag-drop issue refs, plan/chat, model select, Web Speech API). Uses `AID_CURSOR_SDK_URL` when set, else Agno if `AID_MODEL` is set, else a local stub.
+- Tests: `PYTHONPATH=ui/backend python3 -m unittest discover -s ui/backend/tests`; `cd ui/frontend && npm test && npm run lint`.
+- AI Team center is a React Flow graph (name, role, department, V-model kind on each agent node; hierarchy edges). Hire / Edit / Delete run from the graph. A2A JSON is no longer dumped as a text wall.
+- Loopback bind is `127.0.0.1` and `::1` so Safari `localhost` works; drag-drop uses `text/plain`; layout avoids Chrome-only CSS/APIs.
+
 ## 0.13.0 — 2026-11-25
 
 - `/issue` is the only start. `/usr` is gone. A.I.D asks the person and the Engineer AI Agents the same five questions, then files a parent as SYS.1 (requirement) or SUP.9 (fix).

@@ -1,0 +1,88 @@
+import type {
+  Engineer,
+  Issue,
+  OrgNode,
+  Project,
+  Repo,
+  StatusPayload,
+} from "./types";
+
+async function readJson<T>(res: Response): Promise<T> {
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(text || res.statusText);
+  }
+  return res.json() as Promise<T>;
+}
+
+export function issueRef(issue: Pick<Issue, "number" | "title" | "kind">): string {
+  return `#${issue.number} ${issue.title}`.trim();
+}
+
+export function parseIssueRefs(text: string): number[] {
+  const nums = new Set<number>();
+  const re = /#(\d+)/g;
+  let match: RegExpExecArray | null = re.exec(text);
+  while (match) {
+    nums.add(Number(match[1]));
+    match = re.exec(text);
+  }
+  return [...nums];
+}
+
+export const api = {
+  status: () => fetch("/api/status").then((r) => readJson<StatusPayload>(r)),
+  engineers: () =>
+    fetch("/api/engineers").then((r) => readJson<{ engineers: Engineer[] }>(r)),
+  hire: (body: Partial<Engineer> & { name: string }) =>
+    fetch("/api/engineers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => readJson<Engineer>(r)),
+  edit: (id: string, body: Partial<Engineer>) =>
+    fetch(`/api/engineers/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => readJson<Engineer>(r)),
+  remove: (id: string) =>
+    fetch(`/api/engineers/${encodeURIComponent(id)}`, { method: "DELETE" }).then((r) =>
+      readJson<{ ok: boolean }>(r),
+    ),
+  repos: () => fetch("/api/github/repos").then((r) => readJson<{ live: boolean; repos: Repo[] }>(r)),
+  issues: (owner: string, repo: string) =>
+    fetch(`/api/github/issues?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`).then(
+      (r) => readJson<{ live: boolean; issues: Issue[] }>(r),
+    ),
+  projects: (owner: string, repo: string) =>
+    fetch(`/api/github/projects?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`).then(
+      (r) => readJson<{ live: boolean; projects: Project[] }>(r),
+    ),
+  org: (owner: string, repo: string) =>
+    fetch(`/api/org?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`).then((r) =>
+      readJson<{ live: boolean; nodes: OrgNode[]; source?: string }>(r),
+    ),
+  saveOrg: (owner: string, repo: string, nodes: OrgNode[]) =>
+    fetch(`/api/org?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nodes }),
+    }).then((r) => readJson<{ live: boolean; nodes: OrgNode[] }>(r)),
+  chat: (body: {
+    message: string;
+    mode: "chat" | "plan";
+    agentId?: string;
+    model?: string;
+    issueRefs: Array<{ number: number; title: string; kind?: string | null }>;
+  }) =>
+    fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => readJson<{ content: string; adapter: string; engineerId: string }>(r)),
+  agentCard: (id: string) =>
+    fetch(`/a2a/agents/${encodeURIComponent(id)}/.well-known/agent-card.json`).then((r) =>
+      readJson<Record<string, unknown>>(r),
+    ),
+};
