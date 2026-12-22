@@ -6,12 +6,12 @@ Confirmed stack (user-locked, all-free): TypeScript, React, Vite, `@xyflow/react
 
 ## Layout
 
-Ribbon on top, status on the bottom, and Panels between them. Panels are `react-resizable-panels`' `Workspace`: tabsets are blocks. Drag a tab onto an edge of another block to split, onto its tab list to stack, and drag the separator to resize. Collapse and Full sit on each block's toolbar. Full covers the other blocks; Restore puts them back. Ctrl+M (keyboard move) moves the focused tab. The arrangement is saved in `localStorage` key `aid-ui-workspace-v1`. Reset layout restores the default. No overlapping chrome except modal dialogs and floating blocks the user tears out.
+Ribbon on top, status on the bottom, and Panels between them. Panels are `react-resizable-panels`' `Workspace`: tabsets are blocks. A software tab on the ribbon opens that software's window (GitHub → Projects, Cursor → Chat, AI Team Manager → AI Team). A command opens its own window. Drag a tab: six snap zones appear (upper left, upper center, upper right, lower left, lower center, lower right). Drop on a zone to place the window there. The library still splits on a block edge and stacks on a tab list. Each block has window controls: minimize and maximize. The tab is the only title. Ctrl+M moves the focused tab. The arrangement is saved in `localStorage` key `aid-ui-workspace-v1`. Reset layout restores the default. No overlapping chrome except modal dialogs, the snap overlay while a tab is dragged, and floating blocks the user tears out.
 
 | Region | Position | Role |
 |---|---|---|
-| Ribbon | Top, full width, 152px | Office ribbon: tab strip 32px, then that tab's groups only. Tabs are the softwares (GitHub, Cursor, AI Team Manager), separated the way File and Home are. A tab shows its sections (group label under the cluster, 1px separator). It does not show the other softwares. 32px icon, 11px name under the icon. A command focuses that block, or adds the tab back if it was closed. |
-| Panels | Between ribbon and status, fills the rest | Blocks, not a fixed 3-column grid. Default (wide): GitHub 240px · center tabs · Chat 320px. Default (under 900px, only when nothing is saved): the same three blocks stacked. Center tabs: Projects (selected), Issues, Repository, Preview, Hierarchy, AI Team. GitHub and Chat start collapsible. |
+| Ribbon | Top, full width, 152px | Office ribbon: tab strip 32px, then that tab's groups only. Tabs are the softwares (GitHub, Cursor, AI Team Manager). A software tab shows its sections and opens that software's window. A command opens its window, or adds the tab back if it was closed. Chat and Plan live on the ribbon only. |
+| Panels | Between ribbon and status, fills the rest | Blocks. Default (wide): GitHub 240px · center tabs · Chat 320px. Default (under 900px, only when nothing is saved): the same three blocks stacked. While a tab is dragged, the six snap zones cover the panels. |
 | Status | Bottom, 28px | Live vs stub: GitHub, Agno, A2A, chat adapter. Reset layout. |
 
 Hidden until needed: Hire / Edit / Delete dialogs; confirm-delete; Preview file picker. A closed block comes back from its ribbon command. Side blocks collapse to their tab strip when the window is too narrow.
@@ -49,21 +49,21 @@ Do not sprinkle ad-hoc pixels outside this scale and the ribbon/nav/rail constan
 
 ## Colour and contrast
 
-Light Microsoft Fluent chrome. Target WCAG 2.2 AA (4.5:1 text, 3:1 UI).
+Dark shell around a React Flow canvas. Target WCAG 2.2 AA (4.5:1 text, 3:1 UI).
 
 | Token | Value | On | Ratio (target) |
 |---|---|---|---|
-| `--ink` | `#1A1A1A` | `--bg-pane` `#FFFFFF` | 16.1:1 |
-| `--muted` | `#5C5C5C` | `#FFFFFF` | 7.0:1 |
-| `--bg-app` | `#F3F3F3` | — | — |
-| `--bg-ribbon` | `#FAFAFA` | — | — |
-| `--line` | `#C8C8C8` | — | 3.0:1 UI vs white |
-| `--accent` | `#0A5EA8` | white text `#FFFFFF` | 6.3:1 |
-| `--accent-soft` | `#DEECF9` | `--ink` | 12:1 |
-| `--danger` | `#C42B1C` | white | 5.5:1 |
-| `--success` | `#0B6A0B` | white | 6.3:1 |
-| `--focus` | `#0A5EA8` 2px solid, 2px offset | any | 3:1 UI |
-| `--disabled` | `#8A8A8A` on `#F3F3F3` plus not-allowed cursor | — | not colour-only |
+| `--ink` | `#F2F2F2` | `--bg-pane` `#1E1E1E` | 14.8:1 |
+| `--muted` | `#C4C4C4` | `#1E1E1E` | 9.6:1 |
+| `--bg-app` | `#141414` | — | — |
+| `--bg-ribbon` | `#1A1A1A` | — | — |
+| `--line` | `#6E6E6E` | — | 3.2:1 UI vs pane |
+| `--accent` | `#6CB6FF` | `#1E1E1E` | 7.4:1 |
+| `--accent-soft` | `#1A3A5C` | `--ink` | 9.1:1 |
+| `--danger` | `#F1707A` | `#1E1E1E` | 6.1:1 |
+| `--success` | `#6CCB7A` | `#1E1E1E` | 8.0:1 |
+| `--focus` | `#6CB6FF` 2px solid, 2px offset | any | 3:1 UI |
+| `--disabled` | `#8A8A8A` on `#141414` plus not-allowed cursor | — | not colour-only |
 | kind USR | bar `#5C2E91` | — | |
 | kind REQ | bar `#0A5EA8` | — | |
 | kind FNC | bar `#0B6A0B` | — | |
@@ -71,7 +71,7 @@ Light Microsoft Fluent chrome. Target WCAG 2.2 AA (4.5:1 text, 3:1 UI).
 | kind UNT | bar `#038387` | — | |
 | kind TST | bar `#C42B1C` | — | |
 
-Selected software tab: `--bg-ribbon` fill joined to the command band, `--accent` label, weight 600, `--accent` 2px bottom bar, `aria-selected`. Other tabs: `--ink` on `--bg-app`. Selected ribbon command: `--accent-soft` fill, `--accent` 2px bottom bar, `--ink` label. Hover: `#EBEBEB`. Do not encode selection by colour alone (aria-selected / aria-pressed / aria-current).
+Selected software tab: `--bg-ribbon` fill joined to the command band, `--accent` label, weight 600, `--accent` 2px bottom bar, `aria-selected`. Other tabs: `--ink` on `--bg-app`. Selected ribbon command: `--accent-soft` fill, `--accent` 2px bottom bar, `--ink` label. Hover: `#2A2A2A`. Do not encode selection by colour alone (aria-selected / aria-pressed / aria-current).
 
 ## Every state
 
@@ -119,15 +119,15 @@ Composer, thread, Plan/Chat toggle, model select, mic (Web Speech API, free), sp
 
 ## Org / hierarchy
 
-React Flow + Dagre on an infinite dotted grid. The view toggle lays the same tree top to bottom or left to right. Department = group node; role = engineer node (plugin `agents/*.md` or hired); reporting = one parent edge, rewired live by dragging a handle or dragging the edge onto a new node; Delete on a selected edge disconnects it. A deliverable hangs off a role and is tagged with a GitHub issue number + V-model kind (USR, REQ, FNC, CMP, UNT, TST). Dragged positions are saved with the tree. GitHub Issues/Projects remain source of truth; local `.aid/org.json` is the offline cache.
+React Flow in its own dark canvas: `colorMode="dark"`, dotted `Background`, `Controls`, `MiniMap`, and the React Flow label. Dagre lays the same tree top to bottom or left to right. Department = group node; role = engineer node (plugin `agents/*.md` or hired); reporting = one parent edge, rewired live by dragging a handle or dragging the edge onto a new node; Delete on a selected edge disconnects it. A deliverable hangs off a role and is tagged with a GitHub issue number + V-model kind (USR, REQ, FNC, CMP, UNT, TST). Dragged positions are saved with the tree. GitHub Issues/Projects remain source of truth; local `.aid/org.json` is the offline cache.
 
 ## AI Team (center)
 
-Not a card grid and not A2A JSON. A React Flow graph (same MIT stack, no JointJS+):
+Not a card grid and not A2A JSON. The same dark React Flow canvas as Hierarchy (same MIT stack, no JointJS+):
 
 - Agent node (240×112): **name** (subtitle 16/600), **role** (engineer id, caption), **department** (caption muted), **deliverable kinds** as USR/REQ/FNC/CMP/UNT/TST pills (letters + colour bar, not colour-only). Hire/Edit/Delete use `engineerId`, not the displayed role string.
 - Department and root nodes (caption/subtitle) with hierarchy **edges** (root → department → agent).
-- Layout is a row-major cluster grid (3 department columns, agents stacked only under their department). Nodes do not overlap. Initial viewport is zoom 0.85 pinned to the A.I.D root so names stay ≥13px; pan down for later rows.
+- Layout is a row-major cluster grid (3 department columns, agents stacked only under their department). Nodes do not overlap. The canvas fits the graph; zoom stays at least 0.5 so names stay readable.
 - Hire: toolbar + empty state. Edit: double-click agent or node Edit. Delete: node Delete on hired agents only (plugin agents disabled with reason). Ribbon Hire/Edit/Delete still open the same dialogs. Selected agent is `aria-selected` plus accent outline.
 - Empty: “No engineers. Hire one to extend the plugin team.” Loading: skeleton in the pane. Error: banner + Retry.
 

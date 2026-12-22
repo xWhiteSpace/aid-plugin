@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.1 — 2026-12-22
+
+- Dark shell. Hierarchy and AI Team use the React Flow dark canvas, minimap, controls, and the React Flow label.
+- A ribbon software tab opens that software's window. Drag a tab onto one of six snap zones. Window controls replace Collapse and Full. Pane titles are not repeated under the tab. Chat and Plan stay on the ribbon. Chat takes focus. Issue drag uses a normal citation and drops anywhere on the chat pane.
+
 ## 0.14.0 — 2026-12-16
 
 - Local A.I.D web UI (`ui/`): Office ribbon, GitHub left nav, center views, Cursor chat rail. Command `/aid-ui`. Design record: `ui/docs/ui-design.md`.

@@ -1,17 +1,17 @@
 :root {
-  --ink: #1a1a1a;
-  --muted: #5c5c5c;
-  --bg-app: #f3f3f3;
-  --bg-ribbon: #fafafa;
-  --bg-pane: #ffffff;
-  --line: #c8c8c8;
-  --accent: #0a5ea8;
-  --accent-soft: #deecf9;
-  --danger: #c42b1c;
-  --success: #0b6a0b;
-  --focus: #0a5ea8;
+  --ink: #f2f2f2;
+  --muted: #c4c4c4;
+  --bg-app: #141414;
+  --bg-ribbon: #1a1a1a;
+  --bg-pane: #1e1e1e;
+  --line: #6e6e6e;
+  --accent: #6cb6ff;
+  --accent-soft: #1a3a5c;
+  --danger: #f1707a;
+  --success: #6ccb7a;
+  --focus: #6cb6ff;
   --disabled: #8a8a8a;
-  --hover: #ebebeb;
+  --hover: #2a2a2a;
   --kind-usr: #5c2e91;
   --kind-req: #0a5ea8;
   --kind-fnc: #0b6a0b;
@@ -113,7 +113,7 @@ button { cursor: pointer; }
   border-radius: var(--s1) var(--s1) 0 0;
   white-space: nowrap;
 }
-.ribbon-tab:hover { background: var(--hover); }
+.ribbon-tab:hover { background: var(--hover); color: var(--ink); }
 .ribbon-tab[aria-selected="true"] {
   background: var(--bg-ribbon);
   color: var(--accent);
@@ -254,7 +254,7 @@ button { cursor: pointer; }
   padding: var(--s3);
   border: 1px solid var(--danger);
   color: var(--danger);
-  background: #fff8f7;
+  background: #3a1c1c;
   display: flex;
   justify-content: space-between;
   gap: var(--s2);
@@ -355,7 +355,8 @@ button { cursor: pointer; }
 }
 .team-node {
   border: 1px solid var(--line);
-  background: var(--bg-pane);
+  background: #1e1e1e;
+  color: var(--ink);
   padding: var(--s2) var(--s3);
   -webkit-user-select: none;
   user-select: none;
@@ -428,7 +429,7 @@ button { cursor: pointer; }
 }
 .seg button[aria-pressed="true"] {
   background: var(--accent);
-  color: #fff;
+  color: #141414;
 }
 .thread {
   flex: 1;
@@ -503,7 +504,7 @@ button { cursor: pointer; }
   height: 16px;
   flex-shrink: 0;
 }
-.primary { background: var(--accent); color: #fff; }
+.primary { background: var(--accent); color: #141414; }
 .primary:disabled, .secondary:disabled, .danger:disabled {
   background: var(--bg-app);
   color: var(--disabled);
@@ -545,7 +546,7 @@ button { cursor: pointer; }
   border: 1px solid var(--line);
   background: var(--bg-app);
 }
-.chart .react-flow { background: var(--bg-app); }
+.chart .react-flow { background: #141414; }
 .chart-panel {
   display: flex;
   flex-wrap: wrap;
@@ -585,13 +586,14 @@ button { cursor: pointer; }
 }
 .org-node {
   border: 1px solid var(--line);
-  background: var(--bg-pane);
+  background: #1e1e1e;
+  color: var(--ink);
   padding: var(--s2) var(--s3);
   width: 160px;
   font-size: var(--caption);
   line-height: 16px;
 }
-.org-node.department { font-weight: 600; text-align: center; background: var(--bg-ribbon); }
+.org-node.department { font-weight: 600; text-align: center; background: #252525; }
 .org-node.role { min-height: 56px; }
 .org-node.deliverable { min-height: 56px; border-left-width: 4px; }
 .org-node.selected { outline: 2px solid var(--accent); }
@@ -660,7 +662,7 @@ fieldset.field input[type="checkbox"] {
 }
 .skeleton {
   height: 12px;
-  background: linear-gradient(90deg, var(--hover), #fff, var(--hover));
+  background: linear-gradient(90deg, var(--hover), #3a3a3a, var(--hover));
   background-size: 200% 100%;
   animation: sk 1.2s linear infinite;
   margin-bottom: var(--s2);
@@ -671,6 +673,14 @@ fieldset.field input[type="checkbox"] {
   .skeleton { animation: none; }
 }
 
+.aid-workspace-host {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
 .aid-workspace {
   flex: 1 1 auto;
   min-width: 0;
@@ -679,6 +689,35 @@ fieldset.field input[type="checkbox"] {
   flex-direction: column;
   background: var(--bg-app);
 }
+.snap-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: var(--s2);
+  padding: var(--s2);
+  pointer-events: none;
+  background: rgba(20, 20, 20, 0.45);
+}
+.snap-zone {
+  border: 2px dashed var(--line);
+  background: rgba(30, 30, 30, 0.72);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--caption);
+  line-height: 16px;
+}
+.snap-zone.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.pane-stub { margin: var(--s2) var(--s3) 0; align-self: flex-start; }
+.rail.drop { outline: 2px dashed var(--accent); outline-offset: -2px; }
+.rail-mode { font-size: var(--caption); line-height: 16px; font-weight: 600; }
 .aid-workspace [data-workspace-layout] {
   flex: 1 1 auto;
   min-height: 0;

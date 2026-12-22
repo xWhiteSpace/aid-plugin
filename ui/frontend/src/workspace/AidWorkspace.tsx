@@ -11,6 +11,7 @@ import {
   type WorkspaceModelInput,
 } from "react-resizable-panels";
 import { PaneHost } from "./PaneHost";
+import { SnapOverlay } from "./SnapOverlay";
 import {
   WORKSPACE_STORAGE_KEY,
   defaultWorkspaceModel,
@@ -65,15 +66,15 @@ function renderTabsetToolbar() {
     <>
       <TabsetCollapseButton
         className="ws-tool"
-        title={({ isCollapsed }) => (isCollapsed ? "Expand block" : "Collapse block")}
+        title={({ isCollapsed }) => (isCollapsed ? "Restore window" : "Minimize window")}
       >
-        {({ isCollapsed }) => (isCollapsed ? "Expand" : "Collapse")}
+        {({ isCollapsed }) => (isCollapsed ? "▢" : "—")}
       </TabsetCollapseButton>
       <TabsetMaximizeButton
         className="ws-tool"
-        title={({ isMaximized }) => (isMaximized ? "Restore block" : "Expand block to fill the panels")}
+        title={({ isMaximized }) => (isMaximized ? "Restore window" : "Maximize window")}
       >
-        {({ isMaximized }) => (isMaximized ? "Restore" : "Full")}
+        {({ isMaximized }) => (isMaximized ? "❐" : "□")}
       </TabsetMaximizeButton>
     </>
   );
@@ -86,6 +87,7 @@ function renderTabContent(tab: TabNode<PaneTabData>) {
 export const AidWorkspace = forwardRef<WorkspaceHandle, { onPaneFocused: (pane: PaneId) => void }>(
   function AidWorkspace({ onPaneFocused }, ref) {
     const workspaceRef = useWorkspaceRef<PaneTabData>();
+    const hostRef = useRef<HTMLDivElement>(null);
     const collapsibleIds = useRef(new Set<string>());
     const [layoutEpoch, setLayoutEpoch] = useState(0);
     const [initialModel, setInitialModel] = useState(() => loadWorkspaceModel(readSaved(), isNarrow()));
@@ -126,33 +128,43 @@ export const AidWorkspace = forwardRef<WorkspaceHandle, { onPaneFocused: (pane: 
     }), [persist, workspaceRef]);
 
     return (
-      <Workspace
-        key={layoutEpoch}
-        className="aid-workspace"
-        id="aid-workspace"
-        aria-label="Panels"
-        workspaceRef={workspaceRef}
-        defaultModel={initialModel}
-        hiddenTabBehavior="keep-mounted"
-        lazyTabContent
-        renderTab={renderTab}
-        renderTabContent={renderTabContent}
-        renderTabsetToolbar={renderTabsetToolbar}
-        onModelChanged={(model, meta) => {
-          persist(model);
-          const api = workspaceRef.current;
-          if (api) {
-            eachTabset(model, (tabset) => {
-              if (!tabset.id || tabset.collapsible === true || collapsibleIds.current.has(tabset.id)) return;
-              collapsibleIds.current.add(tabset.id);
-              api.updateTabset(tabset.id, { collapsible: true });
-            });
-          }
-          if (meta.reason !== "select" && meta.reason !== "add" && meta.reason !== "move") return;
-          const pane = selectedPane(model, workspaceRef.current?.getActiveTabsetId());
-          if (pane) onPaneFocused(pane);
-        }}
-      />
+      <div className="aid-workspace-host" ref={hostRef}>
+        <Workspace
+          key={layoutEpoch}
+          className="aid-workspace"
+          id="aid-workspace"
+          aria-label="Panels"
+          workspaceRef={workspaceRef}
+          defaultModel={initialModel}
+          hiddenTabBehavior="keep-mounted"
+          lazyTabContent
+          renderTab={renderTab}
+          renderTabContent={renderTabContent}
+          renderTabsetToolbar={renderTabsetToolbar}
+          onModelChanged={(model, meta) => {
+            persist(model);
+            const api = workspaceRef.current;
+            if (api) {
+              eachTabset(model, (tabset) => {
+                if (!tabset.id || tabset.collapsible === true || collapsibleIds.current.has(tabset.id)) return;
+                collapsibleIds.current.add(tabset.id);
+                api.updateTabset(tabset.id, { collapsible: true });
+              });
+            }
+            if (meta.reason !== "select" && meta.reason !== "add" && meta.reason !== "move") return;
+            const pane = selectedPane(model, workspaceRef.current?.getActiveTabsetId());
+            if (pane) onPaneFocused(pane);
+          }}
+        />
+        <SnapOverlay
+          hostRef={hostRef}
+          workspaceRef={workspaceRef}
+          onSnapped={() => {
+            const api = workspaceRef.current;
+            if (api) persist(api.getModel());
+          }}
+        />
+      </div>
     );
   },
 );

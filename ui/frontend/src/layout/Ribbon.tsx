@@ -26,9 +26,10 @@ const COMMANDS: Record<RibbonCommand, Cmd> = {
 type Props = {
   active: RibbonCommand;
   onCommand: (id: RibbonCommand) => void;
+  onSoftware: (id: RibbonTabId) => void;
 };
 
-export function Ribbon({ active, onCommand }: Props) {
+export function Ribbon({ active, onCommand, onSoftware }: Props) {
   const [tab, setTab] = useState<RibbonTabId>(() => tabForCommand(active));
   const tabRefs = useRef<Partial<Record<RibbonTabId, HTMLButtonElement | null>>>({});
   const cmdRefs = useRef<Partial<Record<RibbonCommand, HTMLButtonElement | null>>>({});
@@ -112,7 +113,10 @@ export function Ribbon({ active, onCommand }: Props) {
                 aria-selected={selected}
                 aria-controls={`ribbon-panel-${item.id}`}
                 tabIndex={selected ? 0 : -1}
-                onClick={() => setTab(item.id)}
+                onClick={() => {
+                  setTab(item.id);
+                  onSoftware(item.id);
+                }}
               >
                 {item.label}
               </button>

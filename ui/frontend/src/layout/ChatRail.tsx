@@ -22,7 +22,6 @@ function speechEngine(): (new () => Recog) | null {
 
 type Props = {
   mode: ChatMode;
-  onMode: (mode: ChatMode) => void;
   engineers: Engineer[];
   issues: Issue[];
   selectedIssue?: number | null;
@@ -32,7 +31,6 @@ type Props = {
 
 export function ChatRail({
   mode,
-  onMode,
   engineers,
   issues,
   selectedIssue,
@@ -46,6 +44,10 @@ export function ChatRail({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [drop, setDrop] = useState(false);
+
+  useEffect(() => {
+    box.current?.focus();
+  }, [mode]);
   const [listening, setListening] = useState(false);
   const live = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -150,19 +152,18 @@ export function ChatRail({
   const visible = issues.slice(0, 8);
 
   return (
-    <aside className="rail" aria-label="Cursor chat">
-      <div className="pane-head">
-        <h2>Cursor</h2>
-      </div>
+    <aside
+      className={`rail${drop ? " drop" : ""}`}
+      aria-label="Cursor chat"
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDrop(true);
+      }}
+      onDragLeave={() => setDrop(false)}
+      onDrop={onDrop}
+    >
       <div className="rail-toolbar">
-        <div className="seg" role="group" aria-label="Mode">
-          <button type="button" aria-pressed={mode === "chat"} onClick={() => onMode("chat")}>
-            Chat
-          </button>
-          <button type="button" aria-pressed={mode === "plan"} onClick={() => onMode("plan")}>
-            Plan
-          </button>
-        </div>
+        <span className="rail-mode">{mode === "plan" ? "Plan" : "Chat"}</span>
         <label className="sr-only" htmlFor="model">
           Model
         </label>
