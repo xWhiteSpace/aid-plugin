@@ -1,17 +1,14 @@
 import { useEffect, useMemo } from "react";
 import {
-  Background,
-  Controls,
   Handle,
   Position,
-  ReactFlow,
   ReactFlowProvider,
   getNodesBounds,
   useReactFlow,
   type NodeMouseHandler,
   type NodeTypes,
 } from "@xyflow/react";
-import "@xyflow/react/dist/style.css";
+import { AidCanvas } from "../canvas/AidCanvas";
 import { teamToFlow, type TeamAgentData, type TeamDeptData } from "../org/teamLayout";
 import type { Engineer, OrgNode, VKind } from "../types";
 
@@ -168,7 +165,7 @@ function TeamCanvas({
   };
 
   return (
-    <ReactFlow
+    <AidCanvas
       nodes={flowNodes}
       edges={base.edges.map((edge) => ({ ...edge, type: "smoothstep", zIndex: 0 }))}
       nodeTypes={nodeTypes}
@@ -180,10 +177,7 @@ function TeamCanvas({
       nodesDraggable={false}
       nodesConnectable={false}
       panOnScroll
-    >
-      <Background />
-      <Controls />
-    </ReactFlow>
+    />
   );
 }
 

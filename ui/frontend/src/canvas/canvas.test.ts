@@ -1,0 +1,20 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+describe("shared dark canvas", () => {
+  it("is the canvas Hierarchy and AI Team render", () => {
+    const canvas = readFileSync(new URL("./AidCanvas.tsx", import.meta.url), "utf8");
+    const org = readFileSync(new URL("../center/OrgChart.tsx", import.meta.url), "utf8");
+    const team = readFileSync(new URL("../center/AiTeam.tsx", import.meta.url), "utf8");
+    expect(canvas).toContain('forceColorMode="dark"');
+    expect(canvas).toContain("MiniMap");
+    expect(canvas).toContain("Controls");
+    expect(canvas).toContain("BackgroundVariant.Dots");
+    expect(canvas).not.toContain("hideAttribution");
+    expect(canvas).not.toContain("proOptions");
+    expect(org).toContain("AidCanvas");
+    expect(team).toContain("AidCanvas");
+    expect(org).not.toContain("applyNodeChanges");
+    expect(org).toContain("changes.applyTo");
+  });
+});

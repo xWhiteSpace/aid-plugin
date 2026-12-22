@@ -2,7 +2,7 @@
 
 Adept UI-design skill. One shell: ribbon, GitHub nav, center views, chat rail. Code must follow this record.
 
-Confirmed stack (user-locked, all-free): TypeScript, React, Vite, `@xyflow/react` + `@dagrejs/dagre` (MIT), `react-resizable-panels` Panels (MIT, the dockable layout — do not write a second one), Agno AgentOS + A2A Cards (Apache-2.0), GitHub Issues/Projects as source of truth. No JointJS+, no Control Plane Pro, no component kit. Icons are inline SVG. Chat prefers a local Cursor SDK endpoint when `AID_CURSOR_SDK_URL` is set; otherwise the same panel talks to AgentOS / a local stub.
+Confirmed stack (user-locked, all-free): TypeScript, React, Vite, `@xyflow/react` 13 + `@dagrejs/dagre` (MIT), `react-resizable-panels` Panels (MIT, the dockable layout — do not write a second one), Agno AgentOS + A2A Cards (Apache-2.0), GitHub Issues/Projects as source of truth. No JointJS+, no Control Plane Pro, no component kit. Icons are inline SVG. Chat prefers a local Cursor SDK endpoint when `AID_CURSOR_SDK_URL` is set; otherwise the same panel talks to AgentOS / a local stub.
 
 ## Layout
 
@@ -121,13 +121,17 @@ Composer, thread, Plan/Chat toggle, model select, mic (Web Speech API, free), sp
 
 HTML files and issue bodies that contain markup open in the Preview iframe. The iframe is sandboxed with no `allow-scripts` and no `allow-same-origin`, so scripts in the preview do not run. Markup and CSS still render. Images and PDFs keep their existing viewers.
 
+## Shared canvas
+
+Hierarchy and AI Team render through one dark React Flow 13 canvas (`forceColorMode="dark"`). It shows a dotted background, zoom controls, a minimap, and the React Flow label. Digital thread and workspace will use the same component later. Node and edge changes apply with `changes.applyTo`. Styles from `@xyflow/react` sit in the `xyflow` CSS layer.
+
 ## Org / hierarchy
 
-React Flow + Dagre on an infinite dotted grid. The small React Flow label stays visible on the canvas. The view toggle lays the same tree top to bottom or left to right. Department = team node; role = engineer node (plugin `agents/*.md` or hired); reporting = one parent edge, rewired live by dragging a handle or dragging the edge onto a new node; Delete on a selected edge disconnects it. A deliverable hangs off a role and is tagged with a GitHub issue number + V-model kind (USR, REQ, FNC, CMP, UNT, TST). Structure is `.aid/hierarchy.json`. Dragged positions are saved in `.aid/canvases/hierarchy.layout.json`. The React Flow attribution stays visible.
+The shared dark canvas plus Dagre on an infinite dotted grid. The small React Flow label stays visible on the canvas. The view toggle lays the same tree top to bottom or left to right. Department = team node; role = engineer node (plugin `agents/*.md` or hired); reporting = one parent edge, rewired live by dragging a handle or dragging the edge onto a new node; Delete on a selected edge disconnects it. A deliverable hangs off a role and is tagged with a GitHub issue number + V-model kind (USR, REQ, FNC, CMP, UNT, TST). Structure is `.aid/hierarchy.json`. Dragged positions are saved in `.aid/canvases/hierarchy.layout.json`. Nested teams are refused. The React Flow attribution stays visible.
 
 ## AI Team (center)
 
-Not a card grid and not A2A JSON. A React Flow graph (same MIT stack, no JointJS+). The small React Flow label stays visible on the canvas:
+Not a card grid and not A2A JSON. The same shared dark canvas (MIT stack, no JointJS+). The small React Flow label stays visible on the canvas:
 
 - Agent node (240×112): **name** (subtitle 16/600), **role** (engineer id, caption), **department** (caption muted), **deliverable kinds** as USR/REQ/FNC/CMP/UNT/TST pills (letters + colour bar, not colour-only). Hire/Edit/Delete use `engineerId`, not the displayed role string.
 - Department and root nodes (caption/subtitle) with hierarchy **edges** (root → department → agent).

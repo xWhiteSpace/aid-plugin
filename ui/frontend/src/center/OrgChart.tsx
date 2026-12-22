@@ -1,27 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Background,
-  BackgroundVariant,
-  Controls,
   Handle,
   Position,
-  ReactFlow,
   ReactFlowProvider,
   addEdge,
-  applyNodeChanges,
   reconnectEdge,
   useEdgesState,
   useNodesState,
   useReactFlow,
   type Connection,
   type Edge,
-  type EdgeChange,
-  type NodeChange,
+  type EdgeChangeset,
+  type NodeChangeset,
   type NodeMouseHandler,
   type NodeTypes,
+  type OnEdgesChange,
   type OnReconnect,
 } from "@xyflow/react";
-import "@xyflow/react/dist/style.css";
+import { AidCanvas, CANVAS_EDGE_STROKE } from "../canvas/AidCanvas";
 import {
   applyParent,
   clearParents,
@@ -116,8 +112,8 @@ function ChartCanvas({
 }: {
   rfNodes: FlowOrgNode[];
   rfEdges: Edge[];
-  onNodesChange: (changes: NodeChange<FlowOrgNode>[]) => void;
-  onEdgesChange: ReturnType<typeof useEdgesState>[2];
+  onNodesChange: (changes: NodeChangeset<FlowOrgNode>) => void;
+  onEdgesChange: OnEdgesChange<Edge>;
   onConnect: (connection: Connection) => void;
   onReconnect: OnReconnect;
   isValidConnection: (connection: Connection | Edge) => boolean;
@@ -130,13 +126,13 @@ function ChartCanvas({
   useEffect(() => {
     if (!rfNodes.length) return;
     const frame = window.requestAnimationFrame(() => {
-      void fitView({ padding: 0.16, minZoom: 0.35, maxZoom: 1 });
+      void fitView({ padding: "16%", minZoom: 0.35, maxZoom: 1 });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [fitGeneration, fitView, rfNodes.length]);
 
   return (
-    <ReactFlow
+    <AidCanvas
       nodes={rfNodes}
       edges={rfEdges}
       nodeTypes={nodeTypes}
@@ -148,7 +144,7 @@ function ChartCanvas({
       onNodeClick={onNodeClick}
       isValidConnection={isValidConnection}
       fitView
-      fitViewOptions={{ padding: 0.16, minZoom: 0.35, maxZoom: 1 }}
+      fitViewOptions={{ padding: "16%", minZoom: 0.35, maxZoom: 1 }}
       minZoom={0.35}
       maxZoom={2}
       nodesDraggable
@@ -159,12 +155,9 @@ function ChartCanvas({
       panOnScroll
       deleteKeyCode={["Backspace", "Delete"]}
       connectionRadius={32}
-      connectionLineStyle={{ stroke: "#0a5ea8", strokeWidth: 1.5 }}
+      connectionLineStyle={{ stroke: CANVAS_EDGE_STROKE, strokeWidth: 1.5 }}
       aria-label="Hierarchy chart"
-    >
-      <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} color="#b5b5b5" />
-      <Controls showInteractive={false} />
-    </ReactFlow>
+    />
   );
 }
 
@@ -267,15 +260,15 @@ export function OrgChart({
     }, 350);
   }
 
-  function onNodesChange(changes: NodeChange<FlowOrgNode>[]) {
-    setRfNodes((current) => applyNodeChanges(changes, current));
-    for (const change of changes) {
-      if (change.type === "position" && change.position) positions.current.set(change.id, change.position);
+  function onNodesChange(changes: NodeChangeset<FlowOrgNode>) {
+    setRfNodes((current) => changes.applyTo(current));
+    for (const change of changes.getByType("position")) {
+      if (change.position) positions.current.set(change.id, change.position);
     }
   }
 
-  function onChartEdgesChange(changes: EdgeChange<Edge>[]) {
-    const removed = new Set(changes.filter((change) => change.type === "remove").map((change) => change.id));
+  function onChartEdgesChange(changes: EdgeChangeset<Edge>) {
+    const removed = new Set(changes.getByType("remove").map((change) => change.id));
     const dropped = rfEdges.filter((edge) => removed.has(edge.id)).map((edge) => edge.target);
     onEdgesChange(changes);
     if (!dropped.length) return;
@@ -312,7 +305,7 @@ export function OrgChart({
           id: `${connection.source}-${connection.target}`,
           type: "smoothstep",
           reconnectable: true,
-          style: { stroke: "#0a5ea8", strokeWidth: 1.5 },
+          style: { stroke: CANVAS_EDGE_STROKE, strokeWidth: 1.5 },
         },
         withoutOld,
       );
