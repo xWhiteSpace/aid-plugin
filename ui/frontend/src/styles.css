@@ -276,6 +276,23 @@ input[type="file"]::file-selector-button {
 .nav, .rail { border: 0; }
 .nav { overflow: auto; }
 .rail { display: flex; flex-direction: column; overflow: hidden; }
+.rail .pane-empty { padding: var(--s3); }
+.rail .chips { padding-bottom: var(--s2); }
+.rail .chips button { max-width: 100%; }
+.rail .composer { padding: var(--s2); }
+.rail .composer-row {
+  flex-wrap: nowrap;
+  gap: var(--s1);
+  width: 100%;
+}
+.rail .composer-row .primary,
+.rail .composer-row .secondary {
+  padding: 0 6px;
+  min-height: 28px;
+  flex: 0 0 auto;
+  letter-spacing: 0.04em;
+}
+.rail .composer-row .primary { margin-left: auto; }
 .center { display: flex; flex-direction: column; }
 
 .pane-head {
@@ -864,6 +881,7 @@ input[type="file"]::file-selector-button {
   flex: 1 1 180px;
   background: var(--bg-app);
 }
+.rail-toolbar select { flex: 1 1 100%; }
 .field textarea { min-height: 96px; }
 fieldset.field {
   flex-direction: row;
