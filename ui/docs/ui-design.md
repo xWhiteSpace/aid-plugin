@@ -1,24 +1,22 @@
 # Local A.I.D web UI — design record
 
-Adept UI-design skill. One shell: ribbon, GitHub nav, center workspace, chat rail. Code must follow this record.
+Adept UI-design skill. One shell: ribbon, GitHub nav, center views, chat rail. Code must follow this record.
 
-Confirmed stack (user-locked, all-free): TypeScript, React, Vite, `@xyflow/react` + `@dagrejs/dagre` (MIT), Agno AgentOS + A2A Cards (Apache-2.0), GitHub Issues/Projects as source of truth. No JointJS+, no Control Plane Pro, no extra UI kit. Icons are inline SVG. Chat prefers a local Cursor SDK endpoint when `AID_CURSOR_SDK_URL` is set; otherwise the same panel talks to AgentOS / a local stub.
+Confirmed stack (user-locked, all-free): TypeScript, React, Vite, `@xyflow/react` + `@dagrejs/dagre` (MIT), `react-resizable-panels` Panels (MIT, the dockable layout — do not write a second one), Agno AgentOS + A2A Cards (Apache-2.0), GitHub Issues/Projects as source of truth. No JointJS+, no Control Plane Pro, no component kit. Icons are inline SVG. Chat prefers a local Cursor SDK endpoint when `AID_CURSOR_SDK_URL` is set; otherwise the same panel talks to AgentOS / a local stub.
 
 ## Layout
 
-Four regions, no overlapping chrome except modal dialogs and the narrow-viewport chat overlay.
+Ribbon on top, status on the bottom, and Panels between them. Panels are `react-resizable-panels`' `Workspace`: tabsets are blocks. Drag a tab onto an edge of another block to split, onto its tab list to stack, and drag the separator to resize. Collapse and Full sit on each block's toolbar. Full covers the other blocks; Restore puts them back. Ctrl+M (keyboard move) moves the focused tab. The arrangement is saved in `localStorage` key `aid-ui-workspace-v1`. Reset layout restores the default. No overlapping chrome except modal dialogs and floating blocks the user tears out.
 
 | Region | Position | Role |
 |---|---|---|
-| Ribbon | Top, full width, 152px | Office ribbon: tab strip 32px, then that tab's groups only. Tabs are the softwares (GitHub, Cursor, AI Team Manager), separated the way File and Home are. A tab shows its sections (group label under the cluster, 1px separator). It does not show the other softwares. 32px icon, 11px name under the icon. |
-| Left nav | Below ribbon, 240px | GitHub source-of-truth tree: repository picker, issues list, projects list. Always on; ribbon clicks still change the center. |
-| Center | Remaining width | Primary: Projects board, Preview (chart / image / PDF / HTML), org Hierarchy, AI Team roster, Issues, Repository. One primary view at a time. |
-| Right rail | 320px | Cursor/chat. Composer accepts drag-drop issue refs from the left nav or center. |
-| Status | Bottom, 28px | Live vs stub: GitHub, Agno, A2A, chat adapter. |
+| Ribbon | Top, full width, 152px | Office ribbon: tab strip 32px, then that tab's groups only. Tabs are the softwares (GitHub, Cursor, AI Team Manager), separated the way File and Home are. A tab shows its sections (group label under the cluster, 1px separator). It does not show the other softwares. 32px icon, 11px name under the icon. A command focuses that block, or adds the tab back if it was closed. |
+| Panels | Between ribbon and status, fills the rest | Blocks, not a fixed 3-column grid. Default (wide): GitHub 240px · center tabs · Chat 320px. Default (under 900px, only when nothing is saved): the same three blocks stacked. Center tabs: Projects (selected), Issues, Repository, Preview, Hierarchy, AI Team. GitHub and Chat start collapsible. |
+| Status | Bottom, 28px | Live vs stub: GitHub, Agno, A2A, chat adapter. Reset layout. |
 
-Hidden until needed: Hire / Edit / Delete dialogs; confirm-delete; Preview file picker; left-nav collapse on narrow; chat overlay on narrow.
+Hidden until needed: Hire / Edit / Delete dialogs; confirm-delete; Preview file picker. A closed block comes back from its ribbon command. Side blocks collapse to their tab strip when the window is too narrow.
 
-Primary vs supporting: center is primary. Ribbon commands the center (and engineer CRUD). Left nav supplies GitHub context. Chat is supporting and may cite visible issues.
+Primary vs supporting: the open blocks are the work. Ribbon focuses a block (and engineer CRUD). GitHub supplies source-of-truth context. Chat may cite visible issues. Any block can be resized, stacked, split, collapsed, or expanded to fill the panels.
 
 Alignment: ribbon tabs left-aligned on the window chrome. The open tab's sections are left-aligned with 8px inner padding and 1px separators. Switching a tab only changes which sections are on the ribbon; it does not change the center. A command does. Panes share a 1px border. Density is compact (Office). No extra UI kit: the control is the Office tab → group → command ribbon, not a new bar.
 
@@ -35,7 +33,7 @@ Size, weight, position: ribbon icons 32px, command labels 11px/400, group labels
 
 ## Spacing and type scale
 
-Spacing: 4 / 8 / 12 / 16 / 24 / 32 (`--s1` … `--s5`). Ribbon height 152: tab strip 32 plus command band 120 (icon 32, wrapped command name, group label). Nav 240, rail 320, status 28. Card padding 12, list row 32 tall, dialog padding 24. Ribbon tab hit target is at least 32px tall. Ribbon command hit target 76×80.
+Spacing: 4 / 8 / 12 / 16 / 24 / 32 (`--s1` … `--s5`). Ribbon height 152: tab strip 32 plus command band 120 (icon 32, wrapped command name, group label). Default GitHub block 240px, default Chat block 320px; both are starting sizes inside Panels, not fixed columns. Status 28. Card padding 12, list row 32 tall, dialog padding 24. Ribbon tab hit target is at least 32px tall. Ribbon command hit target 76×80. Block toolbar buttons are at least 24px.
 
 Type (`Segoe UI`, `system-ui`, sans-serif):
 
@@ -97,7 +95,8 @@ Tab order: the selected software tab, then that tab's commands left to right, th
 - Enter on a ribbon command activates it. Choosing a software tab does not.
 - Left/Right on the tab strip changes software and shows only that tab's sections. Home/End go to the first/last software. Down moves into the first command of the open tab.
 - Left/Right on a command move within the open tab only (across its sections). Home/End go to the first/last command on that tab. Up returns to the software tab. Arrows move focus; they do not run the command.
-- Left nav: Up/Down between issues; Enter opens in center.
+- Left nav: Up/Down between issues; Enter opens the Issues block.
+- Panels tabs: arrow keys move between tabs in a block. Ctrl+M starts moving the focused tab; arrow keys pick the drop target, Enter drops it, Escape cancels. Delete or Backspace closes the focused tab.
 - Org chart: Tab to a node, Enter selects. Delete on a selected edge disconnects it. Delete on a selected hired role is not global (use ribbon Delete Engineer).
 - Chat: Enter sends, Shift+Enter newline. Drop or button inserts `#123` refs. Voice: Space on Mic starts/stops; result goes to the composer, never auto-sends.
 - Live region `polite` on status and new assistant messages.
@@ -110,9 +109,9 @@ Do not rely on pointer-only gestures: every drag-drop has an “Insert issue” 
 
 | Width | Layout |
 |---|---|
-| ≥1280 | Ribbon full; the open software's sections fit; nav 240; rail 320; center flex. |
-| 900–1279 | Nav 200; rail 280; ribbon commands keep icon+name; the open tab's sections scroll-x. Tabs stay on one strip and scroll if needed. |
-| <900 | Nav becomes a top-of-center list (collapsible); chat is an overlay opened by the Cursor tab → Chat; the open tab's sections scroll horizontally; status wraps. Every software stays reachable from the tab strip. |
+| ≥1280 | Ribbon full; the open software's sections fit. Default Panels: GitHub 240, center flex, Chat 320, side by side. |
+| 900–1279 | Same default arrangement; blocks shrink with the window. The open tab's sections scroll-x. Tabs stay on one strip and scroll if needed. |
+| <900 | First visit (no saved layout): GitHub, center, and Chat stacked. A saved layout is kept; collapsible side blocks collapse when they do not fit. The open tab's sections scroll horizontally; status wraps. Every software stays reachable from the tab strip. All commands reopen a closed block. |
 
 ## Cursor / chat
 

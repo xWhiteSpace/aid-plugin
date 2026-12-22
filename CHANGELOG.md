@@ -2,7 +2,7 @@
 
 ## 0.14.0 — 2026-12-16
 
-- Local A.I.D web UI (`ui/`): Office ribbon, GitHub left nav, center workspace, Cursor chat rail. Command `/aid-ui`. Design record: `ui/docs/ui-design.md`.
+- Local A.I.D web UI (`ui/`): Office ribbon, GitHub left nav, center views, Cursor chat rail. Command `/aid-ui`. Design record: `ui/docs/ui-design.md`.
 - Ribbon tabs are the softwares (GitHub, Cursor, AI Team Manager). Only the open tab's sections show. GitHub: Repository, Issues, Projects, Preview. Cursor: Chat, Plan. AI Team Manager: AI Team, Engineers (Hire / Edit / Delete), Hierarchy.
 - Stack is all-free: GitHub Issues/Projects as source of truth; Agno AgentOS (Apache-2.0) locally; A2A Agent Cards; org/dept/role/deliverable chart is React Flow `@xyflow/react` + Dagre (MIT). Not JointJS+. Not Agno Control Plane Pro.
 - Plugin agent identity from `agents/*.md`. Hire / Edit / Delete persist hired engineers in `.aid/engineers/`. Deliverable kinds: USR, REQ, FNC, CMP, UNT, TST.
@@ -11,6 +11,7 @@
 - Tests: `PYTHONPATH=ui/backend python3 -m unittest discover -s ui/backend/tests`; `cd ui/frontend && npm test && npm run lint`.
 - AI Team center is a React Flow graph (name, role, department, V-model kind on each agent node; hierarchy edges). Hire / Edit / Delete run from the graph. A2A JSON is no longer dumped as a text wall.
 - Loopback bind is `127.0.0.1` and `::1` so Safari `localhost` works; drag-drop uses `text/plain`; layout avoids Chrome-only CSS/APIs.
+- The browser shell uses `react-resizable-panels` Panels (MIT) for the blocks between the ribbon and the status bar. Tabs drag onto an edge to split, onto a tab list to stack, and separators resize them. Collapse and Full are on each block. The arrangement is stored in `aid-ui-workspace-v1`. Reset layout restores the default.
 
 ## 0.13.0 — 2026-11-25
 
