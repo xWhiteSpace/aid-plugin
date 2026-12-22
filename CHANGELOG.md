@@ -2,11 +2,13 @@
 
 ## 0.15.0 — 2026-12-22
 
-- Local A.I.D web UI follows the SpaceX visual system: black canvas, D-DIN type, uppercase tracked labels, hairline separators, and white primary actions. The ribbon stays.
+- Local A.I.D web UI follows the SpaceX visual system: black canvas, D-DIN type, uppercase tracked labels, hairline separators, and white primary actions.
+- The ribbon uses the Microsoft layout: 32px icon, function name under the icon, group name under the group.
+- Default Panels layout is explorer left (10%), main views center (80%), chat right (10%). Layout is stored in `aid-ui-workspace-v3`.
 - Ribbon and chat icons come from the Lucide SVG icon set.
 - Removed `ui/docs/ui-design.md` and `skills/ui-design/SKILL.md`.
 - Neighboring Panels blocks use a 1px hairline separator on a 9px hit track. `Workspace` renders a real `Separator`.
-- GitHub nav, Issues (list + detail), Repository, Projects cards, chat, Preview, dialogs, and graph nodes carry denser content. The pane tab is the title. Layout is stored in `aid-ui-workspace-v2`.
+- GitHub nav, Issues (list + detail), Repository, Projects cards, chat, Preview, dialogs, and graph nodes carry denser content. The pane tab is the title.
 
 ## 0.14.0 — 2026-12-16
 
