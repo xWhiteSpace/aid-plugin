@@ -583,5 +583,336 @@ class HierarchyImport(unittest.TestCase):
         self.assertEqual(sorted(aid_org.placed_agents(loaded)), PLUGIN_AGENTS)
 
 
+IN_USE_STAGES = [
+    ("SYS.1", "Requirements Elicitation", ["requirements"], ["USR*"], "violet", []),
+    ("SYS.2", "System Requirements Analysis", ["requirements"], ["REQ"], "violet", []),
+    ("SYS.3", "System Architectural Design", ["design"], ["FNC", "API", "CMP", "INT"], "blue", []),
+    ("SWE.1", "Software Requirements Analysis", ["requirements"], ["REQ*"], "violet", []),
+    ("SWE.2", "Software Architectural Design", ["design"], ["FNC*", "API*", "CMP*", "INT*"], "blue", []),
+    ("SWE.3", "Software Detailed Design and Unit Construction", ["build", "design"], ["UNT*"], "teal", []),
+    ("SWE.4", "Software Unit Verification", ["verification"], ["TST:unit*"], "green", []),
+    ("SWE.5", "Software Component Verification and Integration Verification", ["verification"], ["TST:integration*"], "green", []),
+    ("SWE.6", "Software Verification", ["verification"], ["TST:system*"], "green", []),
+    ("SYS.4", "System Integration and Integration Verification", ["verification"], ["TST:integration"], "green", []),
+    ("SYS.5", "System Verification", ["verification"], ["TST:system"], "green", []),
+    ("VAL.1", "Validation", ["verification"], ["TST:acceptance*"], "green", []),
+]
+UNUSED_STAGES = [
+    ("HWE.1", "Hardware Requirements Analysis", [], [], "orange", []),
+    ("HWE.2", "Hardware Design", [], [], "orange", []),
+    ("HWE.3", "Verification against Hardware Design", [], [], "orange", []),
+    ("HWE.4", "Verification against Hardware Requirements", [], [], "orange", []),
+    ("MLE.1", "Machine Learning Requirements Analysis", [], [], "pink", []),
+    ("MLE.2", "Machine Learning Architecture", [], [], "pink", []),
+    ("MLE.3", "Machine Learning Training", [], [], "pink", []),
+    ("MLE.4", "Machine Learning Model Testing", [], [], "pink", []),
+]
+
+
+def stage_tuple(row):
+    return (
+        row["id"],
+        row["name"],
+        list(row.get("teams") or []),
+        list(row.get("records") or []),
+        row.get("colour") or "",
+        list(row.get("was") or []),
+    )
+
+
+def run_cli(argv):
+    buf = StringIO()
+    err = StringIO()
+    old_out, old_err = sys.stdout, sys.stderr
+    sys.stdout, sys.stderr = buf, err
+    try:
+        rc = aid_org.main(argv)
+    finally:
+        sys.stdout, sys.stderr = old_out, old_err
+    return rc, buf.getvalue(), err.getvalue()
+
+
+class StageDefaults(unittest.TestCase):
+    def test_shipped_defaults_match_spec_table(self):
+        path = os.path.join(PLUGIN, "contracts", "EngineeringStage.default.md")
+        self.assertTrue(os.path.isfile(path), path)
+        text = aid_org.read_text(path)
+        self.assertIn("Based on the process names of Automotive SPICE® 4.1", text)
+        self.assertNotIn("compliant", text.lower())
+        self.assertNotIn("capability level 1", text.lower())
+        catalog = aid_org.load_default_stages(PLUGIN)
+        self.assertEqual([stage_tuple(row) for row in catalog["stages"]], IN_USE_STAGES)
+        self.assertEqual([stage_tuple(row) for row in catalog["unused"]], UNUSED_STAGES)
+        checked = aid_org.validate_stages(catalog, PLUGIN, PLUGIN)
+        self.assertEqual(len(checked["stages"]), 12)
+        self.assertEqual(checked["homes"]["USR"], "SYS.1")
+        self.assertEqual(checked["homes"]["REQ"], "SWE.1")
+        self.assertEqual(checked["homes"]["UNT"], "SWE.3")
+        self.assertEqual(checked["homes"]["TST:acceptance"], "VAL.1")
+
+    def test_no_aspice_pdf_in_repo(self):
+        for folder, _, files in os.walk(PLUGIN):
+            for name in files:
+                self.assertFalse(name.lower().endswith(".pdf"), os.path.join(folder, name))
+
+    def test_missing_file_uses_builtin_defaults(self):
+        root = tempfile.mkdtemp()
+        try:
+            loaded = aid_org.load_stages(root, PLUGIN)
+            self.assertEqual(loaded["source_kind"], "default")
+            self.assertEqual([row["id"] for row in loaded["stages"]], [row[0] for row in IN_USE_STAGES])
+            self.assertFalse(os.path.isfile(os.path.join(root, ".aid", "EngineeringStage.md")))
+        finally:
+            shutil.rmtree(root)
+
+    def test_plugin_update_does_not_rewrite_user_file(self):
+        root = tempfile.mkdtemp()
+        plugin = tempfile.mkdtemp()
+        try:
+            shutil.copytree(os.path.join(PLUGIN, "contracts"), os.path.join(plugin, "contracts"))
+            shutil.copytree(os.path.join(PLUGIN, "agents"), os.path.join(plugin, "agents"))
+            user = os.path.join(root, ".aid", "EngineeringStage.md")
+            custom = """# Engineering stages
+
+## Stages
+| Id | Name | Teams | Records | Colour | Was |
+|---|---|---|---|---|---|
+| need | Understand the need | requirements | USR*, REQ* | violet | SYS.1 |
+"""
+            write(user, custom)
+            before = aid_org.read_text(user)
+            write(
+                os.path.join(plugin, "contracts", "EngineeringStage.default.md"),
+                aid_org.read_text(os.path.join(PLUGIN, "contracts", "EngineeringStage.default.md"))
+                + "\n",
+            )
+            loaded = aid_org.load_stages(root, plugin)
+            self.assertEqual(loaded["source_kind"], "file")
+            self.assertEqual(loaded["stages"][0]["id"], "need")
+            self.assertEqual(aid_org.read_text(user), before)
+            rc, out, err = run_cli(["stages", "check", "--root", root, "--plugin", plugin])
+            self.assertEqual(rc, 0, err)
+            self.assertIn("ok", out)
+            self.assertEqual(aid_org.read_text(user), before)
+        finally:
+            shutil.rmtree(root)
+            shutil.rmtree(plugin)
+
+    def test_cli_stages_check_default(self):
+        rc, out, err = run_cli(["stages", "check", "--root", PLUGIN, "--plugin", PLUGIN])
+        self.assertEqual(rc, 0, err)
+        self.assertIn("ok", out)
+
+    def test_existing_commands_still_work(self):
+        rc, out, err = run_cli(["check", "--root", PLUGIN, "--team", "verification", "--plugin", PLUGIN])
+        self.assertEqual(rc, 0, err)
+        rc, out, err = run_cli(["merge", "--root", PLUGIN, "--team", "design", "--plugin", PLUGIN])
+        self.assertEqual(rc, 0, err)
+        rc, out, err = run_cli([
+            "brief", "--root", PLUGIN, "--plugin", PLUGIN,
+            "--agent", "test-master", "--team", "verification", "--issue", "42", "--stage", "SWE.4",
+        ])
+        self.assertEqual(rc, 0, err)
+        self.assertTrue(out.startswith("AID-BRIEF 1 sha256:"))
+        self.assertIn("SWE.4 Software Unit Verification (verification)", out)
+        rc, out, err = run_cli(["hierarchy", "check", "--root", PLUGIN, "--plugin", PLUGIN])
+        self.assertEqual(rc, 0, err)
+
+
+class StageChecks(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.base = aid_org.load_default_stages(PLUGIN)
+
+    def tearDown(self):
+        shutil.rmtree(self.root)
+
+    def check(self, catalog):
+        return aid_org.validate_stages(catalog, self.root, PLUGIN)
+
+    def test_at_least_one_stage(self):
+        catalog = {"stages": [], "unused": list(self.base["unused"])}
+        with self.assertRaises(aid_org.OrgError) as ctx:
+            self.check(catalog)
+        self.assertIn("at least one stage", str(ctx.exception))
+
+    def test_duplicate_ids_are_refused(self):
+        catalog = aid_org.parse_stages(aid_org.format_stages(self.base))
+        catalog["stages"][1]["id"] = "SYS.1"
+        with self.assertRaises(aid_org.OrgError) as ctx:
+            self.check(catalog)
+        self.assertIn("duplicate", str(ctx.exception))
+
+    def test_duplicate_was_is_refused(self):
+        catalog = aid_org.parse_stages(aid_org.format_stages(self.base))
+        catalog["stages"][0]["was"] = ["OLD.1"]
+        catalog["stages"][1]["was"] = ["OLD.1"]
+        with self.assertRaises(aid_org.OrgError) as ctx:
+            self.check(catalog)
+        self.assertIn("Was", str(ctx.exception))
+
+    def test_bad_id_charset_is_refused(self):
+        catalog = aid_org.parse_stages(aid_org.format_stages(self.base))
+        catalog["stages"][0]["id"] = "SYS_1"
+        with self.assertRaises(aid_org.OrgError) as ctx:
+            self.check(catalog)
+        self.assertIn("letters, digits, dots and dashes", str(ctx.exception))
+
+    def test_unknown_team_is_refused(self):
+        catalog = aid_org.parse_stages(aid_org.format_stages(self.base))
+        catalog["stages"][0]["teams"] = ["ghost"]
+        with self.assertRaises(aid_org.OrgError) as ctx:
+            self.check(catalog)
+        self.assertIn("ghost", str(ctx.exception))
+
+    def test_unknown_record_kind_is_refused(self):
+        catalog = aid_org.parse_stages(aid_org.format_stages(self.base))
+        catalog["stages"][0]["records"] = ["XYZ"]
+        with self.assertRaises(aid_org.OrgError) as ctx:
+            self.check(catalog)
+        self.assertIn("XYZ", str(ctx.exception))
+
+    def test_unknown_test_level_is_refused(self):
+        catalog = aid_org.parse_stages(aid_org.format_stages(self.base))
+        catalog["stages"][6]["records"] = ["TST:smoke*"]
+        with self.assertRaises(aid_org.OrgError) as ctx:
+            self.check(catalog)
+        self.assertIn("TST:smoke", str(ctx.exception))
+
+    def test_two_homes_for_one_kind_are_refused(self):
+        catalog = aid_org.parse_stages(aid_org.format_stages(self.base))
+        catalog["stages"][1]["records"] = ["REQ*"]
+        with self.assertRaises(aid_org.OrgError) as ctx:
+            self.check(catalog)
+        self.assertIn("home", str(ctx.exception))
+
+    def test_unknown_stage_on_issue_warns_and_does_not_block(self):
+        catalog = aid_org.load_stages(self.root, PLUGIN)
+        issues = [
+            {"number": 7, "labels": ["stage:NOPE"], "open": True},
+            {"number": 8, "labels": ["stage:SWE.3"], "open": True},
+        ]
+        warnings = aid_org.issue_stage_warnings(catalog, issues)
+        self.assertTrue(any("unknown stage NOPE" in line for line in warnings))
+        path = os.path.join(self.root, "issues.json")
+        write(path, json.dumps(issues))
+        rc, out, err = run_cli([
+            "stages", "check", "--root", self.root, "--plugin", PLUGIN, "--issues", path,
+        ])
+        self.assertEqual(rc, 0, err)
+        self.assertIn("ok", out)
+        self.assertIn("unknown stage NOPE", out)
+        self.assertNotIn("error:", err)
+
+
+class StageEdits(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        write(
+            os.path.join(self.root, ".aid", "EngineeringStage.md"),
+            aid_org.read_text(os.path.join(PLUGIN, "contracts", "EngineeringStage.default.md")),
+        )
+
+    def tearDown(self):
+        shutil.rmtree(self.root)
+
+    def loaded(self):
+        return aid_org.load_stages(self.root, PLUGIN)
+
+    def ids(self):
+        return [row["id"] for row in self.loaded()["stages"]]
+
+    def test_add_stage(self):
+        aid_org.add_stage(
+            self.root, "SEC", "Security review",
+            teams=["quality"], records=[], colour="yellow", plugin_dir=PLUGIN,
+        )
+        row = aid_org.find_stage_row(self.loaded(), "SEC")
+        self.assertIsNotNone(row)
+        self.assertEqual(row["name"], "Security review")
+        self.assertEqual(row["teams"], ["quality"])
+        rc, out, err = run_cli([
+            "stages", "add", "--root", self.root, "--plugin", PLUGIN,
+            "--id", "DOC", "--name", "Docs", "--teams", "records", "--colour", "grey",
+        ])
+        self.assertEqual(rc, 0, err)
+        self.assertIn("DOC", self.ids())
+
+    def test_rename_stage(self):
+        aid_org.rename_stage(self.root, "SWE.3", "Build the unit", PLUGIN)
+        row = aid_org.find_stage_row(self.loaded(), "SWE.3")
+        self.assertEqual(row["name"], "Build the unit")
+        self.assertEqual(row["id"], "SWE.3")
+        rc, out, err = run_cli([
+            "stages", "rename", "--root", self.root, "--plugin", PLUGIN,
+            "--id", "SWE.3", "--name", "Construct units",
+        ])
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(aid_org.find_stage_row(self.loaded(), "SWE.3")["name"], "Construct units")
+
+    def test_reorder_stage(self):
+        aid_org.reorder_stage(self.root, "VAL.1", 0, PLUGIN)
+        self.assertEqual(self.ids()[0], "VAL.1")
+        rc, out, err = run_cli([
+            "stages", "reorder", "--root", self.root, "--plugin", PLUGIN,
+            "--id", "SYS.1", "--index", "0",
+        ])
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.ids()[0], "SYS.1")
+        self.assertEqual(self.ids()[1], "VAL.1")
+
+    def test_change_id_puts_old_id_in_was(self):
+        aid_org.change_stage_id(self.root, "SWE.3", "build", PLUGIN)
+        row = aid_org.find_stage_row(self.loaded(), "build")
+        self.assertIsNotNone(row)
+        self.assertEqual(row["was"], ["SWE.3"])
+        self.assertIsNone(aid_org.find_stage_row(self.loaded(), "SWE.3"))
+        resolved = aid_org.resolve_stage(self.loaded(), "SWE.3")
+        self.assertEqual(resolved["id"], "build")
+        rc, out, err = run_cli([
+            "stages", "change-id", "--root", self.root, "--plugin", PLUGIN,
+            "--id", "VAL.1", "--new-id", "accept",
+        ])
+        self.assertEqual(rc, 0, err)
+        row = aid_org.find_stage_row(self.loaded(), "accept")
+        self.assertEqual(row["was"], ["VAL.1"])
+
+    def test_remove_stage(self):
+        aid_org.remove_stage(self.root, "SYS.5", PLUGIN)
+        self.assertNotIn("SYS.5", self.ids())
+        rc, out, err = run_cli([
+            "stages", "remove", "--root", self.root, "--plugin", PLUGIN, "--id", "HWE.1",
+        ])
+        self.assertEqual(rc, 0, err)
+        unused = [row["id"] for row in self.loaded()["unused"]]
+        self.assertNotIn("HWE.1", unused)
+
+    def test_map_stage_to_team(self):
+        aid_org.map_stage_teams(self.root, "SWE.3", ["design"], PLUGIN)
+        row = aid_org.find_stage_row(self.loaded(), "SWE.3")
+        self.assertEqual(row["teams"], ["design"])
+        rc, out, err = run_cli([
+            "stages", "map", "--root", self.root, "--plugin", PLUGIN,
+            "--id", "SWE.3", "--teams", "build,design",
+        ])
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(aid_org.find_stage_row(self.loaded(), "SWE.3")["teams"], ["build", "design"])
+
+    def test_compare_shows_repo_differences(self):
+        aid_org.rename_stage(self.root, "SYS.1", "Needs", PLUGIN)
+        aid_org.add_stage(self.root, "SEC", "Security", teams=["quality"], colour="yellow", plugin_dir=PLUGIN)
+        rc, out, err = run_cli([
+            "stages", "--compare", "--root", self.root, "--plugin", PLUGIN,
+        ])
+        self.assertEqual(rc, 0, err)
+        self.assertIn("changed SYS.1 name", out)
+        self.assertIn("only in repo: SEC", out)
+        rc, out, err = run_cli([
+            "stages", "--compare", "--root", PLUGIN, "--plugin", PLUGIN,
+        ])
+        self.assertEqual(rc, 0, err)
+        self.assertIn("built-in defaults apply", out)
+
+
 if __name__ == "__main__":
     unittest.main()
