@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.3 — 2026-12-22
+
+- The shell uses layered dark surfaces, rounded controls, cards, columns, chat bubbles, and dialogs. Native inputs match those controls.
+
 ## 0.14.2 — 2026-12-22
 
 - Panels follow the MATLAB desktop: unequal docked blocks, an 8px divider that resizes the blocks on either side, and no button row under the tabs. Drag a tab onto a block edge to dock it, or onto the tab strip to stack it.

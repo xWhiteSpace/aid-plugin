@@ -18,7 +18,7 @@ Hidden until needed: Hire / Edit / Delete dialogs; confirm-delete; Preview file 
 
 Primary vs supporting: the open blocks are the work. Ribbon focuses a block (and engineer CRUD). GitHub supplies source-of-truth context. Chat may cite visible issues. Any block can be resized by its divider, stacked as a tab, or docked to an edge. Side blocks stay narrower than the center.
 
-Alignment: ribbon tabs left-aligned on the window chrome. The open tab's sections are left-aligned with 8px inner padding and 1px separators. Switching a software tab opens that software's window and shows its sections. A command opens its own window. Neighboring blocks are separated by an 8px divider. Density is compact (Office). No extra UI kit: the control is the Office tab → group → command ribbon, not a new bar.
+Alignment: ribbon tabs left-aligned on the window chrome. The open tab's sections are left-aligned with 8px inner padding and 1px separators. Switching a software tab opens that software's window and shows its sections. A command opens its own window. Neighboring blocks are separated by an 8px divider. Density is compact. No extra UI kit: the ribbon, panels, and controls are styled in this record.
 
 ## Visual hierarchy
 
@@ -33,7 +33,7 @@ Size, weight, position: ribbon icons 32px, command labels 11px/400, group labels
 
 ## Spacing and type scale
 
-Spacing: 4 / 8 / 12 / 16 / 24 / 32 (`--s1` … `--s5`). Ribbon height 152: tab strip 32 plus command band 120 (icon 32, wrapped command name, group label). Default GitHub block 240px, default Chat block 320px; both are starting sizes inside Panels, not fixed columns. Panel divider 8px. Status 28. Card padding 12, list row 32 tall, dialog padding 24. Ribbon tab hit target is at least 32px tall. Ribbon command hit target 76×80. Tab close hit target is at least 24px.
+Spacing: 4 / 8 / 12 / 16 / 24 / 32 (`--s1` … `--s5`). Corner radius: 4px on controls and tabs, 8px on cards, columns, bubbles, and dialogs. Ribbon height 152: tab strip 32 plus command band 120 (icon 32, wrapped command name, group label). Default GitHub block 240px, default Chat block 320px; both are starting sizes inside Panels, not fixed columns. Panel divider 8px. Status 28. Card padding 12, list row 32 tall, dialog padding 24. Ribbon tab hit target is at least 32px tall. Ribbon command hit target 76×80. Tab close hit target is at least 24px.
 
 Type (`Segoe UI`, `system-ui`, sans-serif):
 
@@ -49,7 +49,7 @@ Do not sprinkle ad-hoc pixels outside this scale and the ribbon/nav/rail constan
 
 ## Colour and contrast
 
-Dark shell around a React Flow canvas. Target WCAG 2.2 AA (4.5:1 text, 3:1 UI).
+Finished dark desktop, not a wireframe. Surfaces are layered: app `#141414`, ribbon `#1A1A1A`, pane `#1E1E1E`, raised card `#252525`. Controls, cards, columns, bubbles, and dialogs use 4px or 8px corners. Native inputs, selects, and textareas use the same fill, border, and corner as the buttons. Target WCAG 2.2 AA (4.5:1 text, 3:1 UI).
 
 | Token | Value | On | Ratio (target) |
 |---|---|---|---|
@@ -57,6 +57,7 @@ Dark shell around a React Flow canvas. Target WCAG 2.2 AA (4.5:1 text, 3:1 UI).
 | `--muted` | `#C4C4C4` | `#1E1E1E` | 9.6:1 |
 | `--bg-app` | `#141414` | — | — |
 | `--bg-ribbon` | `#1A1A1A` | — | — |
+| `--bg-raised` | `#252525` | `--ink` | 13.6:1 |
 | `--line` | `#6E6E6E` | — | 3.2:1 UI vs pane |
 | `--accent` | `#6CB6FF` | `#1E1E1E` | 7.4:1 |
 | `--accent-soft` | `#1A3A5C` | `--ink` | 9.1:1 |

@@ -12,6 +12,9 @@
   --focus: #6cb6ff;
   --disabled: #8a8a8a;
   --hover: #2a2a2a;
+  --bg-raised: #252525;
+  --radius: 4px;
+  --radius-card: 8px;
   --kind-usr: #5c2e91;
   --kind-req: #0a5ea8;
   --kind-fnc: #0b6a0b;
@@ -54,6 +57,13 @@ body {
 }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
+input, select, textarea {
+  background: var(--bg-app);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink);
+}
+select, input { min-height: var(--s6); }
 [hidden] { display: none !important; }
 
 :focus-visible {
@@ -174,7 +184,7 @@ button { cursor: pointer; }
   align-items: center;
   gap: var(--s1);
   padding: var(--s2) var(--s1);
-  border-radius: var(--s1);
+  border-radius: var(--radius);
 }
 .ribbon-cmd:hover { background: var(--hover); }
 .ribbon-cmd[aria-pressed="true"] {
@@ -253,6 +263,7 @@ button { cursor: pointer; }
   margin: var(--s3) var(--s4) 0;
   padding: var(--s3);
   border: 1px solid var(--danger);
+  border-radius: var(--radius);
   color: var(--danger);
   background: #3a1c1c;
   display: flex;
@@ -304,7 +315,9 @@ button { cursor: pointer; }
   flex: 0 0 200px;
   background: var(--bg-app);
   border: 1px solid var(--line);
+  border-radius: var(--radius-card);
   min-height: 100%;
+  overflow: hidden;
 }
 .column h3 {
   margin: 0;
@@ -318,9 +331,10 @@ button { cursor: pointer; }
 .card {
   margin: var(--s2);
   padding: var(--s3);
-  background: var(--bg-pane);
-  border: 1px solid var(--line);
+  background: var(--bg-raised);
+  border: 1px solid transparent;
   border-left-width: 4px;
+  border-radius: var(--radius-card);
   cursor: grab;
 }
 .card:hover { border-color: var(--accent); }
@@ -355,9 +369,10 @@ button { cursor: pointer; }
 }
 .team-node {
   border: 1px solid var(--line);
-  background: #1e1e1e;
+  background: var(--bg-raised);
   color: var(--ink);
   padding: var(--s2) var(--s3);
+  border-radius: var(--radius);
   -webkit-user-select: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -420,6 +435,8 @@ button { cursor: pointer; }
 .seg {
   display: flex;
   border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
 }
 .seg button {
   border: 0;
@@ -441,7 +458,8 @@ button { cursor: pointer; }
 }
 .bubble {
   padding: var(--s3);
-  border: 1px solid var(--line);
+  border: 0;
+  border-radius: var(--radius-card);
   max-width: 100%;
   white-space: pre-wrap;
 }
@@ -450,7 +468,8 @@ button { cursor: pointer; }
 .chips { display: flex; flex-wrap: wrap; gap: var(--s1); padding: var(--s2) var(--s3) 0; }
 .chips button {
   border: 1px solid var(--line);
-  background: var(--bg-pane);
+  background: var(--bg-raised);
+  border-radius: var(--radius);
   min-height: 24px;
   padding: 0 var(--s2);
   font-size: var(--caption);
@@ -476,7 +495,9 @@ button { cursor: pointer; }
   min-height: 72px;
   resize: vertical;
   border: 1px solid var(--line);
+  border-radius: var(--radius);
   padding: var(--s2);
+  background: var(--bg-app);
 }
 .composer-row {
   display: flex;
@@ -494,6 +515,7 @@ button { cursor: pointer; }
   min-height: var(--s6);
   padding: 0 var(--s4);
   border: 1px solid transparent;
+  border-radius: var(--radius);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -512,7 +534,7 @@ button { cursor: pointer; }
   cursor: not-allowed;
   opacity: 1;
 }
-.secondary { background: var(--bg-pane); border-color: var(--line); }
+.secondary { background: var(--bg-raised); border-color: var(--line); }
 .danger { background: var(--danger); color: #141414; }
 
 .status {
@@ -586,12 +608,13 @@ button { cursor: pointer; }
 }
 .org-node {
   border: 1px solid var(--line);
-  background: #1e1e1e;
+  background: var(--bg-raised);
   color: var(--ink);
   padding: var(--s2) var(--s3);
   width: 160px;
   font-size: var(--caption);
   line-height: 16px;
+  border-radius: var(--radius);
 }
 .org-node.department { font-weight: 600; text-align: center; background: #252525; }
 .org-node.role { min-height: 56px; }
@@ -611,6 +634,7 @@ button { cursor: pointer; }
 .modal {
   background: var(--bg-pane);
   border: 1px solid var(--line);
+  border-radius: var(--radius-card);
   width: min(480px, calc(100% - 32px));
   padding: var(--s5);
   max-height: calc(100% - 32px);
@@ -621,9 +645,10 @@ button { cursor: pointer; }
 .field label { font-size: var(--caption); line-height: 16px; font-weight: 600; }
 .field input, .field textarea, .field select, .rail-toolbar select {
   border: 1px solid var(--line);
+  border-radius: var(--radius);
   padding: var(--s2);
   min-height: var(--s6);
-  background: var(--bg-pane);
+  background: var(--bg-app);
 }
 fieldset.field {
   flex-direction: row;
@@ -838,7 +863,8 @@ fieldset.field input[type="checkbox"] {
 }
 .layout-reset {
   border: 1px solid var(--line);
-  background: var(--bg-pane);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
   min-height: 24px;
   padding: 0 var(--s2);
   font-size: var(--caption);
