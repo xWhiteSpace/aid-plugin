@@ -50,7 +50,7 @@ Every registry entry is keyed by its id and carries at least:
 | `proposed_by` | string | Subagent name |
 
 Kind-specific extras (all optional unless noted):
-- **USR:** `who`, `why`, `constraints[]`, `source`, `effort` `{lane, gates, use, done_enough, futures[], stages[], reason, grow_for}` (`tiny` 2 / `small` 4 / `standard` 7 / `large` 11; required on create — Imagine the use)
+- **USR:** `who`, `why`, `constraints[]`, `source`, `effort` `{lane, use, done_enough, futures[], stages[], reason, grow_for}` (`tiny` / `small` / `standard` / `large`; required on create — Imagine the use)
 - **REQ:** `priority` (`must`/`should`/`could`), `acceptance` (required, measurable), `type` (`functional`/`constraint`/`quality`), `effort` (copy from the parent USR unless this REQ earns a different lane with a written reason)
 - **FNC:** `inputs[]`, `outputs[]`, `rule`
 - **API:** `route` or `channel`, `contract_version`, `request` `{headers,query,body}`, `response.success.body`, `errors[]`

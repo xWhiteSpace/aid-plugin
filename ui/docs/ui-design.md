@@ -11,7 +11,7 @@ Ribbon on top, status on the bottom, and Panels between them. Panels are `react-
 | Region | Position | Role |
 |---|---|---|
 | Ribbon | Top, full width, 152px | Office ribbon: tab strip 32px, then that tab's groups only. Tabs are the softwares (GitHub, Cursor, AI Team Manager), separated the way File and Home are. A tab shows its sections (group label under the cluster, 1px separator). It does not show the other softwares. 32px icon, 11px name under the icon. A command focuses that block, or adds the tab back if it was closed. |
-| Panels | Between ribbon and status, fills the rest | Blocks, not a fixed 3-column grid. Default (wide): GitHub 240px · center tabs · Chat 320px. Default (under 900px, only when nothing is saved): the same three blocks stacked. Center tabs: Projects (selected), Issues, Repository, Preview, Hierarchy, AI Team. GitHub and Chat start collapsible. |
+| Panels | Between ribbon and status, fills the rest | Blocks, not a fixed 3-column grid. Default (wide): GitHub 240px · center tabs · Chat 320px. Default (under 900px, only when nothing is saved): the same three blocks stacked. Center tabs: Projects (selected), Issues, Repository, Preview, Thread, Workspace, Hierarchy, AI Team. GitHub and Chat start collapsible. |
 | Status | Bottom, 28px | Live vs stub: GitHub, Agno, A2A, chat adapter. Reset layout. |
 
 Hidden until needed: Hire / Edit / Delete dialogs; confirm-delete; Preview file picker. A closed block comes back from its ribbon command. Side blocks collapse to their tab strip when the window is too narrow.
@@ -27,7 +27,7 @@ Alignment: ribbon tabs left-aligned on the window chrome. The open tab's section
 3. Selected GitHub issue in the left nav and issue chips in chat.
 4. Status text and muted group labels.
 
-One primary action per view: Projects → open issue; Hierarchy → rewire or place a node; AI Team → Hire Engineer (graph); Chat → Send; Preview → Open file.
+One primary action per view: Projects → open issue; Thread → open an item drawer; Workspace → save the canvas; Hierarchy → rewire or place a node; AI Team → Hire Engineer (graph); Chat → Send; Preview → Open file; Terminal → type in the shell.
 
 Size, weight, position: ribbon icons 32px, command labels 11px/400, group labels 11px/600. Center title 20px/600. Body 13px/400. Status 11px.
 
@@ -127,7 +127,15 @@ The terminal panel is off by default. The user turns it on for the session. A pl
 
 ## Shared canvas
 
-Hierarchy, AI Team, digital thread, and workspace render through one dark React Flow 13 canvas (`forceColorMode="dark"`). It shows a dotted background, zoom controls, a minimap, and the React Flow label. Workspace canvases save as JSON Canvas 1.0 files in `.aid/canvases/`. Node and edge changes apply with `changes.applyTo`. Styles from `@xyflow/react` sit in the `xyflow` CSS layer.
+Hierarchy, AI Team, digital thread, and workspace render through one dark React Flow 13 canvas (`forceColorMode="dark"`). It shows a dotted background, zoom controls, a minimap, and the React Flow label. Node and edge changes apply with `changes.applyTo`. Styles from `@xyflow/react` sit in the `xyflow` CSS layer.
+
+## Digital thread
+
+The Thread tab reads `GET /api/thread` from the SQLite index at `.aid/cache/index.sqlite`. One lane per stage. Filters, property drawers, and flow highlighting. Click an item to keep the path that led to it and the path that came from it bright. Relationship editing writes drafts, then Save. User links and hides live in `.aid/relationships.jsonl`.
+
+## Workspace
+
+The Workspace tab holds notes, items, files, and groups. A saved canvas is a JSON Canvas 1.0 file in `.aid/canvases/`. A line between two AID items is a real relationship. A line that touches a note is drawing only.
 
 ## Org / hierarchy
 

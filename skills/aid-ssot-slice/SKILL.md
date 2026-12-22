@@ -22,12 +22,12 @@ The JSON has that node, neighbors in range, chain-adjacent INT/TST, live project
 
 ## When
 
-- `/issue` runner: after Gate 1, slice the new REQ(s) and hand the JSON to every downstream role (and to Last Boss for the light per-stage check).
+- `/issue` runner: after the USR/REQ batch is published, slice the new REQ(s) and hand the JSON to every later role.
 - Any role that was given only an id: run this before designing.
 - **Wider or full:** if a decision needs a neighbor outside the slice, ask `ssot-gate` for `--hops N` or the full graph (`registries/` + `graph/edges.json`). Do not guess missing nodes.
 
 ## Stays whole-project
 
 - `ssot-gate` publish lint is still full-graph.
-- Last Boss reviews the **full graph** at design-complete and Done (per-stage challenges are this slice only).
+- Quality reviews the **full graph** on a larger job before Done.
 - `/v-view` is still the whole project.

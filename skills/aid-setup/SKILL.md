@@ -8,7 +8,7 @@ user-invocable: false
 
 This command prepares **this product repo** for `/issue` and the board. It does not install the Cursor plugin. The plugin is already loaded from `~/.cursor/plugins/local/aid-plugin`. Re-copy that folder from the aidBots repo and reload Cursor when the plugin source has changed.
 
-Write `.cursor/rules/aid-config.mdc`: an always-applied rule every A.I.D skill and subagent reads. Confirm the **tool stack** so later roles never guess a language or runner. Then create the GitHub Project, the parent issue form, and the gate Action.
+Write `.cursor/rules/aid-config.mdc`: an always-applied rule every A.I.D skill and subagent reads. Confirm the **tool stack** so later roles never guess a language or runner. Then create the GitHub Project, the issue form, and the gate Action.
 
 ## 1. Project labels
 Ask for one or more short labels (2 to 5 uppercase letters or digits, e.g. `ACME`). Each label is its own id space: `USR-ACME-001`. If a rule file exists, show its labels and ask what to add or retire. Never rename a label that already has published ids.
@@ -67,8 +67,6 @@ issue-manager: inherit-parent
 
 The `stack` / `tol` lines are the confirmed catalog Adept and Test Master must follow. If a slot is `none`, write `none`. Do not write a model slug you have not confirmed. A.I.D is this chat (`inherit-parent`). Do not store `gpt-6-luna`.
 
-Add the line `contracts: on` unless the person asked for `contracts: off`.
-
 Copy plugin contracts into `.aid/` when those files are missing: `OrgRules.md`, `CustomOrgRules.md` from the template, `ProjectRules.md` from the template, `EngineeringStage.md` from the default list, `hierarchy.json` from the default, and `teams/<team>/TeamRules.md`. Write models into `hierarchy.json`. Do not overwrite a file the person already edited.
 
 Write `.cursor/hooks.json` so `preToolUse` and `beforeShellExecution` run `python3 <plugin>/scripts/vmodel_guard.py` and `subagentStart` runs `python3 <plugin>/scripts/aid_brief_guard.py`.
@@ -85,7 +83,7 @@ python3 <plugin>/scripts/vmodel_board.py .vmodel setup
 
 That writes `.github/ISSUE_TEMPLATE/aid-request.yml`, `.github/workflows/aid-gates.yml` and `.github/aid-gate.py`, and creates a new Project with Workflow Status (Backlog, Ready, In progress, In review, Done) and one kanban named Board. `gh` must be authenticated for this repo. If `.vmodel/board.json` already has a `project_id`, the script stops and reports that project. If `gh` is missing or the call fails, say so. Do not invent a project id.
 
-Do not open a parent issue here. The person files that with `/issue`.
+Do not open an issue here. The person files that with `/issue`.
 
 ## Reply
 Labels, isolation, models, the confirmed stack table, published TOL ids, the path of `aid-config.mdc`, the board project id or the reason it was not created, and the paths of the issue form and the gate workflow. Tell the person the next command is `/issue`.
