@@ -8,6 +8,7 @@ import {
   type TabNode,
   type TabRenderProps,
   type WorkspaceModel,
+  type WorkspaceModelInput,
 } from "react-resizable-panels";
 import { PaneHost } from "./PaneHost";
 import {
@@ -86,9 +87,10 @@ export const AidWorkspace = forwardRef<WorkspaceHandle, { onPaneFocused: (pane: 
   function AidWorkspace({ onPaneFocused }, ref) {
     const workspaceRef = useWorkspaceRef<PaneTabData>();
     const collapsibleIds = useRef(new Set<string>());
-    const [initialModel] = useState(() => loadWorkspaceModel(readSaved(), isNarrow()));
+    const [layoutEpoch, setLayoutEpoch] = useState(0);
+    const [initialModel, setInitialModel] = useState(() => loadWorkspaceModel(readSaved(), isNarrow()));
 
-    const persist = useCallback((model: WorkspaceModel<PaneTabData>) => {
+    const persist = useCallback((model: WorkspaceModel<PaneTabData> | WorkspaceModelInput<PaneTabData>) => {
       try {
         window.localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(model));
       } catch {
@@ -116,14 +118,16 @@ export const AidWorkspace = forwardRef<WorkspaceHandle, { onPaneFocused: (pane: 
         }
       },
       resetLayout() {
-        const api = workspaceRef.current;
-        if (!api) return;
-        persist(api.setModel(defaultWorkspaceModel(isNarrow())));
+        const next = defaultWorkspaceModel(isNarrow());
+        persist(next);
+        setInitialModel(next);
+        setLayoutEpoch((epoch) => epoch + 1);
       },
     }), [persist, workspaceRef]);
 
     return (
       <Workspace
+        key={layoutEpoch}
         className="aid-workspace"
         id="aid-workspace"
         aria-label="Panels"

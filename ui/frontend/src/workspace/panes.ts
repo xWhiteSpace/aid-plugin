@@ -82,7 +82,7 @@ export function defaultWorkspaceModel(narrow: boolean): WorkspaceModelInput<Pane
           id: "tabset-chat",
           size: narrow ? "220px" : "320px",
           minWidth: "240px",
-          minHeight: "160px",
+          minHeight: "240px",
           collapsible: true,
           selectedId: "chat",
           tabs: [paneTab("chat")],

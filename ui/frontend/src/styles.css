@@ -477,7 +477,18 @@ button { cursor: pointer; }
   border: 1px solid var(--line);
   padding: var(--s2);
 }
-.composer-row { display: flex; gap: var(--s2); align-items: center; }
+.composer-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+  min-width: 0;
+}
+.composer-row input {
+  min-width: 0;
+  flex: 1 1 140px;
+  max-width: 100%;
+}
 .primary, .secondary, .danger {
   min-height: var(--s6);
   padding: 0 var(--s4);
@@ -711,7 +722,7 @@ fieldset.field input[type="checkbox"] {
   min-height: 0;
   min-width: 0;
   height: 100%;
-  overflow: hidden;
+  overflow: auto;
   display: flex;
   flex-direction: column;
 }
