@@ -126,6 +126,6 @@ Open http://127.0.0.1:7777/aid-ui or http://localhost:7777/aid-ui (Safari: eithe
 | Cursor SDK chat | `AID_CURSOR_SDK_URL` | Same chat panel, Agno then stub |
 | Voice | Browser Speech Recognition / speechSynthesis | Mic disabled |
 
-Dark ribbon tabs, one software at a time (tab, then sections): **GitHub** (Repository, Issues, Projects, Preview), **Cursor** (Chat, Plan), **AI Team Manager** (AI Team; Engineers: Hire, Edit, Delete; Hierarchy). The area under the ribbon is Panels (`react-resizable-panels`, MIT): GitHub, the center views, and chat are blocks you drag, split, resize, and expand. An 8px divider sits between neighboring blocks. Chat can cite visible issues (`#N`). Plugin identity is `agents/*.md`; hired engineers live in `.aid/engineers/`. Deliverable kinds: USR, REQ, FNC, CMP, UNT, TST.
+SpaceX-style ribbon tabs, one software at a time (tab, then sections): **GitHub** (Repository, Issues, Projects, Preview), **Cursor** (Chat, Plan), **AI Team Manager** (AI Team; Engineers: Hire, Edit, Delete; Hierarchy). The area under the ribbon is Panels (`react-resizable-panels`, MIT): GitHub, the center views, and chat are blocks you drag, split, resize, and expand. A 1px hairline sits between neighboring blocks. Chat can cite visible issues (`#N`). Plugin identity is `agents/*.md`; hired engineers live in `.aid/engineers/`. Deliverable kinds: USR, REQ, FNC, CMP, UNT, TST.
 
 Frontend tests/lint: `cd ui/frontend && npm test && npm run lint`. Backend: `PYTHONPATH=ui/backend python3 -m unittest discover -s ui/backend/tests`.

@@ -1,6 +1,6 @@
 ---
 name: aid-ui
-description: Run the local A.I.D web UI (dark ribbon, GitHub nav, org chart, chat). GitHub Issues/Projects are source of truth. Agno AgentOS + A2A locally. No Control Plane Pro. No JointJS+.
+description: Run the local A.I.D web UI (SpaceX-style black ribbon, GitHub nav, org chart, chat). GitHub Issues/Projects are source of truth. Agno AgentOS + A2A locally. No Control Plane Pro. No JointJS+.
 ---
 Start the local A.I.D UI from this plugin.
 
@@ -19,4 +19,4 @@ Start the local A.I.D UI from this plugin.
    Open http://127.0.0.1:7777/aid-ui or http://localhost:7777/aid-ui (Safari: either; binds IPv4 and IPv6 loopback). Also `/`.
 4. Optional env: `GITHUB_TOKEN` (live Issues/Projects), `AID_GITHUB_REPO=owner/name`, `AID_MODEL` (Agno runs), `AID_CURSOR_SDK_URL` (right-rail Cursor SDK), `AID_GITHUB_STUB=1` (force demo GitHub).
 
-The shell is a dark ribbon over Panels: GitHub nav, center views, and chat, with an 8px divider between blocks. Identity for plugin agents is `agents/*.md`. Hired engineers persist under `.aid/engineers/`. Hierarchy is a React Flow + Dagre chart on an infinite dotted grid. Switch it top to bottom or left to right, drag cards, and rewire connections live. It is stored as a GitHub issue when a token is present, else `.aid/org.json`.
+The shell is a black SpaceX-style ribbon over Panels: GitHub nav, center views, and chat, with a 1px hairline between blocks. Identity for plugin agents is `agents/*.md`. Hired engineers persist under `.aid/engineers/`. Hierarchy is a React Flow + Dagre chart on an infinite dotted grid. Switch it top to bottom or left to right, drag cards, and rewire connections live. It is stored as a GitHub issue when a token is present, else `.aid/org.json`.

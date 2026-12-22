@@ -1,6 +1,6 @@
 import type { RibbonCommand } from "../types";
 
-/** Dark ribbon: one tab per software, groups (sections) only for that tab. */
+/** SpaceX-style ribbon: one tab per software, groups (sections) only for that tab. */
 export type RibbonTabId = "github" | "cursor" | "team";
 
 export type RibbonSection = {

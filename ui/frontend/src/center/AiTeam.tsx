@@ -195,7 +195,7 @@ function TeamCanvas({
       nodesConnectable={false}
       panOnScroll
     >
-      <Background color="#6e6e6e" />
+      <Background color="rgba(240, 240, 250, 0.18)" />
       <Controls />
     </ReactFlow>
   );

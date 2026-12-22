@@ -71,7 +71,7 @@ function edgeFor(node: OrgNode): Edge | null {
     target: node.id,
     type: "smoothstep",
     reconnectable: true,
-    style: { stroke: "#6cb6ff", strokeWidth: 1.5 },
+    style: { stroke: "rgba(240, 240, 250, 0.55)", strokeWidth: 1 },
   };
 }
 

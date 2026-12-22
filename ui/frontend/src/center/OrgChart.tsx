@@ -165,11 +165,11 @@ function ChartCanvas({
       panOnScroll
       deleteKeyCode={["Backspace", "Delete"]}
       connectionRadius={32}
-      connectionLineStyle={{ stroke: "#6cb6ff", strokeWidth: 1.5 }}
+      connectionLineStyle={{ stroke: "rgba(240, 240, 250, 0.55)", strokeWidth: 1 }}
       proOptions={{ hideAttribution: true }}
       aria-label="Hierarchy chart"
     >
-      <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} color="#6e6e6e" />
+      <Background variant={BackgroundVariant.Dots} gap={22} size={1.2} color="rgba(240, 240, 250, 0.18)" />
       <Controls showInteractive={false} />
     </ReactFlow>
   );
@@ -319,7 +319,7 @@ export function OrgChart({
           id: `${connection.source}-${connection.target}`,
           type: "smoothstep",
           reconnectable: true,
-          style: { stroke: "#6cb6ff", strokeWidth: 1.5 },
+          style: { stroke: "rgba(240, 240, 250, 0.55)", strokeWidth: 1 },
         },
         withoutOld,
       );
