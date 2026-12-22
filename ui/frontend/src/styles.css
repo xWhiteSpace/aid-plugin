@@ -762,6 +762,9 @@ input[type="file"]::file-selector-button {
 .field label { font-size: var(--caption); line-height: 16px; font-weight: 600; }
 .field input, .field textarea, .field select, .rail-toolbar select, .chart-attach select {
   min-height: var(--s6);
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 180px;
   background: var(--bg-app);
 }
 .field textarea { min-height: 96px; }
@@ -1012,4 +1015,5 @@ fieldset.field input[type="checkbox"] {
     border-bottom: 1px solid var(--line);
   }
   .issue-detail { min-height: 0; }
+  .chips { max-height: 64px; overflow: auto; }
 }

@@ -136,9 +136,10 @@ function TeamCanvas({
     const pad = 16;
     function pinTop(width: number) {
       const bounds = getNodesBounds(base.nodes);
-      const x = (width - bounds.width * zoom) / 2 - bounds.x * zoom;
-      const y = pad - bounds.y * zoom;
-      void setViewport({ x, y, zoom });
+      const fit = Math.min(zoom, Math.max(0.7, (width - pad * 2) / Math.max(bounds.width, 1)));
+      const x = (width - bounds.width * fit) / 2 - bounds.x * fit;
+      const y = pad - bounds.y * fit;
+      void setViewport({ x, y, zoom: fit });
     }
     const frame = window.requestAnimationFrame(() => {
       const pane = document.querySelector(".team-pane .react-flow");
@@ -175,7 +176,7 @@ function TeamCanvas({
       onNodeClick={onNodeClick}
       onNodeDoubleClick={onNodeDoubleClick}
       defaultViewport={{ x: 16, y: 16, zoom: 0.85 }}
-      minZoom={0.85}
+      minZoom={0.7}
       maxZoom={1.25}
       proOptions={{ hideAttribution: true }}
       nodesDraggable={false}

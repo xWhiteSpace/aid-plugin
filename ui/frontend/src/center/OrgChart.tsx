@@ -130,7 +130,7 @@ function ChartCanvas({
   useEffect(() => {
     if (!rfNodes.length) return;
     const frame = window.requestAnimationFrame(() => {
-      void fitView({ padding: 0.16, minZoom: 0.35, maxZoom: 1 });
+      void fitView({ padding: 0.16, minZoom: 0.7, maxZoom: 1 });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [fitGeneration, fitView, rfNodes.length]);
@@ -148,7 +148,7 @@ function ChartCanvas({
       onNodeClick={onNodeClick}
       isValidConnection={isValidConnection}
       fitView
-      fitViewOptions={{ padding: 0.16, minZoom: 0.35, maxZoom: 1 }}
+      fitViewOptions={{ padding: 0.16, minZoom: 0.7, maxZoom: 1 }}
       minZoom={0.35}
       maxZoom={2}
       nodesDraggable
