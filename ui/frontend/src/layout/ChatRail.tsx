@@ -284,29 +284,29 @@ export function ChatRail({
               {icons.plan}
             </button>
           </div>
-          <label className="sr-only" htmlFor="model">
-            Model
+          <label className="composer-pick" title="Model">
+            <span className="composer-pick-icon" aria-hidden="true">{icons.model}</span>
+            <span className="sr-only">Model</span>
+            <select id="model" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Model">
+              <option value="default">Default</option>
+              <option value="openai:gpt-4o-mini">openai:gpt-4o-mini</option>
+              <option value="ollama:llama3">ollama:llama3</option>
+            </select>
           </label>
-          <select id="model" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Model">
-            <option value="default">Default</option>
-            <option value="openai:gpt-4o-mini">openai:gpt-4o-mini</option>
-            <option value="ollama:llama3">ollama:llama3</option>
-          </select>
-          <label className="sr-only" htmlFor="agent">
-            Agent
+          <label className="composer-pick" title="Agent">
+            <span className="composer-pick-icon" aria-hidden="true">{icons.team}</span>
+            <span className="sr-only">Agent</span>
+            <select id="agent" value={agentId} onChange={(e) => setAgentId(e.target.value)} aria-label="Agent">
+              {engineers.map((eng) => (
+                <option key={eng.id} value={eng.id}>
+                  {eng.name}
+                </option>
+              ))}
+            </select>
           </label>
-          <select id="agent" value={agentId} onChange={(e) => setAgentId(e.target.value)} aria-label="Agent">
-            {engineers.map((eng) => (
-              <option key={eng.id} value={eng.id}>
-                {eng.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="composer-row">
           <button
             type="button"
-            className="secondary"
+            className="composer-icon"
             aria-label="Voice input"
             aria-pressed={listening}
             disabled={!Recog}
@@ -315,11 +315,24 @@ export function ChatRail({
           >
             {icons.mic}
           </button>
-          <button type="button" className="secondary" onClick={speakLast} disabled={!messages.length}>
-            Speak
+          <button
+            type="button"
+            className="composer-icon"
+            aria-label="Speak"
+            title="Speak"
+            onClick={speakLast}
+            disabled={!messages.length}
+          >
+            {icons.speak}
           </button>
-          <button type="submit" className="primary" disabled={sending || (!draft.trim() && !tags.length)}>
-            Send
+          <button
+            type="submit"
+            className="composer-icon composer-send"
+            aria-label="Send"
+            title="Send"
+            disabled={sending || (!draft.trim() && !tags.length)}
+          >
+            {icons.send}
           </button>
         </div>
       </form>

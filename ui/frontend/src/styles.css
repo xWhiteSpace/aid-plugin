@@ -902,14 +902,62 @@ input[type="file"]::file-selector-button {
   display: flex;
   justify-content: flex-start;
   align-items: center;
-  gap: var(--s2);
+  gap: var(--s1);
   flex-wrap: wrap;
 }
-.composer-tools select {
-  min-height: 28px;
+.composer-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   min-width: 0;
-  max-width: 46%;
+  max-width: 42%;
+  min-height: 28px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
   background: var(--bg-app);
+}
+.composer-pick-icon {
+  display: inline-flex;
+  color: var(--ink);
+  flex: 0 0 auto;
+}
+.composer-pick-icon svg,
+.composer-icon svg {
+  width: 14px;
+  height: 14px;
+}
+.composer-tools select {
+  min-height: 26px;
+  min-width: 0;
+  max-width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.composer-icon {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.composer-icon[aria-pressed="true"] {
+  background: var(--ink);
+  color: #000000;
+}
+.composer-send {
+  margin-left: auto;
+  background: var(--ink);
+  color: #000000;
+  border-color: var(--ink);
+}
+.composer-send:disabled {
+  opacity: 0.4;
 }
 .composer-row {
   display: flex;
