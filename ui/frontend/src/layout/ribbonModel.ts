@@ -20,7 +20,7 @@ export const RIBBON_TABS: RibbonTab[] = [
     id: "github",
     label: "GitHub",
     sections: [
-      { id: "views", label: "Views", commands: ["repository", "issues", "projects", "preview"] },
+      { id: "views", label: "Views", commands: ["explorer", "repository", "issues", "projects", "preview"] },
     ],
   },
   {

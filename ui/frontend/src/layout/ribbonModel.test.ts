@@ -3,6 +3,7 @@ import { RIBBON_TABS, commandsOnTab, tabForCommand } from "./ribbonModel";
 import type { RibbonCommand } from "../types";
 
 const ALL: RibbonCommand[] = [
+  "explorer",
   "repository",
   "issues",
   "projects",
@@ -41,7 +42,7 @@ describe("ribbon tabs", () => {
   });
 
   it("keeps other software off the open tab", () => {
-    expect(commandsOnTab("github")).toEqual(["repository", "issues", "projects", "preview"]);
+    expect(commandsOnTab("github")).toEqual(["explorer", "repository", "issues", "projects", "preview"]);
     expect(commandsOnTab("cursor")).toEqual(["chat", "plan"]);
     expect(commandsOnTab("team")).toEqual(["team", "hierarchy", "hire", "edit", "delete"]);
     expect(commandsOnTab("github").some((id) => commandsOnTab("cursor").includes(id))).toBe(false);
@@ -50,7 +51,7 @@ describe("ribbon tabs", () => {
 
   it("clusters related commands into ribbon groups", () => {
     expect(RIBBON_TABS.map((tab) => tab.sections.map((section) => [section.label, section.commands]))).toEqual([
-      [["Views", ["repository", "issues", "projects", "preview"]]],
+      [["Views", ["explorer", "repository", "issues", "projects", "preview"]]],
       [["Chat", ["chat", "plan"]]],
       [
         ["Team", ["team", "hierarchy"]],

@@ -18,6 +18,7 @@ import type { PaneId } from "./workspace/panes";
 import { ShellProvider, type ShellState } from "./workspace/shell";
 
 function paneForCommand(id: RibbonCommand): PaneId | null {
+  if (id === "explorer") return "github";
   if (id === "chat" || id === "plan") return "chat";
   if (id === "hire" || id === "edit" || id === "delete") return "team";
   return id;
@@ -142,7 +143,10 @@ export function App() {
   }
 
   function onPaneFocused(pane: PaneId) {
-    if (pane === "github") return;
+    if (pane === "github") {
+      setCommand("explorer");
+      return;
+    }
     if (pane === "chat") {
       setCommand((current) => (current === "plan" ? "plan" : "chat"));
       return;

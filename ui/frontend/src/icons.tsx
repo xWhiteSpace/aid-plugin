@@ -2,7 +2,6 @@ import type { ReactElement } from "react";
 import {
   ChevronDown,
   ChevronRight,
-  ChevronUp,
   CircleAlert,
   ClipboardList,
   Columns3,
@@ -36,7 +35,6 @@ export const icons: Record<string, ReactElement> = {
   trash: <Trash2 aria-hidden="true" strokeWidth={stroke} />,
   hierarchy: <Network aria-hidden="true" strokeWidth={stroke} />,
   mic: <Mic aria-hidden="true" strokeWidth={stroke} />,
-  collapse: <ChevronUp aria-hidden="true" strokeWidth={stroke} />,
   expand: <ChevronDown aria-hidden="true" strokeWidth={stroke} />,
   chevron: <ChevronRight aria-hidden="true" strokeWidth={stroke} />,
   folder: <Folder aria-hidden="true" strokeWidth={stroke} />,

@@ -10,6 +10,7 @@ type Cmd = {
 };
 
 const COMMANDS: Record<RibbonCommand, Cmd> = {
+  explorer: { id: "explorer", label: "Explorer", icon: icons.folder },
   repository: { id: "repository", label: "Repository", icon: icons.repo },
   issues: { id: "issues", label: "Issues", icon: icons.issues },
   projects: { id: "projects", label: "Projects", icon: icons.projects },

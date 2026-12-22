@@ -44,7 +44,7 @@ describe("workspace panes", () => {
     eachTabset(loaded, (tabset) => tabset.tabs.forEach((tab) => ids.push(tab.id)));
     expect(ids).toContain("issues");
     expect(ids).not.toContain("obsolete");
-    expect(WORKSPACE_STORAGE_KEY).toBe("aid-ui-workspace-v3");
+    expect(WORKSPACE_STORAGE_KEY).toBe("aid-ui-workspace-v4");
     if (saved.root.type !== "split") throw new Error("expected split");
     expect(saved.root.children[0]).toMatchObject({ id: "tabset-github", size: "10%" });
     expect(saved.root.children[1]).toMatchObject({ id: "tabset-center", size: "80%" });

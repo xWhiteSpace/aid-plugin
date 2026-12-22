@@ -10,6 +10,7 @@ export type CenterView =
   | "team";
 
 export type RibbonCommand =
+  | "explorer"
   | "repository"
   | "issues"
   | "projects"
