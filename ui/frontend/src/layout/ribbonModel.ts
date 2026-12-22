@@ -24,6 +24,7 @@ export const RIBBON_TABS: RibbonTab[] = [
       { id: "issues", label: "Issues", commands: ["issues"] },
       { id: "projects", label: "Projects", commands: ["projects"] },
       { id: "preview", label: "Preview", commands: ["preview"] },
+      { id: "thread", label: "Thread", commands: ["thread"] },
     ],
   },
   {

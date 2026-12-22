@@ -327,6 +327,34 @@ class IndexBuild(unittest.TestCase):
         self.assertIn(("pr:57", "issue:42"), closes)
         self.assertIn(("record:TST-ACME-044", "file:tests/test_login.py"), tested)
 
+    def test_thread_lanes_and_flow(self):
+        write_worked_example(self.root, blocks=True)
+        graph = aid_index.thread_graph(self.root, PLUGIN)
+        lane_ids = [row["id"] for row in graph["lanes"]]
+        self.assertEqual(lane_ids[-2:], ["shared", "none"])
+        self.assertIn("SYS.1", lane_ids)
+        self.assertIn("SWE.3", lane_ids)
+        by_id = {row["id"]: row for row in graph["items"]}
+        self.assertEqual(by_id["issue:42"]["lane"], "SWE.3")
+        self.assertEqual(by_id["record:USR-ACME-007"]["lane"], "SYS.1")
+        self.assertEqual(by_id["record:REQ-ACME-012"]["lane"], "SWE.1")
+        self.assertEqual(by_id["record:UNT-ACME-031"]["lane"], "SWE.3")
+        self.assertEqual(by_id["record:TST-ACME-044"]["lane"], "VAL.1")
+        self.assertEqual(by_id["record:EVD-ACME-009"]["lane"], "VAL.1")
+        self.assertEqual(by_id["file:src/login.py"]["lane"], "SWE.3")
+        self.assertTrue(graph["readOnly"])
+        flow = aid_index.thread_flow(self.root, "record:USR-ACME-007")
+        for needed in (
+            "record:REQ-ACME-012",
+            "record:FNC-ACME-020",
+            "record:UNT-ACME-031",
+            "record:TST-ACME-044",
+            "record:EVD-ACME-009",
+        ):
+            self.assertIn(needed, flow["lit"])
+        back = aid_index.thread_flow(self.root, "record:EVD-ACME-009")
+        self.assertIn("record:USR-ACME-007", back["lit"])
+
     def test_hide_survives_rebuild(self):
         write_worked_example(self.root)
         aid_index.hide_relationship(

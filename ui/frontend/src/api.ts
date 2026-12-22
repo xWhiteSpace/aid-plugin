@@ -6,6 +6,7 @@ import type {
   Repo,
   StatusPayload,
 } from "./types";
+import type { ThreadPayload } from "./thread/types";
 
 async function readJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -84,6 +85,11 @@ export const api = {
   org: (owner: string, repo: string) =>
     apiFetch(`/api/org?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`).then((r) =>
       readJson<{ live: boolean; nodes: OrgNode[]; source?: string }>(r),
+    ),
+  thread: () => apiFetch("/api/thread").then((r) => readJson<ThreadPayload>(r)),
+  threadFlow: (start: string, hops = 6) =>
+    apiFetch(`/api/thread/flow?start=${encodeURIComponent(start)}&hops=${hops}`).then((r) =>
+      readJson<{ start: string; hops: number; upstream: string[]; downstream: string[]; lit: string[] }>(r),
     ),
   saveOrg: (owner: string, repo: string, nodes: OrgNode[]) =>
     apiFetch(`/api/org?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`, {

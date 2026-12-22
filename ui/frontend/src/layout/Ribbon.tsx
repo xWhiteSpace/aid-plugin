@@ -21,6 +21,7 @@ const COMMANDS: Record<RibbonCommand, Cmd> = {
   edit: { id: "edit", label: "Edit Engineer", icon: icons.edit },
   delete: { id: "delete", label: "Delete Engineer", icon: icons.trash },
   hierarchy: { id: "hierarchy", label: "Hierarchy", icon: icons.hierarchy },
+  thread: { id: "thread", label: "Thread", icon: icons.thread },
 };
 
 type Props = {

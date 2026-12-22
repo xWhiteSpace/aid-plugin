@@ -17,6 +17,7 @@ from aid_ui.guard import LocalGuardMiddleware, new_session_token, ui_origins
 from aid_ui.org import load_live_hierarchy, save_live_hierarchy
 from aid_ui.paths import aid_home, frontend_dist
 from aid_ui.runtime import complete_chat, status_payload, try_agentos
+from aid_ui.thread import load_flow, load_thread
 
 
 class HireBody(BaseModel):
@@ -162,6 +163,22 @@ def create_base_app() -> FastAPI:
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
         return {"live": client.live, **saved}
+
+    @app.get("/api/thread")
+    def thread() -> dict[str, Any]:
+        try:
+            return load_thread()
+        except Exception as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.get("/api/thread/flow")
+    def thread_flow(start: str, hops: int = 6) -> dict[str, Any]:
+        if not start:
+            raise HTTPException(400, "start is required")
+        try:
+            return load_flow(start, hops)
+        except Exception as exc:
+            raise HTTPException(400, str(exc)) from exc
 
     @app.post("/api/chat")
     def chat(body: ChatBody) -> dict[str, Any]:
