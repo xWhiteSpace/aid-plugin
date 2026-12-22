@@ -23,6 +23,7 @@ const COMMANDS: Record<RibbonCommand, Cmd> = {
   hierarchy: { id: "hierarchy", label: "Hierarchy", icon: icons.hierarchy },
   thread: { id: "thread", label: "Thread", icon: icons.thread },
   workspace: { id: "workspace", label: "Workspace", icon: icons.workspace },
+  terminal: { id: "terminal", label: "Terminal", icon: icons.terminal },
 };
 
 type Props = {

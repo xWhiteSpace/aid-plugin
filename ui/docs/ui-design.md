@@ -121,6 +121,10 @@ Composer, thread, Plan/Chat toggle, model select, mic (Web Speech API, free), sp
 
 HTML files and issue bodies that contain markup open in the Preview iframe. The iframe is sandboxed with no `allow-scripts` and no `allow-same-origin`, so scripts in the preview do not run. Markup and CSS still render. Images and PDFs keep their existing viewers.
 
+## Terminal
+
+The terminal panel is off by default. The user turns it on for the session. A plain shell always works. Cursor CLI is preferred and never required. OpenCode is the fallback. If Cursor CLI is missing, the panel shows “Cursor CLI is not installed. The Cursor app does not include it.” with the install command to copy. The UI never installs a CLI. The API and terminal WebSocket accept only the UI’s own origin and Host. A session token is required on writes and as the first WebSocket message, not in the URL. The server listens on loopback only. Programs come from a short list and start without a shell string. Text from GitHub is never typed into the terminal without the user pressing Enter. Responses send a strict content security policy. Child processes end when the panel closes. One terminal runs at a time. The child does not receive `GITHUB_TOKEN` unless the user allows it.
+
 ## Shared canvas
 
 Hierarchy, AI Team, digital thread, and workspace render through one dark React Flow 13 canvas (`forceColorMode="dark"`). It shows a dotted background, zoom controls, a minimap, and the React Flow label. Workspace canvases save as JSON Canvas 1.0 files in `.aid/canvases/`. Node and edge changes apply with `changes.applyTo`. Styles from `@xyflow/react` sit in the `xyflow` CSS layer.

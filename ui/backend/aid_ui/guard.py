@@ -5,13 +5,27 @@ import os
 import secrets
 from urllib.parse import urlparse
 
+from starlette.datastructures import MutableHeaders
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.websockets import WebSocket
 
 TOKEN_HEADER = "x-aid-token"
 SESSION_PATH = "/api/session"
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob: http: https:; "
+    "font-src 'self' data:; "
+    "connect-src 'self'; "
+    "object-src 'self' blob: http: https:; "
+    "frame-src 'self' blob: http: https:; "
+    "base-uri 'self'; "
+    "form-action 'self'"
+)
 
 
 def new_session_token() -> str:
@@ -48,7 +62,7 @@ def host_allowed(host_header: str) -> bool:
     return host_name(host_header) in LOOPBACK_HOSTS
 
 
-def origin_allowed(origin: str, request: Request) -> bool:
+def origin_allowed_for_host(origin: str, request_host: str) -> bool:
     if origin in ui_origins():
         return True
     parsed = urlparse(origin)
@@ -57,9 +71,19 @@ def origin_allowed(origin: str, request: Request) -> bool:
     host = (parsed.hostname or "").lower()
     if host not in LOOPBACK_HOSTS:
         return False
-    request_host = request.headers.get("host") or ""
     origin_hostport = parsed.netloc.lower()
-    return origin_hostport == request_host.lower()
+    return origin_hostport == (request_host or "").lower()
+
+
+def origin_allowed(origin: str, request: Request) -> bool:
+    return origin_allowed_for_host(origin, request.headers.get("host") or "")
+
+
+def websocket_origin_allowed(websocket: WebSocket) -> bool:
+    origin = websocket.headers.get("origin")
+    if not origin:
+        return True
+    return origin_allowed_for_host(origin, websocket.headers.get("host") or "")
 
 
 def tokens_match(got: str, expected: str) -> bool:
@@ -84,6 +108,12 @@ class LocalGuardMiddleware:
         self.token = token
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "websocket":
+            if self._deny_websocket(scope):
+                await send({"type": "websocket.close", "code": 4403})
+                return
+            await self.app(scope, receive, send)
+            return
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
@@ -93,6 +123,19 @@ class LocalGuardMiddleware:
             await denied(scope, receive, send)
             return
         await self.app(scope, receive, send)
+
+    def _deny_websocket(self, scope: Scope) -> bool:
+        headers = {key.decode("latin1"): value.decode("latin1") for key, value in scope.get("headers") or []}
+        host = headers.get("host") or ""
+        if host and not host_allowed(host):
+            return True
+        origin = headers.get("origin")
+        if origin and not origin_allowed_for_host(origin, host):
+            return True
+        query = (scope.get("query_string") or b"").decode("latin1")
+        if "token=" in query:
+            return True
+        return False
 
     def _deny(self, request: Request) -> Response | None:
         host = request.headers.get("host") or ""
@@ -106,3 +149,23 @@ class LocalGuardMiddleware:
             if not tokens_match(request_token(request), self.token):
                 return JSONResponse({"detail": "session token required"}, status_code=401)
         return None
+
+
+class SecurityHeadersMiddleware:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_headers(message: dict) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
+                headers["X-Content-Type-Options"] = "nosniff"
+                headers["Referrer-Policy"] = "no-referrer"
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)

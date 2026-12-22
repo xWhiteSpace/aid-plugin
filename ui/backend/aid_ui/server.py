@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import asyncio
+import json
 import os
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -13,11 +15,20 @@ from aid_ui import PLUGIN_VERSION, VMODEL_KINDS
 from aid_ui.a2a import agent_card, completed_task, jsonrpc_error, message_text, team_card
 from aid_ui.catalog import delete_engineer, edit_engineer, get_engineer, hire_engineer, list_engineers
 from aid_ui.github import GitHubClient, default_repo
-from aid_ui.guard import LocalGuardMiddleware, new_session_token, ui_origins
+from aid_ui.guard import (
+    LocalGuardMiddleware,
+    SecurityHeadersMiddleware,
+    host_allowed,
+    new_session_token,
+    tokens_match,
+    ui_origins,
+    websocket_origin_allowed,
+)
 from aid_ui.org import load_live_hierarchy, save_live_hierarchy
 from aid_ui.canvas import CanvasError, list_canvases, load_canvas, save_canvas
 from aid_ui.paths import aid_home, frontend_dist
 from aid_ui.runtime import complete_chat, status_payload, try_agentos
+from aid_ui.terminal import PROGRAMS, TerminalHub
 from aid_ui.thread import (
     allowed_link_types,
     check_link,
@@ -83,6 +94,7 @@ def create_base_app() -> FastAPI:
     app = FastAPI(title="A.I.D local UI", version=PLUGIN_VERSION)
     token = new_session_token()
     app.state.session_token = token
+    app.state.terminal = TerminalHub()
 
     app.add_middleware(LocalGuardMiddleware, token=token)
     app.add_middleware(
@@ -91,6 +103,7 @@ def create_base_app() -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-AID-Token"],
     )
+    app.add_middleware(SecurityHeadersMiddleware)
 
     def gh() -> GitHubClient:
         return GitHubClient()
@@ -281,6 +294,117 @@ def create_base_app() -> FastAPI:
             raise HTTPException(400, str(exc)) from exc
         except Exception as exc:
             raise HTTPException(400, str(exc)) from exc
+
+    @app.get("/api/terminal")
+    def terminal_status(request: Request) -> dict[str, Any]:
+        return request.app.state.terminal.status()
+
+    @app.post("/api/terminal/enable")
+    def terminal_enable(request: Request) -> dict[str, Any]:
+        try:
+            return request.app.state.terminal.enable()
+        except PermissionError as exc:
+            raise HTTPException(403, str(exc)) from exc
+
+    @app.post("/api/terminal/disable")
+    def terminal_disable(request: Request) -> dict[str, Any]:
+        return request.app.state.terminal.disable()
+
+    @app.websocket("/api/terminal/ws")
+    async def terminal_ws(websocket: WebSocket) -> None:
+        host = websocket.headers.get("host") or ""
+        if host and not host_allowed(host):
+            await websocket.close(code=4403)
+            return
+        if not websocket_origin_allowed(websocket):
+            await websocket.close(code=4403)
+            return
+        if websocket.query_params.get("token"):
+            await websocket.close(code=4403)
+            return
+        await websocket.accept()
+        hub: TerminalHub = websocket.app.state.terminal
+        session = None
+        try:
+            first = await websocket.receive_json()
+        except Exception:
+            await websocket.close(code=4401)
+            return
+        if not isinstance(first, dict) or not tokens_match(str(first.get("token") or ""), websocket.app.state.session_token):
+            await websocket.close(code=4401)
+            return
+        program = str(first.get("program") or "shell")
+        if program not in PROGRAMS:
+            await websocket.close(code=4400)
+            return
+        cols = int(first.get("cols") or 80)
+        rows = int(first.get("rows") or 24)
+        allow_github = bool(first.get("allowGithubToken"))
+        try:
+            async with hub.lock:
+                session = hub.start(program, cols, rows, allow_github)
+        except PermissionError:
+            await websocket.close(code=4403)
+            return
+        except FileNotFoundError as exc:
+            await websocket.send_json({"type": "missing", "message": str(exc)})
+            await websocket.close(code=4404)
+            return
+        except ValueError:
+            await websocket.close(code=4400)
+            return
+
+        loop = asyncio.get_running_loop()
+        queue: asyncio.Queue[bytes | None] = asyncio.Queue()
+
+        def on_read() -> None:
+            if session is None:
+                queue.put_nowait(None)
+                return
+            queue.put_nowait(session.read())
+
+        async def pump_out() -> None:
+            while True:
+                data = await queue.get()
+                if data is None:
+                    break
+                if data:
+                    await websocket.send_bytes(data)
+
+        loop.add_reader(session.master, on_read)
+        pump = asyncio.create_task(pump_out())
+        try:
+            while True:
+                message = await websocket.receive()
+                if message.get("type") == "websocket.disconnect":
+                    break
+                if message.get("bytes") is not None:
+                    session.write(message["bytes"])
+                elif message.get("text"):
+                    text = message["text"]
+                    try:
+                        payload = json.loads(text)
+                    except ValueError:
+                        payload = None
+                    if isinstance(payload, dict) and payload.get("type") == "resize":
+                        session.resize(int(payload.get("cols") or cols), int(payload.get("rows") or rows))
+                    else:
+                        session.write(text.encode("utf-8"))
+                if not session.alive() and queue.empty():
+                    break
+        except WebSocketDisconnect:
+            pass
+        finally:
+            pump.cancel()
+            try:
+                loop.remove_reader(session.master)
+            except Exception:
+                pass
+            async with hub.lock:
+                if hub.session is session:
+                    hub.close_session()
+                elif session is not None:
+                    session.close()
 
     @app.post("/api/chat")
     def chat(body: ChatBody) -> dict[str, Any]:
