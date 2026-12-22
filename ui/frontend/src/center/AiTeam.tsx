@@ -6,13 +6,12 @@ import {
   Position,
   ReactFlow,
   ReactFlowProvider,
-  getNodesBounds,
   useReactFlow,
   type NodeMouseHandler,
   type NodeTypes,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { teamToFlow, type TeamAgentData, type TeamDeptData } from "../org/teamLayout";
+import { nodeBox, teamToFlow, type TeamAgentData, type TeamDeptData, type TeamFlowNode } from "../org/teamLayout";
 import type { Engineer, OrgNode, VKind } from "../types";
 
 function RootNode({ data, selected }: { data: { label: string }; selected?: boolean }) {
@@ -134,16 +133,29 @@ function TeamCanvas({
   useEffect(() => {
     const zoom = 0.85;
     const pad = 16;
+    function teamBounds(nodes: TeamFlowNode[]) {
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      for (const node of nodes) {
+        const box = nodeBox(node);
+        minX = Math.min(minX, box.x);
+        minY = Math.min(minY, box.y);
+        maxX = Math.max(maxX, box.x + box.w);
+      }
+      return { x: minX, y: minY, width: Math.max(1, maxX - minX) };
+    }
     function pinTop(width: number) {
-      const bounds = getNodesBounds(base.nodes);
-      const fit = Math.min(zoom, Math.max(0.7, (width - 32) / Math.max(bounds.width, 1)));
+      const bounds = teamBounds(base.nodes);
+      const fit = Math.min(zoom, Math.max(0.7, (width - 32) / bounds.width));
       const x = (width - bounds.width * fit) / 2 - bounds.x * fit;
       const y = pad - bounds.y * fit;
       void setViewport({ x, y, zoom: fit });
     }
     const frame = window.requestAnimationFrame(() => {
       const pane = document.querySelector(".team-pane .react-flow");
-      pinTop(pane instanceof HTMLElement ? pane.clientWidth : 800);
+      const width = pane instanceof HTMLElement ? pane.clientWidth : 0;
+      pinTop(width > 40 ? width : 800);
     });
     const onResize = () => {
       const pane = document.querySelector(".team-pane .react-flow");
