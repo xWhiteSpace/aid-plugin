@@ -102,6 +102,26 @@ class ApiTests(unittest.TestCase):
         gone = self.client.delete("/api/engineers/slice-bot")
         self.assertEqual(gone.status_code, 200)
 
+    def test_repository_contents_and_file(self):
+        listing = self.client.get("/api/github/contents")
+        self.assertEqual(listing.status_code, 200)
+        body = listing.json()
+        self.assertFalse(body["live"])
+        names = [row["name"] for row in body["entries"]]
+        self.assertIn("README.md", names)
+        self.assertNotIn(".git", names)
+        self.assertNotIn("Issues", names)
+        nested = self.client.get("/api/github/contents", params={"path": "ui"})
+        self.assertEqual(nested.status_code, 200)
+        self.assertTrue(any(row["type"] == "dir" for row in nested.json()["entries"]))
+        readme = self.client.get("/api/github/file", params={"path": "README.md"})
+        self.assertEqual(readme.status_code, 200)
+        self.assertIn("A.I.D", readme.json()["content"])
+        blocked = self.client.get("/api/github/contents", params={"path": "../"})
+        self.assertEqual(blocked.status_code, 400)
+        missing = self.client.get("/api/github/file", params={"path": "no-such-file.txt"})
+        self.assertEqual(missing.status_code, 404)
+
     def test_stub_helpers(self):
         self.assertFalse(GitHubClient(token="").live)
         self.assertEqual(demo_issues()[0]["kind"], "USR")

@@ -5,13 +5,31 @@ export function RepoView({
   repo,
   issueCount,
   projectCount,
+  filePath,
+  fileContent,
+  fileError,
+  fileLoading,
 }: {
   repo?: Repo | null;
   issueCount: number;
   projectCount: number;
+  filePath?: string | null;
+  fileContent?: string | null;
+  fileError?: string | null;
+  fileLoading?: boolean;
 }) {
   if (!repo) {
-    return <p className="pane-empty">Select a repository in the GitHub nav.</p>;
+    return <p className="pane-empty">Select a repository in the explorer.</p>;
+  }
+  if (filePath) {
+    return (
+      <div className="pane-body file-view">
+        <h2>{filePath}</h2>
+        {fileLoading ? <p className="pane-empty">Loading file…</p> : null}
+        {fileError ? <p className="pane-error">{fileError}</p> : null}
+        {!fileLoading && !fileError ? <pre className="file-content">{fileContent || ""}</pre> : null}
+      </div>
+    );
   }
   return (
     <div className="pane-body">

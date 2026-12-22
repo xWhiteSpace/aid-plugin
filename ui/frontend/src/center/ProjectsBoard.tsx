@@ -8,7 +8,7 @@ type Props = {
 
 export function ProjectsBoard({ project, onOpenIssue }: Props) {
   if (!project) {
-    return <p className="pane-empty">No GitHub Project. Open one from the left nav or set GITHUB_TOKEN.</p>;
+    return <p className="pane-empty">No GitHub Project. Open Projects from the ribbon or set GITHUB_TOKEN.</p>;
   }
   return (
     <div className="pane-body">

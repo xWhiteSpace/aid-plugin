@@ -1,10 +1,13 @@
 import type { ReactElement } from "react";
 import {
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   CircleAlert,
   ClipboardList,
   Columns3,
+  File,
+  Folder,
   FolderGit2,
   Image,
   Maximize2,
@@ -35,6 +38,9 @@ export const icons: Record<string, ReactElement> = {
   mic: <Mic aria-hidden="true" strokeWidth={stroke} />,
   collapse: <ChevronUp aria-hidden="true" strokeWidth={stroke} />,
   expand: <ChevronDown aria-hidden="true" strokeWidth={stroke} />,
+  chevron: <ChevronRight aria-hidden="true" strokeWidth={stroke} />,
+  folder: <Folder aria-hidden="true" strokeWidth={stroke} />,
+  file: <File aria-hidden="true" strokeWidth={stroke} />,
   maximize: <Maximize2 aria-hidden="true" strokeWidth={stroke} />,
   restore: <Minimize2 aria-hidden="true" strokeWidth={stroke} />,
 };

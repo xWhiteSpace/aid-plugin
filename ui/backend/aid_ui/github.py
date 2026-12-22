@@ -1,20 +1,25 @@
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
 import subprocess
+from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import httpx
 
 from aid_ui.org import validate_org
+from aid_ui.paths import local_repo_root
 
 HIERARCHY_MARKER = "<!-- aid-hierarchy -->"
 HIERARCHY_TITLE = "[AID] Hierarchy"
 DEMO_OWNER = "demo"
 DEMO_REPO = "aid-plugin"
+SKIP_NAMES = {".git", "node_modules", "__pycache__", "dist", ".venv", "venv", ".mypy_cache", ".pytest_cache"}
+MAX_FILE_BYTES = 256 * 1024
 
 
 def github_token() -> str:
@@ -143,6 +148,95 @@ def demo_projects() -> list[dict[str, Any]]:
     }]
 
 
+def clean_repo_path(path: str) -> str:
+    raw = (path or "").replace("\\", "/").strip()
+    if raw.startswith("/"):
+        raise ValueError("invalid path")
+    parts: list[str] = []
+    for part in raw.split("/"):
+        if part in ("", "."):
+            continue
+        if part == ".." or "\x00" in part:
+            raise ValueError("invalid path")
+        parts.append(part)
+    return "/".join(parts)
+
+
+def sort_entries(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return sorted(rows, key=lambda row: (0 if row.get("type") == "dir" else 1, str(row.get("name") or "").lower()))
+
+
+def _safe_local_path(path: str) -> Path:
+    root = local_repo_root()
+    target = (root / path).resolve() if path else root
+    if target != root and root not in target.parents:
+        raise ValueError("invalid path")
+    return target
+
+
+def local_contents(path: str = "") -> list[dict[str, Any]]:
+    target = _safe_local_path(path)
+    if not target.exists():
+        raise FileNotFoundError(path)
+    if not target.is_dir():
+        raise IsAFileError(path)
+    rows = []
+    for child in target.iterdir():
+        if child.name in SKIP_NAMES:
+            continue
+        rel = child.relative_to(local_repo_root()).as_posix()
+        rows.append({
+            "name": child.name,
+            "path": rel,
+            "type": "dir" if child.is_dir() else "file",
+            "size": child.stat().st_size if child.is_file() else 0,
+        })
+    return sort_entries(rows)
+
+
+def local_file(path: str) -> dict[str, Any]:
+    target = _safe_local_path(path)
+    if not target.exists():
+        raise FileNotFoundError(path)
+    if target.is_dir():
+        raise IsADirectoryError(path)
+    data = target.read_bytes()
+    truncated = len(data) > MAX_FILE_BYTES
+    data = data[:MAX_FILE_BYTES]
+    if b"\x00" in data:
+        raise ValueError("binary file")
+    return {
+        "name": target.name,
+        "path": path,
+        "content": data.decode("utf-8", errors="replace"),
+        "truncated": truncated,
+        "stub": True,
+    }
+
+
+def decode_github_file(payload: dict[str, Any], path: str) -> dict[str, Any]:
+    raw = payload.get("content") or ""
+    encoding = payload.get("encoding") or ""
+    size = int(payload.get("size") or 0)
+    if encoding == "base64" and raw:
+        data = base64.b64decode(raw)
+    elif isinstance(raw, str):
+        data = raw.encode("utf-8")
+    else:
+        data = b""
+    truncated = size > MAX_FILE_BYTES or len(data) > MAX_FILE_BYTES
+    data = data[:MAX_FILE_BYTES]
+    if b"\x00" in data:
+        raise ValueError("binary file")
+    return {
+        "name": payload.get("name") or Path(path).name,
+        "path": payload.get("path") or path,
+        "content": data.decode("utf-8", errors="replace"),
+        "truncated": truncated,
+        "stub": False,
+    }
+
+
 class GitHubClient:
     def __init__(self, token: str | None = None):
         self.token = token if token is not None else github_token()
@@ -268,6 +362,49 @@ class GitHubClient:
                     "columns": [{"name": name, "items": items} for name, items in columns.items() if name != "Other" or items],
                 })
             return out
+
+    def contents(self, owner: str, repo: str, path: str = "") -> list[dict[str, Any]]:
+        clean = clean_repo_path(path)
+        if not self.live:
+            return local_contents(clean)
+        suffix = "/%s" % quote(clean, safe="/") if clean else ""
+        with _client(self.token) as client:
+            res = client.get("/repos/%s/%s/contents%s" % (owner, repo, suffix))
+            if res.status_code == 404:
+                raise FileNotFoundError(clean)
+            res.raise_for_status()
+            payload = res.json()
+            if isinstance(payload, dict):
+                raise IsAFileError(clean or path)
+            rows = []
+            for item in payload:
+                kind = "dir" if item.get("type") == "dir" else "file"
+                name = item.get("name") or ""
+                if name in SKIP_NAMES:
+                    continue
+                rows.append({
+                    "name": name,
+                    "path": item.get("path") or name,
+                    "type": kind,
+                    "size": item.get("size") or 0,
+                })
+            return sort_entries(rows)
+
+    def file(self, owner: str, repo: str, path: str) -> dict[str, Any]:
+        clean = clean_repo_path(path)
+        if not clean:
+            raise IsADirectoryError(path)
+        if not self.live:
+            return local_file(clean)
+        with _client(self.token) as client:
+            res = client.get("/repos/%s/%s/contents/%s" % (owner, repo, quote(clean, safe="/")))
+            if res.status_code == 404:
+                raise FileNotFoundError(clean)
+            res.raise_for_status()
+            payload = res.json()
+            if isinstance(payload, list) or payload.get("type") == "dir":
+                raise IsADirectoryError(clean)
+            return decode_github_file(payload, clean)
 
     def load_hierarchy_issue(self, owner: str, repo: str) -> dict[str, Any] | None:
         if not self.live:

@@ -407,6 +407,54 @@ input[type="file"]::file-selector-button {
 }
 .nav-count { color: var(--muted); font-weight: var(--thin); }
 .nav-insert { padding: 0 var(--s4) var(--s3); }
+.explorer { display: flex; flex-direction: column; }
+.explorer-head {
+  padding: var(--s3);
+  border-bottom: 1px solid var(--line);
+}
+.explorer-repo {
+  margin: 0;
+  font-size: var(--micro);
+  line-height: 16px;
+  font-weight: var(--thin);
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.explorer-repo select {
+  width: 100%;
+  min-height: 28px;
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.explorer-list { padding: var(--s2) 0; }
+.explorer-row { min-height: 28px; padding-right: var(--s2); }
+.explorer-twist, .explorer-icon {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  color: var(--muted);
+}
+.explorer-twist svg, .explorer-icon svg { width: 14px; height: 14px; }
+.file-view h2 {
+  margin: 0 0 var(--s3);
+  font-size: var(--subtitle);
+  line-height: 24px;
+  font-weight: var(--light);
+  letter-spacing: var(--track);
+}
+.file-content {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: inherit;
+  font-size: var(--body);
+  line-height: 20px;
+  font-weight: var(--light);
+  color: var(--ink);
+}
 
 .issues-split {
   display: flex;

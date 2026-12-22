@@ -39,6 +39,10 @@ export function App() {
   const [repo, setRepo] = useState("aid-plugin");
   const [projectId, setProjectId] = useState<string | null>(null);
   const [selectedIssue, setSelectedIssue] = useState<number | null>(null);
+  const [selectedPath, setSelectedPath] = useState<string | null>(null);
+  const [fileContent, setFileContent] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [fileLoading, setFileLoading] = useState(false);
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
   const [selectedEngineer, setSelectedEngineer] = useState<string | null>(null);
   const [pendingRef, setPendingRef] = useState<Issue | null>(null);
@@ -92,6 +96,34 @@ export function App() {
   const currentProject = projects.find((p) => p.id === projectId) || projects[0];
   const currentIssue = issues.find((i) => i.number === selectedIssue) || null;
   const stub = status?.github === "stub";
+
+  useEffect(() => {
+    if (!selectedPath) {
+      setFileContent(null);
+      setFileError(null);
+      setFileLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setFileLoading(true);
+    setFileError(null);
+    void api.file(owner, repo, selectedPath).then(
+      (payload) => {
+        if (cancelled) return;
+        setFileContent(payload.truncated ? `${payload.content}\n\n[truncated]` : payload.content);
+        setFileLoading(false);
+      },
+      (err: unknown) => {
+        if (cancelled) return;
+        setFileContent(null);
+        setFileError(err instanceof Error ? err.message : "Could not read file");
+        setFileLoading(false);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [owner, repo, selectedPath]);
 
   const focus = useCallback((pane: PaneId) => {
     workspaceRef.current?.openPane(pane);
@@ -186,6 +218,10 @@ export function App() {
     currentProject,
     currentIssue,
     selectedIssue,
+    selectedPath,
+    fileContent,
+    fileError,
+    fileLoading,
     selectedNode,
     selectedEngineer,
     mode,
@@ -195,7 +231,13 @@ export function App() {
     onSelectRepo: (nextOwner, nextRepo) => {
       setOwner(nextOwner);
       setRepo(nextRepo);
+      setSelectedPath(null);
       void loadAll(nextOwner, nextRepo);
+      setCommand("repository");
+      focus("repository");
+    },
+    onSelectFile: (path) => {
+      setSelectedPath(path);
       setCommand("repository");
       focus("repository");
     },
@@ -244,7 +286,7 @@ export function App() {
     onCommit: persistOrg,
   }), [
     stub, loading, error, repos, issues, projects, engineers, org, owner, repo,
-    currentRepo, currentProject, currentIssue, selectedIssue, selectedNode, selectedEngineer,
+    currentRepo, currentProject, currentIssue, selectedIssue, selectedPath, fileContent, fileError, fileLoading, selectedNode, selectedEngineer,
     mode, pendingRef, savingOrg, loadAll, focus, attachDeliverable, persistOrg,
   ]);
 

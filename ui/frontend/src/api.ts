@@ -4,6 +4,8 @@ import type {
   OrgNode,
   Project,
   Repo,
+  RepoEntry,
+  RepoFile,
   StatusPayload,
 } from "./types";
 
@@ -59,6 +61,14 @@ export const api = {
     fetch(`/api/github/projects?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`).then(
       (r) => readJson<{ live: boolean; projects: Project[] }>(r),
     ),
+  contents: (owner: string, repo: string, path = "") =>
+    fetch(
+      `/api/github/contents?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}&path=${encodeURIComponent(path)}`,
+    ).then((r) => readJson<{ live: boolean; entries: RepoEntry[] }>(r)),
+  file: (owner: string, repo: string, path: string) =>
+    fetch(
+      `/api/github/file?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}&path=${encodeURIComponent(path)}`,
+    ).then((r) => readJson<RepoFile>(r)),
   org: (owner: string, repo: string) =>
     fetch(`/api/org?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`).then((r) =>
       readJson<{ live: boolean; nodes: OrgNode[]; source?: string }>(r),

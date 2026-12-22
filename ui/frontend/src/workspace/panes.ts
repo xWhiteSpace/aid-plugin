@@ -24,7 +24,7 @@ type ModelLike = {
 
 /** One block in the Panels layout. The tab id is the pane id, so each block exists once. */
 export const PANE_TITLES = {
-  github: "GitHub",
+  github: "Explorer",
   repository: "Repository",
   issues: "Issues",
   projects: "Projects",

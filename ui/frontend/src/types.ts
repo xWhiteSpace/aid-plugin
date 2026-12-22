@@ -57,6 +57,21 @@ export type Repo = {
   stub?: boolean;
 };
 
+export type RepoEntry = {
+  name: string;
+  path: string;
+  type: "dir" | "file";
+  size: number;
+};
+
+export type RepoFile = {
+  name: string;
+  path: string;
+  content: string;
+  truncated?: boolean;
+  stub?: boolean;
+};
+
 export type ProjectItem = {
   id: string;
   title: string;

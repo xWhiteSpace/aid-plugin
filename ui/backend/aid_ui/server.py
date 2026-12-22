@@ -132,6 +132,34 @@ def create_base_app() -> FastAPI:
         o, r = repo_pair(owner, repo)
         return {"live": client.live, "owner": o, "repo": r, "projects": client.projects(o, r)}
 
+    @app.get("/api/github/contents")
+    def contents(owner: str | None = None, repo: str | None = None, path: str = "") -> dict[str, Any]:
+        client = gh()
+        o, r = repo_pair(owner, repo)
+        try:
+            entries = client.contents(o, r, path)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(404, "path not found") from exc
+        except IsAFileError as exc:
+            raise HTTPException(400, "path is a file") from exc
+        return {"live": client.live, "owner": o, "repo": r, "path": path, "entries": entries}
+
+    @app.get("/api/github/file")
+    def repo_file(path: str, owner: str | None = None, repo: str | None = None) -> dict[str, Any]:
+        client = gh()
+        o, r = repo_pair(owner, repo)
+        try:
+            payload = client.file(o, r, path)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(404, "file not found") from exc
+        except IsADirectoryError as exc:
+            raise HTTPException(400, "path is a directory") from exc
+        return {"live": client.live, "owner": o, "repo": r, **payload}
+
     @app.get("/api/org")
     def get_org(owner: str | None = None, repo: str | None = None) -> dict[str, Any]:
         client = gh()

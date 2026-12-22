@@ -16,6 +16,10 @@ export type ShellState = {
   currentProject?: Project;
   currentIssue: Issue | null;
   selectedIssue: number | null;
+  selectedPath: string | null;
+  fileContent: string | null;
+  fileError: string | null;
+  fileLoading: boolean;
   selectedNode: string | null;
   selectedEngineer: string | null;
   mode: ChatMode;
@@ -23,6 +27,7 @@ export type ShellState = {
   savingOrg: boolean;
   onRetry: () => void;
   onSelectRepo: (owner: string, name: string) => void;
+  onSelectFile: (path: string) => void;
   onSelectIssue: (issue: Issue) => void;
   onSelectProject: (id: string) => void;
   onInsertIssue: (issue: Issue) => void;

@@ -9,6 +9,16 @@ def plugin_root() -> Path:
     return here.parents[3]
 
 
+def local_repo_root() -> Path:
+    workspace = workspace_root().resolve()
+    if (workspace / ".git").exists():
+        return workspace
+    root = plugin_root().resolve()
+    if (root / ".git").exists():
+        return root
+    return workspace if workspace.exists() else root
+
+
 def agents_dir() -> Path:
     override = os.environ.get("AID_AGENTS_DIR")
     if override:

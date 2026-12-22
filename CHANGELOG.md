@@ -5,6 +5,7 @@
 - Local A.I.D web UI follows the SpaceX visual system: black canvas, uppercase tracked labels, hairline separators, and white primary actions. Type is Barlow Condensed, a DIN-compatible condensed face with Thin, Light, Regular, and Bold.
 - The ribbon uses the Microsoft layout: 32px icon, function name under the icon, group name under the group. Related commands share a group: GitHub Views, Cursor Chat, AI Team Manager Team and Engineers.
 - Default Panels layout is explorer left (10%), main views center (80%), chat right (10%). Layout is stored in `aid-ui-workspace-v3`.
+- The left pane is a repository explorer: the selected repo's files and folders. Issues and Projects stay in the center views.
 - Type uses Barlow Condensed Thin for small labels, Light for body, Regular for tabs, and Bold for titles, with a wider size scale. Pane Collapse and Full are icon buttons.
 - Ribbon and chat icons come from the Lucide SVG icon set.
 - Removed `ui/docs/ui-design.md` and `skills/ui-design/SKILL.md`.
