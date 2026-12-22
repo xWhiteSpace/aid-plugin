@@ -12,6 +12,7 @@ import {
   type WorkspaceModel,
   type WorkspaceModelInput,
 } from "react-resizable-panels";
+import { icons } from "../icons";
 import { PaneHost } from "./PaneHost";
 import {
   WORKSPACE_STORAGE_KEY,
@@ -68,14 +69,16 @@ function renderTabsetToolbar() {
       <TabsetCollapseButton
         className="ws-tool"
         title={({ isCollapsed }) => (isCollapsed ? "Expand block" : "Collapse block")}
+        aria-label="Collapse block"
       >
-        {({ isCollapsed }) => (isCollapsed ? "Expand" : "Collapse")}
+        {({ isCollapsed }) => (isCollapsed ? icons.expand : icons.collapse)}
       </TabsetCollapseButton>
       <TabsetMaximizeButton
         className="ws-tool"
         title={({ isMaximized }) => (isMaximized ? "Restore block" : "Expand block to fill the panels")}
+        aria-label="Expand block to fill the panels"
       >
-        {({ isMaximized }) => (isMaximized ? "Restore" : "Full")}
+        {({ isMaximized }) => (isMaximized ? icons.restore : icons.maximize)}
       </TabsetMaximizeButton>
     </>
   );

@@ -50,10 +50,12 @@
   --rail-w: 320px;
   --status-h: 32px;
   --divider: 9px;
+  --micro: 10px;
   --caption: 11px;
+  --label: 12px;
   --body: 13px;
-  --subtitle: 16px;
-  --title: 22px;
+  --subtitle: 18px;
+  --title: 28px;
   --font: "D-DIN", "Arial Narrow", Arial, sans-serif;
   --track: 0.09em;
 }
@@ -68,6 +70,7 @@ html, body, #root {
 body {
   font-family: var(--font);
   font-size: var(--body);
+  font-weight: 400;
   line-height: 20px;
   letter-spacing: 0.02em;
   color: var(--ink);
@@ -105,7 +108,7 @@ input[type="file"]::file-selector-button {
   text-transform: uppercase;
   letter-spacing: var(--track);
   font-size: var(--caption);
-  font-weight: 700;
+  font-weight: 400;
 }
 [hidden] { display: none !important; }
 
@@ -157,9 +160,9 @@ input[type="file"]::file-selector-button {
   border: 0;
   background: transparent;
   color: var(--ink);
-  font-size: var(--caption);
+  font-size: var(--label);
   line-height: 16px;
-  font-weight: 700;
+  font-weight: 400;
   letter-spacing: var(--track);
   text-transform: uppercase;
   white-space: nowrap;
@@ -183,15 +186,16 @@ input[type="file"]::file-selector-button {
   flex-shrink: 0;
 }
 .ribbon-brand strong {
-  font-size: 18px;
-  line-height: 20px;
+  font-size: 20px;
+  line-height: 22px;
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 .ribbon-brand span {
-  font-size: 10px;
+  font-size: var(--micro);
   line-height: 14px;
+  font-weight: 400;
   letter-spacing: var(--track);
   text-transform: uppercase;
   color: var(--muted);
@@ -243,9 +247,9 @@ input[type="file"]::file-selector-button {
 }
 .ribbon-cmd svg { width: 32px; height: 32px; flex-shrink: 0; }
 .ribbon-cmd span {
-  font-size: var(--caption);
-  line-height: 14px;
-  font-weight: 700;
+  font-size: var(--micro);
+  line-height: 13px;
+  font-weight: 400;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   text-align: center;
@@ -253,9 +257,9 @@ input[type="file"]::file-selector-button {
 }
 .ribbon-group-label {
   display: block;
-  font-size: 10px;
+  font-size: var(--micro);
   line-height: 16px;
-  font-weight: 700;
+  font-weight: 400;
   letter-spacing: var(--track);
   text-transform: uppercase;
   text-align: center;
@@ -308,11 +312,11 @@ input[type="file"]::file-selector-button {
   margin: 0;
   font-size: var(--subtitle);
   line-height: 24px;
-  font-weight: 700;
+  font-weight: 400;
   letter-spacing: var(--track);
   text-transform: uppercase;
 }
-.center-title { font-size: var(--title); line-height: 28px; }
+.center-title { font-size: var(--title); line-height: 32px; font-weight: 700; }
 .pane-stub {
   margin: var(--s2) var(--s4) 0;
   align-self: flex-start;
@@ -324,15 +328,15 @@ input[type="file"]::file-selector-button {
   padding: 0 var(--s2);
   border-radius: var(--radius);
   border: 1px solid var(--line);
-  font-size: 10px;
+  font-size: var(--micro);
   line-height: 14px;
-  font-weight: 700;
+  font-weight: 400;
   letter-spacing: var(--track);
   text-transform: uppercase;
   background: transparent;
 }
 .stub-pill, .state-pill { color: var(--muted); }
-.kind-pill { font-weight: 700; }
+.kind-pill { font-weight: 400; }
 
 .pane-body { padding: var(--s4); flex: 1; min-height: 0; min-width: 0; overflow: auto; }
 .pane-empty, .pane-error, .pane-loading {
@@ -376,9 +380,9 @@ input[type="file"]::file-selector-button {
 .nav-section:last-child { border-bottom: 0; }
 .nav-section h2 {
   margin: 0 var(--s3) var(--s2);
-  font-size: 10px;
+  font-size: var(--micro);
   line-height: 16px;
-  font-weight: 700;
+  font-weight: 400;
   letter-spacing: var(--track);
   text-transform: uppercase;
   color: var(--muted);
@@ -408,7 +412,7 @@ input[type="file"]::file-selector-button {
 .issue-detail h2 {
   margin: 0 0 var(--s3);
   font-size: var(--title);
-  line-height: 28px;
+  line-height: 32px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -433,7 +437,7 @@ input[type="file"]::file-selector-button {
 .repo-card h2 {
   margin: 0 0 var(--s2);
   font-size: var(--title);
-  line-height: 28px;
+  line-height: 32px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -459,7 +463,8 @@ input[type="file"]::file-selector-button {
 .repo-stat b { display: block; font-size: var(--subtitle); line-height: 24px; font-weight: 700; }
 .repo-stat span {
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--micro);
+  font-weight: 400;
   letter-spacing: var(--track);
   text-transform: uppercase;
 }
@@ -486,9 +491,9 @@ input[type="file"]::file-selector-button {
 .column h3 {
   margin: 0;
   padding: var(--s2) var(--s3);
-  font-size: 10px;
+  font-size: var(--micro);
   line-height: 16px;
-  font-weight: 700;
+  font-weight: 400;
   letter-spacing: var(--track);
   text-transform: uppercase;
   border-bottom: 1px solid var(--line);
@@ -508,7 +513,9 @@ input[type="file"]::file-selector-button {
 .card:hover { border-bottom-color: var(--ink); }
 .card-title {
   margin: var(--s2) 0;
-  font-weight: 700;
+  font-size: var(--label);
+  font-weight: 400;
+  line-height: 16px;
 }
 .card-issue {
   color: var(--ink);
@@ -571,7 +578,7 @@ input[type="file"]::file-selector-button {
   min-height: 44px;
   font-size: var(--caption);
   line-height: 16px;
-  font-weight: 700;
+  font-weight: 400;
   letter-spacing: var(--track);
   text-transform: uppercase;
   text-align: center;
@@ -635,8 +642,8 @@ input[type="file"]::file-selector-button {
   background: transparent;
   padding: var(--s1) var(--s3);
   min-height: 24px;
-  font-size: 10px;
-  font-weight: 700;
+  font-size: var(--micro);
+  font-weight: 400;
   letter-spacing: var(--track);
   text-transform: uppercase;
 }
@@ -715,7 +722,7 @@ input[type="file"]::file-selector-button {
   justify-content: center;
   gap: var(--s2);
   font-size: var(--caption);
-  font-weight: 700;
+  font-weight: 400;
   letter-spacing: var(--track);
   text-transform: uppercase;
 }
@@ -724,7 +731,7 @@ input[type="file"]::file-selector-button {
   height: 16px;
   flex-shrink: 0;
 }
-.primary { background: var(--ink); color: #000000; border-color: var(--ink); }
+.primary { background: var(--ink); color: #000000; border-color: var(--ink); font-weight: 700; }
 .primary:disabled, .secondary:disabled, .danger:disabled {
   background: transparent;
   color: var(--disabled);
@@ -741,8 +748,9 @@ input[type="file"]::file-selector-button {
   align-items: center;
   gap: var(--s4);
   padding: 0 var(--s4);
-  font-size: 10px;
+  font-size: var(--micro);
   line-height: 16px;
+  font-weight: 400;
   letter-spacing: var(--track);
   text-transform: uppercase;
   color: var(--muted);
@@ -820,7 +828,7 @@ input[type="file"]::file-selector-button {
   border-radius: var(--radius);
 }
 .org-node.department {
-  font-weight: 700;
+  font-weight: 400;
   text-align: center;
   background: var(--bg-app);
   letter-spacing: var(--track);
@@ -859,9 +867,9 @@ input[type="file"]::file-selector-button {
 }
 .field { display: flex; flex-direction: column; gap: var(--s1); margin-bottom: var(--s3); }
 .field label {
-  font-size: 10px;
+  font-size: var(--micro);
   line-height: 16px;
-  font-weight: 700;
+  font-weight: 400;
   letter-spacing: var(--track);
   text-transform: uppercase;
   color: var(--muted);
@@ -895,9 +903,9 @@ fieldset.field {
 }
 fieldset.field legend {
   width: 100%;
-  font-size: 10px;
+  font-size: var(--micro);
   line-height: 16px;
-  font-weight: 700;
+  font-weight: 400;
   letter-spacing: var(--track);
   text-transform: uppercase;
 }
@@ -1061,9 +1069,9 @@ fieldset.field input[type="checkbox"] {
   gap: var(--s1);
   min-height: 36px;
   padding: 0 var(--s3);
-  font-size: 10px;
+  font-size: var(--micro);
   line-height: 16px;
-  font-weight: 700;
+  font-weight: 400;
   letter-spacing: var(--track);
   text-transform: uppercase;
   color: var(--muted);
@@ -1085,18 +1093,21 @@ fieldset.field input[type="checkbox"] {
   background: transparent;
   min-width: 24px;
   min-height: 24px;
-  padding: 0 var(--s1);
-  font-size: 10px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--micro);
   line-height: 16px;
-  font-weight: 700;
-  letter-spacing: var(--track);
-  text-transform: uppercase;
+  font-weight: 400;
   color: var(--ink);
   border-radius: var(--radius);
   flex-shrink: 0;
-  white-space: nowrap;
 }
 .ws-tool { border-color: var(--line); background: transparent; margin-left: var(--s1); }
+.ws-tool svg, .ws-close svg { width: 14px; height: 14px; }
 .ws-close:hover, .ws-tool:hover { border-color: var(--ink); }
 .aid-workspace [data-tab-list] {
   flex-wrap: nowrap !important;
@@ -1114,9 +1125,9 @@ fieldset.field input[type="checkbox"] {
   border-radius: var(--radius);
   min-height: 24px;
   padding: 0 var(--s2);
-  font-size: 10px;
+  font-size: var(--micro);
   line-height: 16px;
-  font-weight: 700;
+  font-weight: 400;
   letter-spacing: var(--track);
   text-transform: uppercase;
 }

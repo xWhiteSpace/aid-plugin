@@ -1,12 +1,16 @@
 import type { ReactElement } from "react";
 import {
+  ChevronDown,
+  ChevronUp,
   CircleAlert,
   ClipboardList,
   Columns3,
   FolderGit2,
   Image,
+  Maximize2,
   MessageSquare,
   Mic,
+  Minimize2,
   Network,
   Pencil,
   Trash2,
@@ -29,4 +33,8 @@ export const icons: Record<string, ReactElement> = {
   trash: <Trash2 aria-hidden="true" strokeWidth={stroke} />,
   hierarchy: <Network aria-hidden="true" strokeWidth={stroke} />,
   mic: <Mic aria-hidden="true" strokeWidth={stroke} />,
+  collapse: <ChevronUp aria-hidden="true" strokeWidth={stroke} />,
+  expand: <ChevronDown aria-hidden="true" strokeWidth={stroke} />,
+  maximize: <Maximize2 aria-hidden="true" strokeWidth={stroke} />,
+  restore: <Minimize2 aria-hidden="true" strokeWidth={stroke} />,
 };
