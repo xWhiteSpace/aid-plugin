@@ -21,7 +21,7 @@ describe("issue drag", () => {
   it("writes text/plain so Safari can drop", () => {
     const transfer = new FakeTransfer();
     setIssueDrag(fakeEvent(transfer), { number: 7, title: "Ship", kind: "USR" });
-    expect(transfer.getData("text/plain")).toContain('"number":7');
+    expect(transfer.getData("text/plain")).toBe("#7 Ship");
     expect(transfer.getData("application/x-aid-issue")).toContain("Ship");
     const issue = getIssueDrag(fakeEvent(transfer));
     expect(issue).toEqual({ number: 7, title: "Ship", kind: "USR" });

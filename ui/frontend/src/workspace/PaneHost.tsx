@@ -14,9 +14,7 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github" | "chat"> }) {
   const title = shell.stub ? `${PANE_TITLES[pane]} · Stub` : PANE_TITLES[pane];
   return (
     <section className="center" aria-label={title}>
-      <div className="pane-head">
-        <h1 className="center-title">{title}</h1>
-      </div>
+      {shell.stub ? <p className="stub-pill pane-stub">Stub</p> : null}
       {shell.loading ? (
         <div className="pane-loading">
           <div className="skeleton" />
@@ -88,7 +86,6 @@ export function PaneHost({ pane }: { pane: PaneId }) {
     return (
       <ChatRail
         mode={shell.mode}
-        onMode={shell.onMode}
         engineers={shell.engineers}
         issues={shell.issues}
         selectedIssue={shell.selectedIssue}

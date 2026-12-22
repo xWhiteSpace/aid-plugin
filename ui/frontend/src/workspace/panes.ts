@@ -40,7 +40,7 @@ export type PaneTabData = { pane: PaneId };
 
 const CENTER_PANES: PaneId[] = ["projects", "issues", "repository", "preview", "hierarchy", "team"];
 
-export const WORKSPACE_STORAGE_KEY = "aid-ui-workspace-v1";
+export const WORKSPACE_STORAGE_KEY = "aid-ui-workspace-v2";
 
 export function isPaneId(value: string): value is PaneId {
   return Object.prototype.hasOwnProperty.call(PANE_TITLES, value);

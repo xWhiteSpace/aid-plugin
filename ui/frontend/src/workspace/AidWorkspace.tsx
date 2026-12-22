@@ -1,8 +1,6 @@
-import { forwardRef, useCallback, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useCallback, useImperativeHandle, useState } from "react";
 import {
   TabCloseButton,
-  TabsetCollapseButton,
-  TabsetMaximizeButton,
   Workspace,
   useWorkspaceRef,
   type TabNode,
@@ -60,25 +58,6 @@ function renderTab(tab: TabNode<PaneTabData>, props: TabRenderProps) {
   );
 }
 
-function renderTabsetToolbar() {
-  return (
-    <>
-      <TabsetCollapseButton
-        className="ws-tool"
-        title={({ isCollapsed }) => (isCollapsed ? "Expand block" : "Collapse block")}
-      >
-        {({ isCollapsed }) => (isCollapsed ? "Expand" : "Collapse")}
-      </TabsetCollapseButton>
-      <TabsetMaximizeButton
-        className="ws-tool"
-        title={({ isMaximized }) => (isMaximized ? "Restore block" : "Expand block to fill the panels")}
-      >
-        {({ isMaximized }) => (isMaximized ? "Restore" : "Full")}
-      </TabsetMaximizeButton>
-    </>
-  );
-}
-
 function renderTabContent(tab: TabNode<PaneTabData>) {
   return <PaneHost pane={tab.data.pane} />;
 }
@@ -86,7 +65,6 @@ function renderTabContent(tab: TabNode<PaneTabData>) {
 export const AidWorkspace = forwardRef<WorkspaceHandle, { onPaneFocused: (pane: PaneId) => void }>(
   function AidWorkspace({ onPaneFocused }, ref) {
     const workspaceRef = useWorkspaceRef<PaneTabData>();
-    const collapsibleIds = useRef(new Set<string>());
     const [layoutEpoch, setLayoutEpoch] = useState(0);
     const [initialModel, setInitialModel] = useState(() => loadWorkspaceModel(readSaved(), isNarrow()));
 
@@ -126,33 +104,26 @@ export const AidWorkspace = forwardRef<WorkspaceHandle, { onPaneFocused: (pane: 
     }), [persist, workspaceRef]);
 
     return (
-      <Workspace
-        key={layoutEpoch}
-        className="aid-workspace"
-        id="aid-workspace"
-        aria-label="Panels"
-        workspaceRef={workspaceRef}
-        defaultModel={initialModel}
-        hiddenTabBehavior="keep-mounted"
-        lazyTabContent
-        renderTab={renderTab}
-        renderTabContent={renderTabContent}
-        renderTabsetToolbar={renderTabsetToolbar}
-        onModelChanged={(model, meta) => {
-          persist(model);
-          const api = workspaceRef.current;
-          if (api) {
-            eachTabset(model, (tabset) => {
-              if (!tabset.id || tabset.collapsible === true || collapsibleIds.current.has(tabset.id)) return;
-              collapsibleIds.current.add(tabset.id);
-              api.updateTabset(tabset.id, { collapsible: true });
-            });
-          }
-          if (meta.reason !== "select" && meta.reason !== "add" && meta.reason !== "move") return;
-          const pane = selectedPane(model, workspaceRef.current?.getActiveTabsetId());
-          if (pane) onPaneFocused(pane);
-        }}
-      />
+      <div className="aid-workspace-host">
+        <Workspace
+          key={layoutEpoch}
+          className="aid-workspace"
+          id="aid-workspace"
+          aria-label="Panels"
+          workspaceRef={workspaceRef}
+          defaultModel={initialModel}
+          hiddenTabBehavior="keep-mounted"
+          lazyTabContent
+          renderTab={renderTab}
+          renderTabContent={renderTabContent}
+          onModelChanged={(model, meta) => {
+            persist(model);
+            if (meta.reason !== "select" && meta.reason !== "add" && meta.reason !== "move") return;
+            const pane = selectedPane(model, workspaceRef.current?.getActiveTabsetId());
+            if (pane) onPaneFocused(pane);
+          }}
+        />
+      </div>
     );
   },
 );

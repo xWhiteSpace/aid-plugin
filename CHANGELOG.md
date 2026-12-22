@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.14.3 — 2026-12-22
+
+- The shell uses layered dark surfaces, rounded controls, cards, columns, chat bubbles, and dialogs. Native inputs match those controls.
+
+## 0.14.2 — 2026-12-22
+
+- Panels follow the MATLAB desktop: unequal docked blocks, an 8px divider that resizes the blocks on either side, and no button row under the tabs. Drag a tab onto a block edge to dock it, or onto the tab strip to stack it.
+
+## 0.14.1 — 2026-12-22
+
+- Dark shell. Hierarchy and AI Team use the React Flow dark canvas, minimap, controls, and the React Flow label.
+- A ribbon software tab opens that software's window. Drag a tab onto one of six snap zones. Window controls replace Collapse and Full. Pane titles are not repeated under the tab. Chat and Plan stay on the ribbon. Chat takes focus. Issue drag uses a normal citation and drops anywhere on the chat pane. The status bar no longer explains the drag gesture.
+
 ## 0.14.0 — 2026-12-16
 
 - Local A.I.D web UI (`ui/`): Office ribbon, GitHub left nav, center views, Cursor chat rail. Command `/aid-ui`. Design record: `ui/docs/ui-design.md`.

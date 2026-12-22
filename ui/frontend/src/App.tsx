@@ -103,6 +103,9 @@ export function App() {
     if (id === "hire" || id === "edit" || id === "delete") setDialog(id);
     const pane = paneForCommand(id);
     if (pane) focus(pane);
+    if (pane === "chat") {
+      window.requestAnimationFrame(() => document.getElementById("composer")?.focus());
+    }
   }
 
   function onPaneFocused(pane: PaneId) {
@@ -241,7 +244,15 @@ export function App() {
 
   return (
     <div className="shell">
-      <Ribbon active={command} onCommand={onCommand} />
+      <Ribbon
+        active={command}
+        onCommand={onCommand}
+        onSoftware={(id) => {
+          if (id === "github") onCommand("projects");
+          else if (id === "cursor") onCommand(mode === "plan" ? "plan" : "chat");
+          else onCommand("team");
+        }}
+      />
       <ShellProvider value={shell}>
         <AidWorkspace ref={workspaceRef} onPaneFocused={onPaneFocused} />
       </ShellProvider>
@@ -250,7 +261,6 @@ export function App() {
           <b>A.I.D</b> {status?.version}
         </span>
         <span>{statusBits}</span>
-        <span>Drag a tab onto an edge to split. Full fills the panels.</span>
         <button type="button" className="layout-reset" onClick={() => workspaceRef.current?.resetLayout()}>
           Reset layout
         </button>

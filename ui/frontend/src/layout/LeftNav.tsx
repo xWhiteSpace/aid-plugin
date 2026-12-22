@@ -20,9 +20,6 @@ type Props = {
 export function LeftNav(props: Props) {
   return (
     <nav className="nav" aria-label="GitHub">
-      <div className="pane-head">
-        <h2>GitHub</h2>
-      </div>
       {props.error ? (
         <div className="banner" role="alert">
           <span>{props.error}</span>

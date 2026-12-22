@@ -2,11 +2,11 @@ import { useEffect, useMemo } from "react";
 import {
   Background,
   Controls,
+  MiniMap,
   Handle,
   Position,
   ReactFlow,
   ReactFlowProvider,
-  getNodesBounds,
   useReactFlow,
   type NodeMouseHandler,
   type NodeTypes,
@@ -129,31 +129,14 @@ function TeamCanvas({
       }),
     [base.nodes, selectedId, onEdit, onDelete],
   );
-  const { setViewport } = useReactFlow();
+  const { fitView } = useReactFlow();
 
   useEffect(() => {
-    const zoom = 0.85;
-    const pad = 16;
-    function pinTop(width: number) {
-      const bounds = getNodesBounds(base.nodes);
-      const x = (width - bounds.width * zoom) / 2 - bounds.x * zoom;
-      const y = pad - bounds.y * zoom;
-      void setViewport({ x, y, zoom });
-    }
     const frame = window.requestAnimationFrame(() => {
-      const pane = document.querySelector(".team-pane .react-flow");
-      pinTop(pane instanceof HTMLElement ? pane.clientWidth : 800);
+      void fitView({ padding: 0.16, minZoom: 0.5, maxZoom: 1 });
     });
-    const onResize = () => {
-      const pane = document.querySelector(".team-pane .react-flow");
-      pinTop(pane instanceof HTMLElement ? pane.clientWidth : 800);
-    };
-    window.addEventListener("resize", onResize);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener("resize", onResize);
-    };
-  }, [setViewport, base.nodes]);
+    return () => window.cancelAnimationFrame(frame);
+  }, [fitView, base.nodes]);
 
   const onNodeClick: NodeMouseHandler = (_event, node) => {
     if (node.type !== "teamAgent") return;
@@ -170,20 +153,27 @@ function TeamCanvas({
   return (
     <ReactFlow
       nodes={flowNodes}
-      edges={base.edges.map((edge) => ({ ...edge, type: "smoothstep", zIndex: 0 }))}
+      edges={base.edges.map((edge) => ({
+        ...edge,
+        type: "smoothstep",
+        zIndex: 0,
+        style: { stroke: "#6cb6ff", strokeWidth: 1.5 },
+      }))}
       nodeTypes={nodeTypes}
       onNodeClick={onNodeClick}
       onNodeDoubleClick={onNodeDoubleClick}
-      defaultViewport={{ x: 16, y: 16, zoom: 0.85 }}
-      minZoom={0.85}
-      maxZoom={1.25}
-      proOptions={{ hideAttribution: true }}
+      fitView
+      fitViewOptions={{ padding: 0.16, minZoom: 0.5, maxZoom: 1 }}
+      minZoom={0.5}
+      maxZoom={1.5}
+      colorMode="dark"
       nodesDraggable={false}
       nodesConnectable={false}
       panOnScroll
     >
       <Background />
       <Controls />
+      <MiniMap pannable zoomable />
     </ReactFlow>
   );
 }
