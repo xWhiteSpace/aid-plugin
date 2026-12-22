@@ -21,7 +21,9 @@ class ApiTests(unittest.TestCase):
         os.environ.pop("AID_GITHUB_TOKEN", None)
         os.environ.pop("AID_CURSOR_SDK_URL", None)
         os.environ.pop("AID_MODEL", None)
-        self.client = TestClient(create_base_app())
+        self.app = create_base_app()
+        self.client = TestClient(self.app, base_url="http://127.0.0.1")
+        self.client.headers.update({"X-AID-Token": self.app.state.session_token})
 
     def tearDown(self):
         self.tmp.cleanup()

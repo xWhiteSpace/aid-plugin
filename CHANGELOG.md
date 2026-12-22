@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Shared dark canvas: Hierarchy and AI Team use one React Flow 13 canvas with minimap, controls, dotted background, and the React Flow label.
 - SQLite index: `scripts/aid_index.py` builds `.aid/cache/index.sqlite` from `.aid/`, `.vmodel/`, git and GitHub. Built-in link types live in `contracts/relationships.default.json`. User links and hides stay in `.aid/relationships.jsonl`. Delete and rebuild keeps those links. Tests: `python3 -m unittest scripts/test_aid_index.py`.
 - Each issue is one piece of work with its own column and Done rule. Five gates move the card. A stranger's gate comment is ignored. `gate-sync` reads authorized GitHub comments and moves the card. Migration has a dry run. Tests: `python3 -m unittest scripts/test_vmodel_board.py`.
 - Agents keep expertise, skills, and tools only. Rules live in the contracts. A brief hook refuses an AID agent start without a matching `AID-BRIEF` hash. `contracts: off` uses `legacy/agents/`. Tests: `python3 scripts/aid_org.py agents check` and `python3 -m unittest scripts/test_aid_org.py`.
@@ -9,6 +10,7 @@
 - Hierarchy file: `contracts/hierarchy.default.json` places all 11 agents in six teams. Product repos store `.aid/hierarchy.json`; missing files fall back to the default and can import `.aid/org.json` or the `[AID] Hierarchy` issue. `GET /api/org` and `PUT /api/org` read and write that file. Chart positions and attached deliverables are stored in `.aid/canvases/hierarchy.layout.json`. `scripts/aid_org.py hierarchy check` and `hierarchy import` validate the file. After a successful read, the UI does not need the GitHub hierarchy issue. Tests: `python3 -m unittest scripts/test_aid_org.py`.
 - Contract files: `contracts/OrgRules.md`, `contracts/CustomOrgRules.template.md`, `contracts/ProjectRules.template.md`, and one `contracts/teams/<team>/TeamRules.md` per team. `scripts/aid_org.py` merges them into one brief. Locked rules cannot be replaced. Closest rule wins: TeamRules, then ProjectRules, then CustomOrgRules, then OrgRules. Tests: `python3 -m unittest scripts/test_aid_org.py`.
 - `scripts/vmodel_publish.py` is the only writer of published `.vmodel` registries, graph files and baselines. Hooks deny direct edits of those files. `EVD` `outcome` must be exactly `pass` or `fail`; a failed run cannot pass a test. Existing `.vmodel` trees still publish through the script. Tests: `python3 -m unittest scripts/test_vmodel_publish.py scripts/test_vmodel_board.py`.
+- Local web UI: HTML and issue previews run in a sandboxed iframe so scripts do not run. The API accepts only the UI's own loopback origins and requires a session token. The React Flow label is shown on Hierarchy and AI Team.
 
 ## 0.14.0 — 2026-12-16
 

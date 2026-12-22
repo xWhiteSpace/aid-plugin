@@ -1,3 +1,5 @@
+@layer xyflow;
+
 :root {
   --ink: #1a1a1a;
   --muted: #5c5c5c;
@@ -18,6 +20,13 @@
   --kind-cmp: #ca5010;
   --kind-unt: #038387;
   --kind-tst: #c42b1c;
+  --canvas-bg: #141414;
+  --canvas-ink: #f0f0f0;
+  --canvas-muted: #b4b4b4;
+  --canvas-pane: #1e1e1e;
+  --canvas-band: #242424;
+  --canvas-line: #4a4a4a;
+  --canvas-accent: #6cb6ff;
   --s1: 4px;
   --s2: 8px;
   --s3: 12px;
@@ -543,9 +552,10 @@ button { cursor: pointer; }
   width: 100%;
   overflow: hidden;
   border: 1px solid var(--line);
-  background: var(--bg-app);
+  background: var(--canvas-bg);
+  color: var(--canvas-ink);
 }
-.chart .react-flow { background: var(--bg-app); }
+.chart .react-flow { background: var(--canvas-bg); }
 .chart-panel {
   display: flex;
   flex-wrap: wrap;
@@ -596,6 +606,31 @@ button { cursor: pointer; }
 .org-node.deliverable { min-height: 56px; border-left-width: 4px; }
 .org-node.selected { outline: 2px solid var(--accent); }
 .org-node:hover { border-color: var(--accent); }
+.chart .team-node,
+.chart .org-node {
+  border-color: var(--canvas-line);
+  background: var(--canvas-pane);
+  color: var(--canvas-ink);
+}
+.chart .team-root,
+.chart .team-dept,
+.chart .org-node.department { background: var(--canvas-band); }
+.chart .team-agent-role,
+.chart .team-agent-dept,
+.chart .org-meta { color: var(--canvas-muted); }
+.chart .team-node.selected,
+.chart .org-node.selected { outline-color: var(--canvas-accent); }
+.chart .org-node:hover { border-color: var(--canvas-accent); }
+.chart .org-node .react-flow__handle,
+.chart .team-node .react-flow__handle {
+  background: var(--canvas-accent);
+  border-color: var(--canvas-pane);
+}
+.chart .team-agent-actions .secondary {
+  background: var(--canvas-band);
+  border-color: var(--canvas-line);
+  color: var(--canvas-ink);
+}
 
 .modal-back {
   position: fixed;
