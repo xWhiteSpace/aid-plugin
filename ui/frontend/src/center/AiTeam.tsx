@@ -21,6 +21,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { icons } from "../icons";
 import { ChartActionsProvider, NodeTag, type FlowCommand } from "./chartActions";
+import { centerSelection, type ChartFlow } from "./chartViewport";
 import { applyParent, clearParents } from "../org/layout";
 import { mergeTeamOrg, nodeBox, teamToFlow, type TeamAgentData, type TeamDeptData, type TeamFlowNode } from "../org/teamLayout";
 import type { Engineer, OrgNode } from "../types";
@@ -97,8 +98,12 @@ function TeamCanvas({
   const [picked, setPicked] = useState<{ kind: "node" | "edge"; id: string } | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const draftRef = useRef(merged);
-  const { setViewport, zoomIn, zoomOut, fitView } = useReactFlow();
+  const shellRef = useRef<HTMLDivElement>(null);
+  const flow = useReactFlow();
+  const flowRef = useRef(flow);
+  const { setViewport, zoomIn, zoomOut, fitView } = flow;
   draftRef.current = merged;
+  flowRef.current = flow;
 
   useEffect(() => {
     setNodes(
@@ -160,6 +165,20 @@ function TeamCanvas({
     if (flowCommand === "fitView") void fitView({ padding: 0.2 });
   }, [flowTick, flowCommand, zoomIn, zoomOut, fitView]);
 
+  useEffect(() => {
+    if (!picked || !drawerOpen) return;
+    let inner = 0;
+    const outer = window.requestAnimationFrame(() => {
+      inner = window.requestAnimationFrame(() => {
+        centerSelection(flowRef.current as ChartFlow, shellRef.current, picked);
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(outer);
+      window.cancelAnimationFrame(inner);
+    };
+  }, [picked, drawerOpen]);
+
   const onNodeClick: NodeMouseHandler = (_event, node) => {
     setPicked({ kind: "node", id: node.id });
     setDrawerOpen(true);
@@ -197,7 +216,7 @@ function TeamCanvas({
   };
 
   return (
-    <div className="chart-shell">
+    <div className="chart-shell" ref={shellRef}>
       <ReactFlow
         nodes={nodes}
         edges={animatedEdges}

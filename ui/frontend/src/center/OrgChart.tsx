@@ -37,6 +37,7 @@ import {
   type RankDir,
 } from "../org/layout";
 import { ChartActionsProvider, NodeTag, type FlowCommand } from "./chartActions";
+import { centerSelection, type ChartFlow } from "./chartViewport";
 import { icons } from "../icons";
 import type { Engineer, Issue, OrgNode } from "../types";
 
@@ -129,6 +130,8 @@ function ChartCanvas({
   flowCommand,
   flowTick,
   interactive,
+  focus,
+  drawerOpen,
 }: {
   rfNodes: FlowOrgNode[];
   rfEdges: Edge[];
@@ -145,8 +148,15 @@ function ChartCanvas({
   flowCommand?: FlowCommand | null;
   flowTick?: number;
   interactive?: boolean;
+  focus: { kind: "node" | "edge"; id: string } | null;
+  drawerOpen: boolean;
 }) {
-  const { setViewport, zoomIn, zoomOut, fitView } = useReactFlow();
+  const flow = useReactFlow();
+  const flowRef = useRef(flow);
+  const nodesRef = useRef(rfNodes);
+  const { setViewport, zoomIn, zoomOut, fitView } = flow;
+  flowRef.current = flow;
+  nodesRef.current = rfNodes;
 
   useEffect(() => {
     if (!flowTick || !flowCommand) return;
@@ -156,18 +166,33 @@ function ChartCanvas({
   }, [flowTick, flowCommand, zoomIn, zoomOut, fitView]);
 
   useEffect(() => {
-    if (!rfNodes.length) return;
+    if (!nodesRef.current.length) return;
     const frame = window.requestAnimationFrame(() => {
       const pane = document.querySelector(".hierarchy-pane .react-flow");
       const width = pane instanceof HTMLElement ? pane.clientWidth : 800;
-      const bounds = getNodesBounds(rfNodes);
+      const bounds = getNodesBounds(nodesRef.current);
       const zoom = 1;
       const x = (width - bounds.width * zoom) / 2 - bounds.x * zoom;
       const y = 16 - bounds.y * zoom;
       void setViewport({ x, y, zoom });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [fitGeneration, setViewport, rfNodes]);
+  }, [fitGeneration, setViewport]);
+
+  useEffect(() => {
+    if (!focus || !drawerOpen) return;
+    let inner = 0;
+    const outer = window.requestAnimationFrame(() => {
+      inner = window.requestAnimationFrame(() => {
+        const shell = document.querySelector(".hierarchy-pane .chart-shell");
+        centerSelection(flowRef.current as ChartFlow, shell instanceof HTMLElement ? shell : null, focus);
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(outer);
+      window.cancelAnimationFrame(inner);
+    };
+  }, [focus, drawerOpen]);
 
   return (
     <ReactFlow
@@ -250,6 +275,11 @@ export function OrgChart({
     [engineers],
   );
   const selected = nodes.find((node) => node.id === selectedId);
+  const focus = useMemo(() => {
+    if (pickedEdge) return { kind: "edge" as const, id: pickedEdge };
+    if (selectedId) return { kind: "node" as const, id: selectedId };
+    return null;
+  }, [pickedEdge, selectedId]);
 
   useEffect(() => {
     draftRef.current = nodes;
@@ -452,6 +482,8 @@ export function OrgChart({
               flowCommand={flowCommand}
               flowTick={flowTick}
               interactive={interactive}
+              focus={focus}
+              drawerOpen={drawerOpen}
             />
           </ReactFlowProvider>
           {(selected || pickedEdge) && drawerOpen ? (

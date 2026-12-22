@@ -9,6 +9,7 @@
 - Projects lists the repository and owner GitHub Projects so a project can be selected.
 - Chat tags appear as removable chips for nodes, files, and issues.
 - Composer Chat, Plan, Speak, and Send are icon buttons. Model and Agent are dropdowns.
+- Selecting a chart node or edge centers it in the view left of the property drawer.
 
 - Local A.I.D web UI follows the SpaceX visual system: black canvas, uppercase tracked labels, hairline separators, and white primary actions. Type is Barlow Condensed, a DIN-compatible condensed face with Thin, Light, Regular, and Bold.
 - The ribbon uses the Microsoft layout: 32px icon, function name under the icon, group name under the group. Related commands share a group: GitHub Views, Cursor Chat, AI Team Manager Team and Engineers.
