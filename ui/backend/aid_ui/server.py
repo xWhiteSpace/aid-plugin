@@ -13,6 +13,7 @@ from aid_ui import PLUGIN_VERSION, VMODEL_KINDS
 from aid_ui.a2a import agent_card, completed_task, jsonrpc_error, message_text, team_card
 from aid_ui.catalog import delete_engineer, edit_engineer, get_engineer, hire_engineer, list_engineers
 from aid_ui.github import GitHubClient, default_repo
+from aid_ui.guard import LocalGuardMiddleware, new_session_token, ui_origins
 from aid_ui.org import load_live_hierarchy, save_live_hierarchy
 from aid_ui.paths import aid_home, frontend_dist
 from aid_ui.runtime import complete_chat, status_payload, try_agentos
@@ -56,12 +57,15 @@ def public_base(request: Request) -> str:
 
 def create_base_app() -> FastAPI:
     app = FastAPI(title="A.I.D local UI", version=PLUGIN_VERSION)
+    token = new_session_token()
+    app.state.session_token = token
 
+    app.add_middleware(LocalGuardMiddleware, token=token)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_origins=ui_origins(),
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-AID-Token"],
     )
 
     def gh() -> GitHubClient:
@@ -71,6 +75,10 @@ def create_base_app() -> FastAPI:
         if owner and repo:
             return owner, repo
         return default_repo()
+
+    @app.get("/api/session")
+    def session(request: Request) -> dict[str, str]:
+        return {"token": request.app.state.session_token}
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:

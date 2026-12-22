@@ -1,5 +1,6 @@
 import { useMemo, useState, type ChangeEvent } from "react";
 import type { Issue } from "../types";
+import { HTML_PREVIEW_SANDBOX } from "./previewSandbox";
 
 type Props = {
   issue?: Issue | null;
@@ -69,7 +70,7 @@ export function PreviewPane({ issue }: Props) {
         </object>
       ) : null}
       {(previewKind === "html" || bodyHtml) && (src || bodyHtml) ? (
-        <iframe className="preview-frame" title="HTML preview" src={previewKind === "html" && src ? src : undefined} srcDoc={bodyHtml || undefined} />
+        <iframe className="preview-frame" title="HTML preview" sandbox={HTML_PREVIEW_SANDBOX} src={previewKind === "html" && src ? src : undefined} srcDoc={bodyHtml || undefined} />
       ) : null}
       {previewKind === "other" && src ? (
         <p>
