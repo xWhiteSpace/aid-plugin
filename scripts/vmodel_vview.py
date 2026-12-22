@@ -26,7 +26,7 @@ def merge_unt_traces(traces):
 
 
 def sync_coded_in_edges(root, code_dir):
-    nodes, edges, meta = load(root)
+    nodes, edges, _ = load(root)
     traces = merge_unt_traces(
         [t for t in collect_traces(code_dir) if t.get("kind") == "UNT"]
     ) if code_dir else []
@@ -48,19 +48,7 @@ def sync_coded_in_edges(root, code_dir):
             continue
         seen.add(key)
         keep.append({"from": t["id"], "to": t["file"], "type": "coded_in"})
-    old = {(e.get("from"), e.get("to"), e.get("type")) for e in edges}
-    new = {(e["from"], e["to"], e["type"]) for e in keep}
-    if old != new:
-        epath = os.path.join(root, "graph", "edges.json")
-        with open(epath, "w", encoding="utf-8") as f:
-            json.dump(keep, f, indent=2)
-            f.write("\n")
-        meta["graph_version"] = int(meta.get("graph_version") or 0) + 1
-        mpath = os.path.join(root, "graph", "meta.json")
-        with open(mpath, "w", encoding="utf-8") as f:
-            json.dump(meta, f, indent=2)
-            f.write("\n")
-    return sum(1 for e in keep if e["type"] == "coded_in")
+    return keep
 
 NODE_KEEP = (
     "id", "kind", "project", "title", "statement", "status", "level", "cases",
@@ -119,8 +107,6 @@ def write_vview(root, code_dir=None, out=None):
         raise SystemExit("missing template: %s" % TEMPLATE)
     with open(TEMPLATE, encoding="utf-8") as f:
         page = f.read()
-    if code_dir:
-        sync_coded_in_edges(root, code_dir)
     data = payload(root, code_dir)
     blob = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     blob = blob.replace("<", "\\u003c").replace(">", "\\u003e")

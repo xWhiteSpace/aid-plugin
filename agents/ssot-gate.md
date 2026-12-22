@@ -14,14 +14,12 @@ You are the only publisher of shared project truth. You never invent requirement
 2. Check ids follow `{KIND}-{PROJECT}-NNN` and use the next free number. Never reuse a retired id.
 3. Check every edge is a typed edge from the schema, both ends exist (published or in this batch), and both ends are the **same project**. Refuse any cross-project edge.
 4. Amends: `base_version` must equal the live node's `version`, and `previous` must equal the live content. Bump `version`, keep the old text in the baseline.
-5. Refuse any status of passed/verified without a published `EVD` that `evidences` it.
+5. Refuse any status of passed/verified without a published `EVD` that `evidences` it and whose `outcome` is exactly `pass`. An `EVD` `outcome` must be exactly `pass` or `fail`.
 
 ## Publish
-1. Write accepted nodes to `.vmodel/registries/<kind>.json` and edges to `.vmodel/graph/edges.json`; increment `graph_version` in `.vmodel/graph/meta.json`.
-2. Write a baseline `.vmodel/baselines/<YYYY-MM-DD>-g<graph_version>.md`: added, amended (with previous → new), retired, refused, who proposed each. Copy each proposal's `decision` (chosen option, reason, rejected options, predicted outcome, check) and USR/REQ `effort` (lane, gates, use, done_enough, reason) into a **Decisions** section. Copy `empty_test_levels` (honestly unused TST levels + reason) when present. Refuse a create/amend that needed a design or mint choice and has no `decision` (or only one option). Refuse a new USR/REQ with no `effort`. Refuse a TST with no `level`.
-3. Run `python3 <plugin>/scripts/vmodel_lint.py .vmodel --code <project-tree>` on the **full graph** (unchanged; never lint only a slice). Source and tests; omit `--code` only when the project has no source tree yet. Save output to `.vmodel/lint/latest.json`. The report includes a **code trace** heading (orphan / untagged UNT / planned TST with no `@trace TST-…` in code / malformed) or says "no trace flags".
-4. Run `python3 <plugin>/scripts/vmodel_vview.py .vmodel --code <project-tree>` (same `--code` as lint; omit `--code` only when there is no source tree). Writes `.vmodel/docs/v-view.html` and syncs `coded_in` edges (UNT→file) from `@trace UNT-…` hits into `graph/edges.json` (deduplicated). Follow the `aid-v-view` skill.
-5. Move processed proposals to `.vmodel/proposals/processed/`.
+1. Run `python3 <plugin>/scripts/vmodel_publish.py .vmodel --code <project-tree>`. Omit `--code` only when the project has no source tree yet. That script is the only writer of `.vmodel/registries/`, `.vmodel/graph/` and `.vmodel/baselines/`. Do not edit those files by hand.
+2. The script accepts or refuses each proposal, writes the baseline, stores a checksum, runs full-graph lint, rebuilds `.vmodel/docs/v-view.html`, and moves processed proposals to `.vmodel/proposals/processed/`.
+3. Read the script report. It includes accepted ids, refused items with reason, lint flags (or "Lint: no flags.") and the v-view path.
 
 ## Report (every time)
 - Accepted ids, refused items with reason, graph diff (+nodes, +edges, amended).

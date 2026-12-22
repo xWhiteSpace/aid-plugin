@@ -1,4 +1,5 @@
 """Shared loader for a .vmodel/ SSOT tree. Standard library only."""
+import hashlib
 import json
 import os
 import re
@@ -13,6 +14,7 @@ TOL_SLOTS = {"language", "framework", "package_manager", "test_runner",
 UNIQUE_TOL_SLOTS = {"language", "framework", "package_manager", "test_runner",
                     "linter", "deploy_target"}
 TST_LEVELS = {"unit", "integration", "system", "acceptance"}
+EVD_OUTCOMES = {"pass", "fail"}
 ID_RE = re.compile(r"^(USR|REQ|FNC|API|CMP|INT|UNT|TST|TOL|RSH|STD|VOC|EVD)-([A-Z0-9]{2,5})-(\d{3,})$")
 
 
@@ -57,3 +59,57 @@ def out_edges(edges, src, etype=None):
 
 def in_edges(edges, dst, etype=None):
     return [e["from"] for e in edges if e["to"] == dst and (etype is None or e["type"] == etype)]
+
+
+def published_digest(root):
+    h = hashlib.sha256()
+    reg = os.path.join(root, "registries")
+    for kind in KINDS:
+        path = os.path.join(reg, kind.lower() + ".json")
+        h.update(kind.lower().encode("utf-8"))
+        h.update(b"\0")
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                h.update(f.read())
+        h.update(b"\0")
+    for name in ("edges.json", "meta.json"):
+        path = os.path.join(root, "graph", name)
+        h.update(name.encode("utf-8"))
+        h.update(b"\0")
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                h.update(f.read())
+        h.update(b"\0")
+    return h.hexdigest()
+
+
+def write_checksum(root):
+    digest = published_digest(root)
+    path = os.path.join(root, "graph", "checksum.json")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"sha256": digest}, f, indent=2)
+        f.write("\n")
+    return digest
+
+
+def read_checksum(root):
+    path = os.path.join(root, "graph", "checksum.json")
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    return data.get("sha256")
+
+
+def evd_outcome(node):
+    if not node or node.get("kind") != "EVD":
+        return None
+    return node.get("outcome")
+
+
+def tst_has_passing_evidence(nodes, edges, tst_id):
+    for eid in in_edges(edges, tst_id, "evidences"):
+        if evd_outcome(nodes.get(eid)) == "pass":
+            return True
+    return False
