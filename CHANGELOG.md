@@ -2,10 +2,10 @@
 
 ## 0.15.0 — 2026-12-22
 
-- Explorer signs in to GitHub and lists the signed-in repositories. Issues open in the Issues view with body and comments. Preview shows the file selected in the explorer.
+- Repository signs in to GitHub and lists the account repositories. Issues open in the Issues view with body and comments. Preview shows the file selected in the explorer.
 - AI Team and Hierarchy use React Flow MiniMap, node and edge property drawers, animated edges on selection, and editable nodes and edges. Hire is an icon at the upper right. Engineer edit is a drawer on the AI Team pane, with Org, Proj, Team, and Known expertise instructions.
 - Chat, Plan, model, and agent sit under the composer.
-- Explorer lists the account repositories so another repo can be selected. Flow ribbon commands zoom, fit, and lock the chart. Nodes tag into chat, explorer files drag onto chat, selected edges animate in neon blue, and the property drawer hides when nothing is selected or the hide icon is pressed.
+- Repository lists the account repositories so another repo can be selected. The explorer shows the selected repository files. Flow ribbon commands zoom, fit, and lock the chart. Nodes tag into chat, explorer files drag onto chat, selected edges animate in neon blue, and the property drawer hides when nothing is selected or the hide icon is pressed.
 
 - Local A.I.D web UI follows the SpaceX visual system: black canvas, uppercase tracked labels, hairline separators, and white primary actions. Type is Barlow Condensed, a DIN-compatible condensed face with Thin, Light, Regular, and Bold.
 - The ribbon uses the Microsoft layout: 32px icon, function name under the icon, group name under the group. Related commands share a group: GitHub Views, Cursor Chat, AI Team Manager Team and Engineers.

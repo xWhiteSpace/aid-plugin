@@ -408,11 +408,12 @@ input[type="file"]::file-selector-button {
 .nav-count { color: var(--muted); font-weight: var(--thin); }
 .nav-insert { padding: 0 var(--s4) var(--s3); }
 .explorer { display: flex; flex-direction: column; }
-.explorer-head {
-  padding: var(--s3);
-  border-bottom: 1px solid var(--line);
+.repo-picker {
+  margin-bottom: var(--s4);
+  max-width: 420px;
 }
-.explorer-repo {
+.repo-find {
+  display: block;
   margin: 0;
   font-size: var(--micro);
   line-height: 16px;
@@ -421,26 +422,26 @@ input[type="file"]::file-selector-button {
   text-transform: uppercase;
   color: var(--muted);
 }
-.explorer-account {
+.repo-account {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--s2);
   margin-bottom: var(--s2);
 }
-.explorer-account span {
+.repo-account span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.explorer-code {
+.repo-code {
   margin: 0 0 var(--s2);
   color: var(--muted);
   font-size: var(--caption);
 }
-.explorer-repo input,
-.explorer-repo select {
+.repo-find input,
+.repo-find select {
   width: 100%;
   min-height: 28px;
   background: transparent;

@@ -1,40 +1,109 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { api } from "../api";
-import type { Issue, IssueComment, Repo } from "../types";
+import type { GitHubUser, Issue, IssueComment, Repo } from "../types";
 
 export function RepoView({
   repo,
+  repos,
+  owner,
+  name,
   issueCount,
   projectCount,
+  signedIn,
+  user,
+  signingIn,
+  signInCode,
+  onSignIn,
+  onSignOut,
+  onSelectRepo,
 }: {
   repo?: Repo | null;
+  repos: Repo[];
+  owner: string;
+  name: string;
   issueCount: number;
   projectCount: number;
+  signedIn: boolean;
+  user?: GitHubUser | null;
+  signingIn: boolean;
+  signInCode?: string | null;
+  onSignIn: () => void;
+  onSignOut: () => void;
+  onSelectRepo: (owner: string, name: string) => void;
 }) {
-  if (!repo) {
-    return <p className="pane-empty">Select a repository in the explorer.</p>;
-  }
+  const [query, setQuery] = useState("");
+  const current = repos.find((item) => item.owner === owner && item.name === name);
+  const visibleRepos = repos.filter((item) => item.fullName.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <div className="pane-body">
-      <article className="repo-card">
-        <h2>{repo.fullName}</h2>
-        <p>{repo.description || "No description."}</p>
-        {repo.url ? (
-          <p>
-            <a href={repo.url}>{repo.url}</a>
-          </p>
-        ) : null}
-        <div className="repo-stats">
-          <div className="repo-stat">
-            <b>{issueCount}</b>
-            <span>Issues</span>
-          </div>
-          <div className="repo-stat">
-            <b>{projectCount}</b>
-            <span>Projects</span>
-          </div>
+      <div className="repo-picker">
+        <div className="repo-account">
+          {signedIn ? (
+            <>
+              <span>{user?.login || "GitHub"}</span>
+              <button type="button" className="secondary" onClick={onSignOut}>
+                Sign out
+              </button>
+            </>
+          ) : (
+            <button type="button" className="primary" disabled={signingIn} onClick={onSignIn}>
+              {signingIn ? "Waiting for GitHub…" : "Sign in with GitHub"}
+            </button>
+          )}
         </div>
-      </article>
+        {signInCode ? <p className="repo-code">Enter {signInCode} on GitHub</p> : null}
+        <label className="repo-find">
+          <span className="sr-only">Find a repository</span>
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Find a repository"
+            aria-label="Find a repository"
+          />
+        </label>
+        <label className="repo-find">
+          <span className="sr-only">Repository</span>
+          <select
+            value={`${owner}/${name}`}
+            onChange={(event) => {
+              const next = repos.find((item) => item.fullName === event.target.value);
+              if (next) onSelectRepo(next.owner, next.name);
+            }}
+          >
+            {(visibleRepos.length ? visibleRepos : repos).map((item) => (
+              <option key={String(item.id)} value={item.fullName}>
+                {item.fullName}
+              </option>
+            ))}
+            {!repos.some((item) => item.owner === owner && item.name === name) ? (
+              <option value={`${owner}/${name}`}>{current?.fullName || `${owner}/${name}`}</option>
+            ) : null}
+          </select>
+        </label>
+      </div>
+      {repo ? (
+        <article className="repo-card">
+          <h2>{repo.fullName}</h2>
+          <p>{repo.description || "No description."}</p>
+          {repo.url ? (
+            <p>
+              <a href={repo.url}>{repo.url}</a>
+            </p>
+          ) : null}
+          <div className="repo-stats">
+            <div className="repo-stat">
+              <b>{issueCount}</b>
+              <span>Issues</span>
+            </div>
+            <div className="repo-stat">
+              <b>{projectCount}</b>
+              <span>Projects</span>
+            </div>
+          </div>
+        </article>
+      ) : (
+        <p className="pane-empty">Select a repository.</p>
+      )}
     </div>
   );
 }

@@ -25,8 +25,18 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github" | "chat"> }) {
       {!shell.loading && pane === "repository" ? (
         <RepoView
           repo={shell.currentRepo}
+          repos={shell.repos}
+          owner={shell.owner}
+          name={shell.repo}
           issueCount={shell.issues.length}
           projectCount={shell.projects.length}
+          signedIn={shell.signedIn}
+          user={shell.user}
+          signingIn={shell.signingIn}
+          signInCode={shell.signInCode}
+          onSignIn={shell.onSignIn}
+          onSignOut={shell.onSignOut}
+          onSelectRepo={shell.onSelectRepo}
         />
       ) : null}
       {!shell.loading && pane === "issues" ? (
@@ -103,20 +113,12 @@ export function PaneHost({ pane }: { pane: PaneId }) {
   if (pane === "github") {
     return (
       <LeftNav
-        repos={shell.repos}
         owner={shell.owner}
         repo={shell.repo}
         selectedPath={shell.selectedPath}
         loading={shell.loading}
         error={shell.error}
-        signedIn={shell.signedIn}
-        user={shell.user}
-        signingIn={shell.signingIn}
-        signInCode={shell.signInCode}
-        onSignIn={shell.onSignIn}
-        onSignOut={shell.onSignOut}
         onRetry={shell.onRetry}
-        onSelectRepo={shell.onSelectRepo}
         onSelectFile={shell.onSelectFile}
       />
     );
