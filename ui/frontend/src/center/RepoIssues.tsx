@@ -1,21 +1,53 @@
+import type { KeyboardEvent } from "react";
 import type { Issue, Repo } from "../types";
 
-export function RepoView({ repo }: { repo?: Repo | null }) {
+export function RepoView({
+  repo,
+  issueCount,
+  projectCount,
+}: {
+  repo?: Repo | null;
+  issueCount: number;
+  projectCount: number;
+}) {
   if (!repo) {
     return <p className="pane-empty">Select a repository in the GitHub nav.</p>;
   }
   return (
     <div className="pane-body">
-      <p>{repo.description || "No description."}</p>
-      {repo.url ? (
-        <p>
-          <a href={repo.url}>{repo.fullName}</a>
-        </p>
-      ) : (
-        <p>{repo.fullName}</p>
-      )}
+      <article className="repo-card">
+        <h2>{repo.fullName}</h2>
+        <p>{repo.description || "No description."}</p>
+        {repo.url ? (
+          <p>
+            <a href={repo.url}>{repo.url}</a>
+          </p>
+        ) : null}
+        <div className="repo-stats">
+          <div className="repo-stat">
+            <b>{issueCount}</b>
+            <span>Issues</span>
+          </div>
+          <div className="repo-stat">
+            <b>{projectCount}</b>
+            <span>Projects</span>
+          </div>
+        </div>
+      </article>
     </div>
   );
+}
+
+function onIssueKeys(event: KeyboardEvent<HTMLUListElement>, issues: Issue[], onSelect: (issue: Issue) => void) {
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button.row")];
+  const index = buttons.findIndex((button) => button === document.activeElement);
+  if (index < 0) return;
+  event.preventDefault();
+  const next = event.key === "ArrowDown" ? Math.min(index + 1, buttons.length - 1) : Math.max(index - 1, 0);
+  buttons[next]?.focus();
+  const issue = issues[next];
+  if (issue) onSelect(issue);
 }
 
 export function IssuesView({
@@ -32,8 +64,8 @@ export function IssuesView({
     return <p className="pane-empty">No issues in this repository.</p>;
   }
   return (
-    <div>
-      <ul className="list">
+    <div className="issues-split">
+      <ul className="list issues-list" onKeyDown={(event) => onIssueKeys(event, issues, onSelect)}>
         {issues.map((issue) => (
           <li key={String(issue.id)}>
             <button
@@ -42,21 +74,35 @@ export function IssuesView({
               aria-current={selected === issue.number}
               onClick={() => onSelect(issue)}
             >
-              {issue.kind ? <span className="kind-pill">{issue.kind}</span> : null}
+              {issue.kind ? <span className={`kind-pill kind-${issue.kind}`}>{issue.kind}</span> : null}
               <span className="row-title">
                 #{issue.number} {issue.title}
               </span>
-              <span className="stub-pill">{issue.state}</span>
+              <span className="state-pill">{issue.state}</span>
             </button>
           </li>
         ))}
       </ul>
       {current ? (
-        <div className="pane-body">
+        <div className="issue-detail">
           <h2>
             #{current.number} {current.title}
           </h2>
-          <p>{current.body || "No description."}</p>
+          <div className="issue-meta">
+            <span className="state-pill">{current.state}</span>
+            {current.kind ? <span className={`kind-pill kind-${current.kind}`}>{current.kind}</span> : null}
+            {current.labels.map((label) => (
+              <span key={label} className="stub-pill">
+                {label}
+              </span>
+            ))}
+          </div>
+          <p className="issue-body">{current.body || "No description."}</p>
+          {current.url ? (
+            <p>
+              <a href={current.url}>Open on GitHub</a>
+            </p>
+          ) : null}
         </div>
       ) : (
         <p className="pane-empty">Select an issue to read it.</p>

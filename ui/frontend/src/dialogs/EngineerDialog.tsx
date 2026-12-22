@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { VMODEL_KINDS, type Engineer, type VKind } from "../types";
 
 type Mode = "hire" | "edit" | "delete";
@@ -29,6 +29,7 @@ export function EngineerDialog({ mode, engineers, focusId, onClose, onHire, onEd
   const [target, setTarget] = useState(engineers[0]?.id || "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!mode) return;
@@ -57,12 +58,33 @@ export function EngineerDialog({ mode, engineers, focusId, onClose, onHire, onEd
   }, [mode, engineers, target]);
 
   useEffect(() => {
+    if (!mode) return;
+    function focusables() {
+      return [...(dialogRef.current?.querySelectorAll<HTMLElement>(
+        "button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])",
+      ) ?? [])].filter((el) => !el.hasAttribute("disabled"));
+    }
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const items = focusables();
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [mode, onClose]);
 
   if (!mode) return null;
 
@@ -98,6 +120,7 @@ export function EngineerDialog({ mode, engineers, focusId, onClose, onHire, onEd
   return (
     <div className="modal-back" onClick={onClose} role="presentation">
       <div
+        ref={dialogRef}
         className="modal"
         role="dialog"
         aria-modal="true"

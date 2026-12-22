@@ -1,10 +1,12 @@
 import { forwardRef, useCallback, useImperativeHandle, useRef, useState } from "react";
 import {
+  Separator,
   TabCloseButton,
   TabsetCollapseButton,
   TabsetMaximizeButton,
   Workspace,
   useWorkspaceRef,
+  type Orientation,
   type TabNode,
   type TabRenderProps,
   type WorkspaceModel,
@@ -83,6 +85,10 @@ function renderTabContent(tab: TabNode<PaneTabData>) {
   return <PaneHost pane={tab.data.pane} />;
 }
 
+function renderSeparator(orientation: Orientation) {
+  return <Separator className={`ws-separator ws-separator-${orientation}`} />;
+}
+
 export const AidWorkspace = forwardRef<WorkspaceHandle, { onPaneFocused: (pane: PaneId) => void }>(
   function AidWorkspace({ onPaneFocused }, ref) {
     const workspaceRef = useWorkspaceRef<PaneTabData>();
@@ -137,6 +143,7 @@ export const AidWorkspace = forwardRef<WorkspaceHandle, { onPaneFocused: (pane: 
         lazyTabContent
         renderTab={renderTab}
         renderTabContent={renderTabContent}
+        renderSeparator={renderSeparator}
         renderTabsetToolbar={renderTabsetToolbar}
         onModelChanged={(model, meta) => {
           persist(model);

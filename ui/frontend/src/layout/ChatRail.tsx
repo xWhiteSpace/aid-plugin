@@ -151,9 +151,6 @@ export function ChatRail({
 
   return (
     <aside className="rail" aria-label="Cursor chat">
-      <div className="pane-head">
-        <h2>Cursor</h2>
-      </div>
       <div className="rail-toolbar">
         <div className="seg" role="group" aria-label="Mode">
           <button type="button" aria-pressed={mode === "chat"} onClick={() => onMode("chat")}>

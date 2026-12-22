@@ -25,6 +25,7 @@ function paneForCommand(id: RibbonCommand): PaneId | null {
 
 export function App() {
   const workspaceRef = useRef<WorkspaceHandle>(null);
+  const dialogOpener = useRef<HTMLElement | null>(null);
   const [status, setStatus] = useState<StatusPayload | null>(null);
   const [command, setCommand] = useState<RibbonCommand>("projects");
   const [mode, setMode] = useState<ChatMode>("chat");
@@ -100,7 +101,10 @@ export function App() {
     setCommand(id);
     if (id === "chat") setMode("chat");
     if (id === "plan") setMode("plan");
-    if (id === "hire" || id === "edit" || id === "delete") setDialog(id);
+    if (id === "hire" || id === "edit" || id === "delete") {
+      dialogOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setDialog(id);
+    }
     const pane = paneForCommand(id);
     if (pane) focus(pane);
   }
@@ -155,7 +159,7 @@ export function App() {
   }, [org, persistOrg]);
 
   const statusBits = useMemo(() => {
-    if (!status) return "Loading…";
+    if (!status || loading) return "Loading GitHub…";
     return [
       `GitHub ${status.github}`,
       `Agno ${status.agno}`,
@@ -165,7 +169,7 @@ export function App() {
     ]
       .filter(Boolean)
       .join(" · ");
-  }, [status]);
+  }, [status, loading]);
 
   const shell = useMemo<ShellState>(() => ({
     stub: !!stub,
@@ -222,12 +226,17 @@ export function App() {
     onPendingRefUsed: () => setPendingRef(null),
     onSelectNode: setSelectedNode,
     onSelectEngineer: setSelectedEngineer,
-    onHire: () => setDialog("hire"),
+    onHire: () => {
+      dialogOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setDialog("hire");
+    },
     onEdit: (id) => {
+      dialogOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setSelectedEngineer(id);
       setDialog("edit");
     },
     onDelete: (id) => {
+      dialogOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setSelectedEngineer(id);
       setDialog("delete");
     },
@@ -250,7 +259,6 @@ export function App() {
           <b>A.I.D</b> {status?.version}
         </span>
         <span>{statusBits}</span>
-        <span>Drag a tab onto an edge to split. Full fills the panels.</span>
         <button type="button" className="layout-reset" onClick={() => workspaceRef.current?.resetLayout()}>
           Reset layout
         </button>
@@ -259,7 +267,10 @@ export function App() {
         mode={dialog}
         engineers={engineers}
         focusId={selectedEngineer}
-        onClose={() => setDialog(null)}
+        onClose={() => {
+          setDialog(null);
+          dialogOpener.current?.focus();
+        }}
         onHire={async (payload) => {
           await api.hire(payload);
           await refreshEngineers();

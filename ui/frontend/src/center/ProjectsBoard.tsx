@@ -21,27 +21,36 @@ export function ProjectsBoard({ project, onOpenIssue }: Props) {
             {col.items.length === 0 ? <p className="pane-empty">No cards</p> : null}
             {col.items.map((item) => {
               const kind = (item.kind || "") as VKind | "";
+              const issueNumber = item.issueNumber ?? null;
               return (
                 <article
                   key={item.id}
                   className={`card${kind ? ` kind-${kind}` : ""}`}
-                  draggable={Boolean(item.issueNumber)}
+                  draggable={Boolean(issueNumber)}
+                  tabIndex={issueNumber ? 0 : undefined}
+                  role={issueNumber ? "button" : undefined}
                   onDragStart={(event) => {
-                    if (!item.issueNumber) return;
+                    if (!issueNumber) return;
                     setIssueDrag(event, {
-                      number: item.issueNumber,
+                      number: issueNumber,
                       title: item.title,
                       kind: item.kind,
                     });
                   }}
+                  onClick={() => {
+                    if (issueNumber) onOpenIssue(issueNumber);
+                  }}
+                  onKeyDown={(event) => {
+                    if (!issueNumber) return;
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onOpenIssue(issueNumber);
+                    }
+                  }}
                 >
-                  {kind ? <span className="kind-pill">{kind}</span> : null}
-                  <p className="row-title">{item.title}</p>
-                  {item.issueNumber ? (
-                    <button type="button" className="secondary" onClick={() => onOpenIssue(item.issueNumber as number)}>
-                      #{item.issueNumber}
-                    </button>
-                  ) : null}
+                  {kind ? <span className={`kind-pill kind-${kind}`}>{kind}</span> : null}
+                  <p className="card-title">{item.title}</p>
+                  {issueNumber ? <span className="card-issue">#{issueNumber}</span> : null}
                 </article>
               );
             })}

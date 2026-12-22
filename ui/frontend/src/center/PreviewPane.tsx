@@ -45,7 +45,7 @@ export function PreviewPane({ issue }: Props) {
 
   return (
     <div className="pane-body">
-      <div className="composer-row" style={{ marginBottom: 12 }}>
+      <div className="preview-toolbar">
         <input
           aria-label="Preview URL"
           placeholder="https://… or drop a file"

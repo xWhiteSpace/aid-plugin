@@ -14,9 +14,7 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github" | "chat"> }) {
   const title = shell.stub ? `${PANE_TITLES[pane]} · Stub` : PANE_TITLES[pane];
   return (
     <section className="center" aria-label={title}>
-      <div className="pane-head">
-        <h1 className="center-title">{title}</h1>
-      </div>
+      {shell.stub ? <p className="stub-pill pane-stub">Stub</p> : null}
       {shell.loading ? (
         <div className="pane-loading">
           <div className="skeleton" />
@@ -24,7 +22,9 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github" | "chat"> }) {
           Loading GitHub…
         </div>
       ) : null}
-      {!shell.loading && pane === "repository" ? <RepoView repo={shell.currentRepo} /> : null}
+      {!shell.loading && pane === "repository" ? (
+        <RepoView repo={shell.currentRepo} issueCount={shell.issues.length} projectCount={shell.projects.length} />
+      ) : null}
       {!shell.loading && pane === "issues" ? (
         <IssuesView
           issues={shell.issues}
@@ -76,6 +76,7 @@ export function PaneHost({ pane }: { pane: PaneId }) {
         selectedIssue={shell.selectedIssue}
         loading={shell.loading}
         error={shell.error}
+        stub={shell.stub}
         onRetry={shell.onRetry}
         onSelectRepo={shell.onSelectRepo}
         onSelectIssue={shell.onSelectIssue}
