@@ -153,7 +153,12 @@ function TeamCanvas({
   return (
     <ReactFlow
       nodes={flowNodes}
-      edges={base.edges.map((edge) => ({ ...edge, type: "smoothstep", zIndex: 0 }))}
+      edges={base.edges.map((edge) => ({
+        ...edge,
+        type: "smoothstep",
+        zIndex: 0,
+        style: { stroke: "#6cb6ff", strokeWidth: 1.5 },
+      }))}
       nodeTypes={nodeTypes}
       onNodeClick={onNodeClick}
       onNodeDoubleClick={onNodeDoubleClick}

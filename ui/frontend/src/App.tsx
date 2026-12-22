@@ -261,7 +261,6 @@ export function App() {
           <b>A.I.D</b> {status?.version}
         </span>
         <span>{statusBits}</span>
-        <span>Drag a tab onto a snap zone.</span>
         <button type="button" className="layout-reset" onClick={() => workspaceRef.current?.resetLayout()}>
           Reset layout
         </button>

@@ -44,14 +44,14 @@ export function ChatRail({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [drop, setDrop] = useState(false);
-
-  useEffect(() => {
-    box.current?.focus();
-  }, [mode]);
   const [listening, setListening] = useState(false);
   const live = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const Recog = speechEngine();
+
+  useEffect(() => {
+    box.current?.focus();
+  }, [mode]);
 
   useEffect(() => {
     if (engineers.length && !engineers.some((e) => e.id === agentId)) {

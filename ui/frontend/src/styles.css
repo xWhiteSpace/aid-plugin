@@ -513,7 +513,7 @@ button { cursor: pointer; }
   opacity: 1;
 }
 .secondary { background: var(--bg-pane); border-color: var(--line); }
-.danger { background: var(--danger); color: #fff; }
+.danger { background: var(--danger); color: #141414; }
 
 .status {
   display: flex;

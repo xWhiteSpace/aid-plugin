@@ -18,11 +18,11 @@ Hidden until needed: Hire / Edit / Delete dialogs; confirm-delete; Preview file 
 
 Primary vs supporting: the open blocks are the work. Ribbon focuses a block (and engineer CRUD). GitHub supplies source-of-truth context. Chat may cite visible issues. Any block can be resized, stacked, split, collapsed, or expanded to fill the panels.
 
-Alignment: ribbon tabs left-aligned on the window chrome. The open tab's sections are left-aligned with 8px inner padding and 1px separators. Switching a tab only changes which sections are on the ribbon; it does not change the center. A command does. Panes share a 1px border. Density is compact (Office). No extra UI kit: the control is the Office tab → group → command ribbon, not a new bar.
+Alignment: ribbon tabs left-aligned on the window chrome. The open tab's sections are left-aligned with 8px inner padding and 1px separators. Switching a software tab opens that software's window and shows its sections. A command opens its own window. Panes share a 1px border. Density is compact (Office). No extra UI kit: the control is the Office tab → group → command ribbon, not a new bar.
 
 ## Visual hierarchy
 
-1. Selected software tab, its pressed command, and the center title (what you are looking at).
+1. Selected software tab, its pressed command, and the selected window tab (what you are looking at).
 2. Center content (board, chart, preview).
 3. Selected GitHub issue in the left nav and issue chips in chat.
 4. Status text and muted group labels.
@@ -80,19 +80,19 @@ Selected software tab: `--bg-ribbon` fill joined to the command band, `--accent`
 | empty | Left nav: “No issues in this repository” + how to set token. Center Projects: empty columns with “No cards”. Hierarchy: “Hire an engineer or load GitHub issues”. Chat: “Ask about a visible issue. Drop an issue here.” Preview: “Open a chart, image, PDF, or HTML.” |
 | loading | Pane skeleton stripes; ribbon stays clickable; Send disabled with “Sending”. Status shows “Loading GitHub…”. |
 | error | Banner in the pane: message + Retry. Chat shows a failed bubble with Retry. Dialogs keep the form. |
-| hover | Ribbon/list rows `#EBEBEB`. Org nodes get a 1px `--accent` outline. |
+| hover | Ribbon/list rows `#2A2A2A`. Org nodes get a 1px `--accent` outline. |
 | focus | 2px `--focus` ring on every control; not colour-only. |
 | disabled | `--disabled` ink, 0.5 opacity, `not-allowed`. Plugin agents cannot be deleted; Delete explains why. Mic disabled when Speech Recognition is missing. |
 | selected | Software tab `aria-selected`. Ribbon command `aria-pressed`. Nav `aria-current`. Org node accent outline + selected class. |
-| offline/stub | Status: “GitHub stub”, “Agno stub”, “Chat local”. Demo data is labelled Stub in the center title. |
+| offline/stub | Status: “GitHub stub”, “Agno stub”, “Chat local”. Demo data is labelled Stub in the pane. |
 | dirty | Hire/Edit Save enabled only when id+name are non-empty. |
-| drop-target | Composer dashed `--accent` outline while dragging an issue. |
+| drop-target | Chat pane dashed `--accent` outline while dragging an issue. Snap zones cover the panels while a tab is dragged. |
 
 ## Keyboard and accessibility
 
-Tab order: the selected software tab, then that tab's commands left to right, then left nav, center, chat (model, mode, composer, send). Other software tabs are not tab stops (Left/Right moves them). Dialogs trap focus; first field focused on open; Escape closes; return focus to the command that opened it.
+Tab order: the selected software tab, then that tab's commands left to right, then left nav, center, chat (model, composer, send). Other software tabs are not tab stops (Left/Right moves them). Dialogs trap focus; first field focused on open; Escape closes; return focus to the command that opened it.
 
-- Enter on a ribbon command activates it. Choosing a software tab does not.
+- Enter on a ribbon command activates it. Choosing a software tab opens that software's window. Chat takes focus in the message box.
 - Left/Right on the tab strip changes software and shows only that tab's sections. Home/End go to the first/last software. Down moves into the first command of the open tab.
 - Left/Right on a command move within the open tab only (across its sections). Home/End go to the first/last command on that tab. Up returns to the software tab. Arrows move focus; they do not run the command.
 - Left nav: Up/Down between issues; Enter opens the Issues block.
@@ -115,7 +115,7 @@ Do not rely on pointer-only gestures: every drag-drop has an “Insert issue” 
 
 ## Cursor / chat
 
-Composer, thread, Plan/Chat toggle, model select, mic (Web Speech API, free), speak-last (speechSynthesis). Issue refs from visible GitHub issues. Adapter order: Cursor SDK URL → Agno AgentOS run → local stub. The panel is the same in all three; only the transport changes.
+Composer, thread, model select, mic (Web Speech API, free), speak-last (speechSynthesis). Chat and Plan stay on the ribbon. Issue refs from visible GitHub issues. Adapter order: Cursor SDK URL → Agno AgentOS run → local stub. The panel is the same in all three; only the transport changes.
 
 ## Org / hierarchy
 
