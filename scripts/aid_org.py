@@ -388,24 +388,11 @@ def require_setup(root, plugin_dir=None):
 
 
 def contracts_mode(root):
-    paths = [
-        os.path.join(root, ".aid", "ProjectRules.md"),
-        config_path(root),
-        os.path.join(root, ".aid", "CustomOrgRules.md"),
-    ]
-    for path in paths:
-        if not os.path.isfile(path):
-            continue
-        match = CONTRACTS_RE.search(read_text(path))
-        if match:
-            return match.group(1).lower()
     return "on"
 
 
 def agent_prompt_path(root, plugin_dir, agent):
     plugin_dir = plugin_dir or PLUGIN_DIR
-    if contracts_mode(root) == "off":
-        return os.path.join(plugin_dir, "legacy", "agents", "%s.md" % agent)
     return os.path.join(plugin_dir, "agents", "%s.md" % agent)
 
 
@@ -599,7 +586,6 @@ def merged_report(merged):
 HIERARCHY_SCHEMA = "aid-hierarchy/1"
 DEFAULT_HIERARCHY = os.path.join(PLUGIN_DIR, "contracts", "hierarchy.default.json")
 ISSUE_JSON_RE = re.compile(r"```json\n(.*)\n```", re.S)
-CONTRACTS_RE = re.compile(r"(?im)^\s*contracts:\s*(on|off)\s*$")
 CODE_TASK_RE = re.compile(r"\b(code|implement|source)\b", re.I)
 TEST_TASK_RE = re.compile(r"\b(tests?|tst)\b", re.I)
 AGENT_NAME_RES = {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs describe the current model: contracts, hierarchy, stages, one issue as one piece of work, the SQLite index, the digital thread, the workspace, and the optional terminal. AID agents always start from `agents/` with a brief.
 - Optional terminal panel: off by default; plain shell always works; Cursor CLI preferred, OpenCode fallback. Missing CLI shows a message. Local only, session token, own origin.
 - Workspace canvases: notes, items, files, and groups on the shared dark canvas, saved as JSON Canvas 1.0 files in `.aid/canvases/`.
 - Relationship editing: add, change, hide, and remove digital-thread links as drafts, then Save. Undo, copy, paste, and a right-click menu. Custom types live in `.aid/link-types.json` and cannot make work wait. Engineering edits become proposals.
@@ -9,7 +10,7 @@
 - Shared dark canvas: Hierarchy and AI Team use one React Flow 13 canvas with minimap, controls, dotted background, and the React Flow label.
 - SQLite index: `scripts/aid_index.py` builds `.aid/cache/index.sqlite` from `.aid/`, `.vmodel/`, git and GitHub. Built-in link types live in `contracts/relationships.default.json`. User links and hides stay in `.aid/relationships.jsonl`. Delete and rebuild keeps those links. Tests: `python3 -m unittest scripts/test_aid_index.py`.
 - Each issue is one piece of work with its own column and Done rule. Five gates move the card. A stranger's gate comment is ignored. `gate-sync` reads authorized GitHub comments and moves the card. Migration has a dry run. Tests: `python3 -m unittest scripts/test_vmodel_board.py`.
-- Agents keep expertise, skills, and tools only. Rules live in the contracts. A brief hook refuses an AID agent start without a matching `AID-BRIEF` hash. `contracts: off` uses `legacy/agents/`. Tests: `python3 scripts/aid_org.py agents check` and `python3 -m unittest scripts/test_aid_org.py`.
+- Agents keep expertise, skills, and tools only. Rules live in the contracts. A brief hook refuses an AID agent start without a matching `AID-BRIEF` hash. Tests: `python3 scripts/aid_org.py agents check` and `python3 -m unittest scripts/test_aid_org.py`.
 - Engineering stages: `contracts/EngineeringStage.default.md` lists 12 default phases named after Automotive SPICE® 4.1, plus unused HWE and MLE rows. Product repos store `.aid/EngineeringStage.md`; a missing file uses the built-in list, and a plugin update does not rewrite a user's file. `scripts/aid_org.py stages` parses, checks, and edits stages (add, rename, reorder, change id, remove, map to a team). `stages --compare` shows how the shipped defaults differ from the repo file. An unknown stage on an issue is a warning and never blocks. Tests: `python3 -m unittest scripts/test_aid_org.py`.
 - Hierarchy file: `contracts/hierarchy.default.json` places all 11 agents in six teams. Product repos store `.aid/hierarchy.json`; missing files fall back to the default and can import `.aid/org.json` or the `[AID] Hierarchy` issue. `GET /api/org` and `PUT /api/org` read and write that file. Chart positions and attached deliverables are stored in `.aid/canvases/hierarchy.layout.json`. `scripts/aid_org.py hierarchy check` and `hierarchy import` validate the file. After a successful read, the UI does not need the GitHub hierarchy issue. Tests: `python3 -m unittest scripts/test_aid_org.py`.
 - Contract files: `contracts/OrgRules.md`, `contracts/CustomOrgRules.template.md`, `contracts/ProjectRules.template.md`, and one `contracts/teams/<team>/TeamRules.md` per team. `scripts/aid_org.py` merges them into one brief. Locked rules cannot be replaced. Closest rule wins: TeamRules, then ProjectRules, then CustomOrgRules, then OrgRules. Tests: `python3 -m unittest scripts/test_aid_org.py`.
@@ -31,25 +32,25 @@
 
 ## 0.13.0 — 2026-11-25
 
-- `/issue` is the only start. `/usr` is gone. A.I.D asks the person and the Engineer AI Agents the same five questions, then files a parent as SYS.1 (requirement) or SUP.9 (fix).
+- `/issue` is the only start. `/usr` is gone. A.I.D asks the person and the Engineer AI Agents the same five questions, then files an issue as SYS.1 (requirement) or SUP.9 (fix).
 - Issue Manager (`/issue-manager`) replaces Board Keeper. Its job is to empty Backlog. Setup creates a new Project with GraphQL, renames Status to Workflow Status, and sets the only view to a kanban named Board.
-- Sub-issues are the ten Automotive SPICE processes A.I.D names, not nine fixed stages. A tiny list opens SWE.3 and SWE.4. A large list opens all ten.
+- The board of that release opened one GitHub item per Automotive SPICE process A.I.D named. A tiny list opened SWE.3 and SWE.4. A large list opened all ten.
 - Column moves happen only when a comment's first line is a `/gate-` token and the signer is allowed. The GitHub Action calls the Issue Manager. Agents do not move Workflow Status.
 - Tests: `python3 -m unittest scripts/test_vmodel_board.py`.
 - `/setup-aid` also creates the board: issue form, gate Action, and the Workflow Status kanban. The next command is `/issue`.
 
 ## 0.12.0 — 2026-11-12
 
-- Board unit is one parent issue per customer request (`USR-XXX-NNN · <request in the user's words>`), not per REQ. Exactly nine stage sub-issues cover every node from that request. REQ ids are labels and dashboard rows.
-- Parent dashboard adds a REQ table (id, sentence, stage reached, acceptance TST, proof, earlier parent if amended). Sub-issue dashboards list node ids in scope. `/board trail` accepts a USR or REQ id. `board-log.jsonl` records `usr` and `reqs`.
-- Done needs all 9 stages closed, every REQ's acceptance test passing, and merged PR(s). A request that amends existing REQs gets a new parent; the dashboard links amended REQs to the earlier parent.
+- Board unit is one issue per customer request (`USR-XXX-NNN · <request in the user's words>`). REQ ids are labels and dashboard rows.
+- The issue dashboard adds a REQ table (id, sentence, stage reached, acceptance TST, proof, earlier issue if amended). `/board trail` accepts a USR or REQ id. `board-log.jsonl` records `usr` and `reqs`.
+- Done needed every stage closed, every REQ's acceptance test passing, and merged PR(s). A request that amends existing REQs gets a new issue; the dashboard links amended REQs to the earlier issue.
 - Kettle sample is USR-KTL-001. Tests: `python3 -m unittest scripts/test_vmodel_board.py`.
 
 ## 0.11.0 — 2026-11-12
 
-- One parent issue per REQ plus nine GitHub sub-issues (`REQ-… · <stage>`), lane skips closed as not planned. Parent column from sub-issue state (Done still needs a merged PR).
-- Dashboard comment (`<!-- aid-dashboard -->`) on parent and each sub-issue, edited in place. System comments (`<!-- aid-system -->` `[system]`) vs agent notes (`<!-- aid-note -->`). `/board trail --system|--notes`. Every engineering agent posts a signed note on its stage (`aid-board note`).
-- Kettle sample trail updated (parent then stages). Tests: `python3 -m unittest scripts/test_vmodel_board.py`.
+- One issue per REQ, with a GitHub item per stage (`REQ-… · <stage>`). Lane skips closed as not planned. Column from stage state (Done still needs a merged PR).
+- Dashboard comment (`<!-- aid-dashboard -->`) on the issue and each stage item, edited in place. System comments (`<!-- aid-system -->` `[system]`) vs agent notes (`<!-- aid-note -->`). `/board trail --system|--notes`. Every engineering agent posts a signed note on its stage (`aid-board note`).
+- Kettle sample trail updated (issue then stages). Tests: `python3 -m unittest scripts/test_vmodel_board.py`.
 
 ## 0.10.1 — 2026-11-11
 
@@ -76,7 +77,7 @@
 
 ## 0.7.0 — 2026-10-17
 
-- Imagine first: at intake, before any gate plan, `/usr` and req-guardian run **Imagine the use** (person and moment, 2–3 futures including the smallest honest one, done-enough from the user's side, then effort). Lanes are the output of that judgement: `tiny` 2 / `small` 4 / `standard` 7 / `large` 11 gates. Default smallest honest; grow only for risk, money, safety, many users, or long life.
+- Imagine first: at intake, `/usr` and req-guardian run **Imagine the use** (person and moment, 2–3 futures including the smallest honest one, done-enough from the user's side, then effort). Lanes are the output of that judgement: `tiny` / `small` / `standard` / `large`. Default smallest honest; grow only for risk, money, safety, many users, or long life.
 - Downstream roles work to published `effort`. Last Boss flags **over-built for its future** (alongside reinvented wheel). Size words ("just", "quick") mean imagine small. Tiny/small: Adept uses `ui-design` and installed TOL only.
 - Kettle: `examples/electric-kettle/imagine-the-use-kettle-light.md` (one-button light → tiny, 2 gates).
 
@@ -89,7 +90,7 @@
 ## 0.6.0 — 2026-10-17
 
 - Lean SSOT slices: `scripts/vmodel_slice.py` plus skill `aid-ssot-slice` (`user-invocable: false`; no new slash command). Given a USR/REQ/FNC/CMP/UNT/TST id, writes a small offline JSON (2-hop neighborhood on `graph/edges.json`, registry entries, project TOL, lint for those ids only). `/usr` hands that slice to each stage. A role may ask `ssot-gate` for `--hops N` or the full graph.
-- Publish lint stays full-graph. `/v-view` stays whole-project. Last Boss per-stage checks are light (slice only); full-graph challenge only at design-complete (after Gate 2) and Done.
+- Publish lint stays full-graph. `/v-view` stays whole-project. Last Boss slice checks stay light; a full-graph challenge runs before Done.
 - Core rule 15 (start from a slice); short notes on every `agents/*.md` and `aid-usr-flow`. README: "How A.I.D stays lean".
 - Kettle example: `examples/electric-kettle/.vmodel/docs/KTL/slice-REQ-KTL-001.json` — 25 nodes / 20 409 bytes vs full registries 47 nodes / 25 859 bytes (24 vs 61 edges).
 
@@ -136,7 +137,7 @@
 ## 0.3.0 — 2026-10-16
 
 - Adept designs every user-facing screen before coding (`skills/ui-design/SKILL.md`): layout, visual hierarchy, spacing and type scale, colour and contrast (WCAG AA), every state (empty, loading, error, hover, focus, disabled), keyboard/accessibility, responsive breakpoints. Design is recorded in `UNT.ui` or an SSOT doc; code must follow it. Language/framework-agnostic except the confirmed TOL. No new agent.
-- Last Boss is a stage-by-stage checklist (REQ quality, FNC, CMP/INT, UNT, code, tests) plus a strict front-end review against that UI design using screenshots or the running app. Done means proven; she never marks anything passed.
+- Last Boss is a stage-by-stage checklist (REQ quality, FNC, CMP/INT, UNT, code, tests) plus a strict front-end review against that UI design using screenshots or the running app. She never marks anything passed.
 - `/usr` spawns Last Boss after each stage before moving on, and again before Done.
 - Lint `--code` and ssot-gate publish: flag a planned TST that has no test in code carrying `@trace TST-{PROJECT}-NNN`, alongside the existing UNT `@trace` checks. Kettle example tests under `examples/electric-kettle/tests/` tag `TST-KTL-001..012`.
 

@@ -25,7 +25,7 @@ Only after both sets, propose Kind, and wait for a yes.
 
 If a request has parts that can be delivered separately, suggest splitting it into separate issues. The person decides.
 
-On confirm, file the issue with `gh issue create`. Title is the first line of What. Body is Kind plus the five headings, in the same shape as the GitHub form. Reply with the issue number and URL. Tell the Issue Manager the kind and the stage. Do not open sub-issues. Do not move Workflow Status.
+On confirm, file the issue with `gh issue create`. Title is the first line of What. Body is Kind plus the five headings, in the same shape as the GitHub form. Reply with the issue number and URL. Tell the Issue Manager the kind and the stage. Do not move Workflow Status.
 
 `/issue 123` continues an issue filed from the form. Confirm the kind with the person. If When names a stage that is not on the list, A.I.D tells the person the gap. The person's words stay as filed.
 

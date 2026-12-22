@@ -936,17 +936,13 @@ class ExpertiseAgents(unittest.TestCase):
         finally:
             shutil.rmtree(folder)
 
-    def test_contracts_off_selects_legacy_agents(self):
+    def test_agent_path_uses_trimmed_agents(self):
         root = tempfile.mkdtemp()
         try:
-            write(os.path.join(root, ".aid", "ProjectRules.md"), "contracts: off\n")
-            self.assertEqual(aid_org.contracts_mode(root), "off")
-            path = aid_org.agent_prompt_path(root, PLUGIN, "adept")
-            self.assertTrue(path.endswith(os.path.join("legacy", "agents", "adept.md")))
-            self.assertTrue(os.path.isfile(path))
-            write(os.path.join(root, ".aid", "ProjectRules.md"), "contracts: on\n")
+            self.assertEqual(aid_org.contracts_mode(root), "on")
             path = aid_org.agent_prompt_path(root, PLUGIN, "adept")
             self.assertTrue(path.endswith(os.path.join("agents", "adept.md")))
+            self.assertTrue(os.path.isfile(path))
         finally:
             shutil.rmtree(root)
 
@@ -1025,10 +1021,9 @@ class ExpertiseAgents(unittest.TestCase):
         })
         self.assertEqual(other["permission"], "allow")
 
-    def test_contracts_off_hook_allows_without_brief(self):
+    def test_hook_requires_brief(self):
         root = tempfile.mkdtemp()
         try:
-            write(os.path.join(root, ".aid", "ProjectRules.md"), "contracts: off\n")
             guard = os.path.join(PLUGIN, "scripts", "aid_brief_guard.py")
             proc = __import__("subprocess").run(
                 [sys.executable, guard],
@@ -1041,7 +1036,7 @@ class ExpertiseAgents(unittest.TestCase):
                 capture_output=True,
                 text=True,
             )
-            self.assertEqual(json.loads(proc.stdout)["permission"], "allow")
+            self.assertEqual(json.loads(proc.stdout)["permission"], "deny")
         finally:
             shutil.rmtree(root)
 

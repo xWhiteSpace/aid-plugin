@@ -8,7 +8,7 @@ user-invocable: false
 
 The board is a **view** of SSOT plus GitHub. Only the **Issue Manager** writes dashboards, system comments, and Workflow Status. Agents post signed notes. They do not move a card.
 
-Each issue is one piece of work. It has no sub-issues and no steps to tick off. It waits only when a blocks link says so. An issue with no links can start.
+Each issue is one piece of work. It waits only when a blocks link says so. An issue with no links can start.
 
 The stage label names the kind of work. The stage suggests the team. A `team:` label overrides that.
 
@@ -20,7 +20,7 @@ Workflow Status: Backlog, Ready, In progress, In review, Done. Never skip. No pr
 - `/gate-review` — Quality, on larger jobs. The review verdict. Stays In review. `fail` returns the same issue to In progress.
 - `/gate-approve` — test-master, or Quality if Verification did the work. Every claimed pass needs passing evidence. The signer's team must not have done the work. `fail` returns the issue to In progress. If there is a PR, approve allows the merge, and the card moves to Done after it.
 
-Old names `/gate-Parent-accept`, `/gate-Parent-breakdown`, `/gate-Sub-issue-start`, `/gate-Sub-issue-review-accept` and `/gate-PR-accept` work as aliases for one release, on issues that have no sub-issues.
+For one release, older gate names still work as aliases on a current issue: `/gate-Parent-accept`, `/gate-Parent-breakdown`, `/gate-Sub-issue-start`, `/gate-Sub-issue-review-accept`, `/gate-PR-accept`.
 
 Done means: no column skipped, someone outside the team approved it, every claimed pass has passing evidence, records are published, and the PR is merged if it has one. An issue may be Done while its requirement is not yet proven.
 
@@ -39,7 +39,7 @@ python3 <plugin>/scripts/vmodel_board.py .vmodel note 12 "what I did, why, conce
 python3 <plugin>/scripts/vmodel_board.py .vmodel trail USR-APP-001
 ```
 
-`migrate` first lists what it would do. Open sub-issues become normal issues with a relates-to link to the old parent. Closed ones are left alone. `--apply` writes the change. The log allows undo with `--undo`.
+`migrate` first lists what it would do. Open leftover items from an earlier board layout become normal issues with a relates-to link. Closed ones are left alone. `--apply` writes the change. `--undo` restores from the log.
 
 ## Comments
 

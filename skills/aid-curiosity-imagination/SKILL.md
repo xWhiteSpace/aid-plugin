@@ -8,11 +8,11 @@ user-invocable: false
 
 Follow `aid-vmodel-core`. No new agent.
 
-**Imagine the use** runs at **intake**, before any gate plan. Later choices still run Curiosity → Imagination → Intelligence. **Curiosity** asks. **Imagination** names possible futures. **Intelligence** picks the future most likely to be correct.
+**Imagine the use** runs at **intake**. Later choices still run Curiosity → Imagination → Intelligence. **Curiosity** asks. **Imagination** names possible futures. **Intelligence** picks the future most likely to be correct.
 
-## Imagine the use (intake, before any gate)
+## Imagine the use (intake)
 
-`/issue` and `req-guardian` run this **before** minting or listing gates. Do not plan the V until this is written. Words like "super simple", "just", or "quick" mean imagine small — they are not flavour.
+`/issue` and `req-guardian` run this **before** minting. Words like "super simple", "just", or "quick" mean imagine small — they are not flavour.
 
 **(a) Person and moment.** Who is using it, where, for how long, how often. Picture that scene. Not a persona document; a few concrete lines.
 
@@ -20,16 +20,16 @@ Follow `aid-vmodel-core`. No new agent.
 
 **(c) Done and good enough.** From the **user's** side: what they can do, see, or stop worrying about. Not "all V layers published".
 
-**(d) Then effort.** Only now choose how many stages, gates, tests, and tools this job **earns**. Default to the **smallest honest** effort. Grow only for a named reason: risk, money, safety, many users, long life. Record the pick on the USR/REQ proposal (`decision` + `effort`).
+**(d) Then effort.** Only now choose how much design, how many tests, and which tools this job **earns**. Default to the **smallest honest** effort. Grow only for a named reason: risk, money, safety, many users, long life. Record the pick on the USR/REQ proposal (`decision` + `effort`).
 
 Lanes are the **output words** of that judgement, not a keyword table. Pick the lane that matches the imagined use:
 
-| lane | gates | What those gates are |
-|---|---|---|
-| `tiny` | **2** | Gate 1 (USR/REQ) · Gate Done (one publish of what the use earned + Last Boss once) |
-| `small` | **4** | Gate 1 · one design batch · Gate 2 · Last Boss Done |
-| `standard` | **7** | Gate 1 · Last Boss REQ · design the use earned · tests/code if earned · Gate 2 · Last Boss design-complete · Last Boss Done |
-| `large` | **11** | Gate 1 · light Last Boss after REQ, FNC, CMP/INT, UNT, tests, code · Gate 2 · design-complete · Done · docs |
+| lane | What the imagined use earned |
+|---|---|
+| `tiny` | the need, the requirement, and the smallest proof that use needs |
+| `small` | the need, one design batch, and a Done review |
+| `standard` | the need, a Quality check on the requirement, the design the use earned, tests or code if earned, and Done |
+| `large` | the records the use earned, Quality on a larger job, and docs |
 
 ```text
 effort:
@@ -37,7 +37,6 @@ effort:
   done_enough: <from the user's side>
   futures: [<smallest honest>, ...]
   lane: tiny | small | standard | large
-  gates: 2 | 4 | 7 | 11
   stages: [<only the V layers this use earned>]
   reason: <why this lane matches the use>
   grow_for: null | risk | money | safety | many_users | long_life

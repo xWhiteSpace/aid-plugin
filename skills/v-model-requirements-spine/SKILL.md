@@ -23,14 +23,14 @@ Format: `{KIND}-{PROJECT}-NNN`
 | `VOC` | ssot-gate (researcher proposes) | Vocabulary | |
 | `EVD` | last-boss | Accepted evidence | «verify» result |
 
-## Design → Code → Prove
-req-guardian → last-boss (REQ) → functional-specs → last-boss (FNC) → system-designer → last-boss (CMP/INT) → unit-designer → last-boss (UNT) → adept (code, using TOL; `ui-design` before any screen) → last-boss (code) → test-master → last-boss (tests) → last-boss (Done). ssot-gate publishes between each step. Last Boss never marks passed.
+## Records and teams
+The issue stage suggests the team. Requirements writes USR and REQ. Design writes FNC, API, CMP, INT and UNT. Build writes code from a published unit (`ui-design` before any screen). Verification writes TST. Records publishes. Quality reviews larger jobs. Work waits only where a blocks link says so.
 
 ## Researcher
-Beside every phase. Returns cited RSH briefs. Never mints USR/REQ, never publishes. A direction change needs the user's approval.
+Returns cited RSH briefs. Never mints USR/REQ, never publishes. A direction change needs the user's approval.
 
 ## Last Boss
-Skeptic for left–right verification after every stage and before Done. Stage checklists: REQ quality, FNC, CMP/INT, UNT, code, tests. Front-end review against the Adept UI design (screenshots or the running app). Accepts evidence only from a real run (EVD). Done means proven. She never marks anything passed.
+Sceptical review of claims, designs, code, tests, and running screens. Checklists: REQ quality, FNC, CMP/INT, UNT, code, tests. Front-end review against the Adept UI design (screenshots or the running app). Accepts evidence only from a real run (EVD). An issue may be Done while its requirement is not yet proven. She never marks anything passed.
 
 ## SSOT
 One publisher, one graph, in `.vmodel/` in the project repo. Every publish is a dated baseline.

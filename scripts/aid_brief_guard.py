@@ -17,13 +17,6 @@ def respond(permission, message=None):
     sys.stdout.write(json.dumps(out))
 
 
-def workspace_root(payload):
-    roots = payload.get("workspace_roots") or []
-    if roots:
-        return roots[0]
-    return payload.get("cwd") or os.getcwd()
-
-
 def is_aid_agent(payload):
     kind = (payload.get("subagent_type") or "").strip()
     if kind in AID_TYPES:
@@ -43,9 +36,6 @@ def decide(payload):
     if event != "subagentStart":
         return "allow", None
     if not is_aid_agent(payload):
-        return "allow", None
-    root = workspace_root(payload)
-    if aid_org.contracts_mode(root) == "off":
         return "allow", None
     task = payload.get("task") or ""
     if not aid_org.brief_hash_ok(task):

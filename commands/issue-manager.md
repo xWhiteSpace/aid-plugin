@@ -14,6 +14,6 @@ Run the `aid-board` skill from the A.I.D plugin. Spawn `issue-manager`.
 
 `/issue-manager trail USR-ID` — the issue trail (`--system` or `--notes`).
 
-`/issue-manager migrate` — dry-run the sub-issue migration. `--apply` writes it. `--undo` restores from the log.
+`/issue-manager migrate` — dry-run conversion of leftover items from an earlier board layout. `--apply` writes it. `--undo` restores from the log.
 
 Agents post notes. They do not move Workflow Status. The gate Action records an authorized comment. The local script moves the card.
