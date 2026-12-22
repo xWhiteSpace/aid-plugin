@@ -4,7 +4,6 @@ import {
   BackgroundVariant,
   Controls,
   Handle,
-  Panel,
   Position,
   ReactFlow,
   ReactFlowProvider,
@@ -114,11 +113,6 @@ function ChartCanvas({
   onNodeDragStop,
   onNodeClick,
   fitGeneration,
-  direction,
-  onDirection,
-  notice,
-  saving,
-  empty,
 }: {
   rfNodes: FlowOrgNode[];
   rfEdges: Edge[];
@@ -130,18 +124,13 @@ function ChartCanvas({
   onNodeDragStop: () => void;
   onNodeClick: NodeMouseHandler;
   fitGeneration: number;
-  direction: RankDir;
-  onDirection: (direction: RankDir) => void;
-  notice: string | null;
-  saving?: boolean;
-  empty: boolean;
 }) {
   const { fitView } = useReactFlow();
 
   useEffect(() => {
     if (!rfNodes.length) return;
     const frame = window.requestAnimationFrame(() => {
-      void fitView({ padding: 0.16, maxZoom: 1 });
+      void fitView({ padding: 0.16, minZoom: 0.6, maxZoom: 1 });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [fitGeneration, fitView, rfNodes.length]);
@@ -159,8 +148,8 @@ function ChartCanvas({
       onNodeClick={onNodeClick}
       isValidConnection={isValidConnection}
       fitView
-      fitViewOptions={{ padding: 0.16, maxZoom: 1 }}
-      minZoom={0.15}
+      fitViewOptions={{ padding: 0.16, minZoom: 0.6, maxZoom: 1 }}
+      minZoom={0.6}
       maxZoom={2}
       nodesDraggable
       nodesConnectable
@@ -176,24 +165,6 @@ function ChartCanvas({
     >
       <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} color="#b5b5b5" />
       <Controls showInteractive={false} />
-      <Panel position="top-left" className="chart-panel">
-        <div className="seg" role="group" aria-label="Hierarchy direction">
-          <button type="button" aria-pressed={direction === "TB"} onClick={() => onDirection("TB")}>
-            Top to bottom
-          </button>
-          <button type="button" aria-pressed={direction === "LR"} onClick={() => onDirection("LR")}>
-            Left to right
-          </button>
-        </div>
-        <span className="chart-hint">Drag a handle to rewire. Select a line and press Delete to disconnect. Drag a card to place it.</span>
-        {saving ? <span className="chart-hint">Saving…</span> : null}
-        {notice ? (
-          <span className="chart-alert" role="alert">
-            {notice}
-          </span>
-        ) : null}
-        {empty ? <span className="chart-hint">Hire an engineer or load GitHub issues to fill the chart.</span> : null}
-      </Panel>
     </ReactFlow>
   );
 }
@@ -215,6 +186,7 @@ export function OrgChart({
   const [rfNodes, setRfNodes] = useNodesState<FlowOrgNode>([]);
   const [rfEdges, setRfEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const positions = useRef(new Map<string, { x: number; y: number }>());
+  const laidOutDir = useRef(direction);
   const draftRef = useRef(nodes);
   const savedSig = useRef("");
   const dirtyLayout = useRef(false);
@@ -251,6 +223,10 @@ export function OrgChart({
     positions.current = nextPositions;
     setRfNodes(merged.map((node) => ({ ...node, selected: node.id === selectedRef.current })));
     setRfEdges(flow.edges);
+    if (laidOutDir.current !== direction) {
+      laidOutDir.current = direction;
+      setFitGeneration((current) => current + 1);
+    }
     if (!dirtyLayout.current) return;
     dirtyLayout.current = false;
     const stamped = stampPositions(source, nextPositions);
@@ -375,11 +351,28 @@ export function OrgChart({
     if (next === direction) return;
     dirtyLayout.current = true;
     setDirection(next);
-    setFitGeneration((current) => current + 1);
   }
 
   return (
     <div className="pane-body hierarchy-pane">
+      <div className="chart-panel">
+        <div className="seg" role="group" aria-label="Hierarchy direction">
+          <button type="button" aria-pressed={direction === "TB"} onClick={() => onDirection("TB")}>
+            Top to bottom
+          </button>
+          <button type="button" aria-pressed={direction === "LR"} onClick={() => onDirection("LR")}>
+            Left to right
+          </button>
+        </div>
+        <span className="chart-hint">Drag a handle to rewire. Select a line and press Delete to disconnect. Drag a card to place it.</span>
+        {saving ? <span className="chart-hint">Saving…</span> : null}
+        {notice ? (
+          <span className="chart-alert" role="alert">
+            {notice}
+          </span>
+        ) : null}
+        {!nodes.length ? <span className="chart-hint">Hire an engineer or load GitHub issues to fill the chart.</span> : null}
+      </div>
       <div className="chart">
         <ReactFlowProvider>
           <ChartCanvas
@@ -393,11 +386,6 @@ export function OrgChart({
             onNodeDragStop={queueSave}
             onNodeClick={onNodeClick}
             fitGeneration={fitGeneration}
-            direction={direction}
-            onDirection={onDirection}
-            notice={notice}
-            saving={saving}
-            empty={!nodes.length}
           />
         </ReactFlowProvider>
       </div>
