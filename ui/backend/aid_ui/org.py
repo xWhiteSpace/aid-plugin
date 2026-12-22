@@ -93,6 +93,16 @@ def validate_org(data: dict[str, Any]) -> dict[str, Any]:
             node["kind"] = kind
             node["issueNumber"] = raw.get("issueNumber")
             node["issueTitle"] = raw.get("issueTitle") or ""
+        x = raw.get("x")
+        y = raw.get("y")
+        if (
+            isinstance(x, (int, float))
+            and isinstance(y, (int, float))
+            and not isinstance(x, bool)
+            and not isinstance(y, bool)
+        ):
+            node["x"] = float(x)
+            node["y"] = float(y)
         if node["id"] in ids:
             raise ValueError("duplicate node id")
         ids.append(node["id"])

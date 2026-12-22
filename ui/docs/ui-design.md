@@ -29,7 +29,7 @@ Alignment: ribbon groups left-aligned with 8px inner padding and 1px separators.
 3. Selected GitHub issue in the left nav and issue chips in chat.
 4. Status text and muted group labels.
 
-One primary action per view: Projects → open issue; Hierarchy → select node; AI Team → Hire Engineer (graph); Chat → Send; Preview → Open file.
+One primary action per view: Projects → open issue; Hierarchy → rewire or place a node; AI Team → Hire Engineer (graph); Chat → Send; Preview → Open file.
 
 Size, weight, position: ribbon icons 32px, command labels 11px/400, group labels 11px/600. Center title 20px/600. Body 13px/400. Status 11px.
 
@@ -97,7 +97,7 @@ Tab order: ribbon groups left-to-right, then left nav, center, chat (model, mode
 - Enter on a ribbon command activates it.
 - Arrow keys move between ribbon commands in a group; Home/End to first/last in the ribbon.
 - Left nav: Up/Down between issues; Enter opens in center.
-- Org chart: Tab to a node, Enter selects, Delete on a selected hired role is not global (use ribbon Delete Engineer).
+- Org chart: Tab to a node, Enter selects. Delete on a selected edge disconnects it. Delete on a selected hired role is not global (use ribbon Delete Engineer).
 - Chat: Enter sends, Shift+Enter newline. Drop or button inserts `#123` refs. Voice: Space on Mic starts/stops; result goes to the composer, never auto-sends.
 - Live region `polite` on status and new assistant messages.
 - Icons have `aria-label`. Meaningful images have alt. Kind colour is paired with the letters USR/REQ/FNC/CMP/UNT/TST.
@@ -119,7 +119,7 @@ Composer, thread, Plan/Chat toggle, model select, mic (Web Speech API, free), sp
 
 ## Org / hierarchy
 
-React Flow + Dagre. Department = group node; role = engineer node (plugin `agents/*.md` or hired); reporting = single parent edge; deliverable = child tagged with GitHub issue number + V-model kind (USR, REQ, FNC, CMP, UNT, TST). GitHub Issues/Projects remain source of truth; local `.aid/org.json` is the offline cache.
+React Flow + Dagre on an infinite dotted grid. The view toggle lays the same tree top to bottom or left to right. Department = group node; role = engineer node (plugin `agents/*.md` or hired); reporting = one parent edge, rewired live by dragging a handle or dragging the edge onto a new node; Delete on a selected edge disconnects it. A deliverable hangs off a role and is tagged with a GitHub issue number + V-model kind (USR, REQ, FNC, CMP, UNT, TST). Dragged positions are saved with the tree. GitHub Issues/Projects remain source of truth; local `.aid/org.json` is the offline cache.
 
 ## AI Team (center)
 

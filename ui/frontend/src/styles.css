@@ -482,6 +482,7 @@ button { cursor: pointer; }
   display: flex;
   flex-direction: column;
 }
+.hierarchy-pane { gap: 0; }
 .chart {
   position: relative;
   flex: 1 1 auto;
@@ -490,6 +491,45 @@ button { cursor: pointer; }
   width: 100%;
   overflow: hidden;
   border: 1px solid var(--line);
+  background: var(--bg-app);
+}
+.chart .react-flow { background: var(--bg-app); }
+.chart-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+  flex-shrink: 0;
+  background: var(--bg-pane);
+  border-bottom: 1px solid var(--line);
+  padding: var(--s2) var(--s3);
+}
+.chart-hint {
+  font-size: var(--caption);
+  line-height: 16px;
+  color: var(--muted);
+}
+.chart-alert {
+  font-size: var(--caption);
+  line-height: 16px;
+  color: var(--danger);
+}
+.chart-attach {
+  flex-shrink: 0;
+  padding: var(--s3) var(--s4);
+  border-top: 1px solid var(--line);
+}
+.org-node .react-flow__handle {
+  width: 10px;
+  height: 10px;
+  background: var(--accent);
+  border: 2px solid var(--bg-pane);
+}
+.org-meta {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .org-node {
   border: 1px solid var(--line);
