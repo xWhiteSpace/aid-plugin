@@ -15,6 +15,13 @@
         "timeout": 10,
         "failClosed": true
       }
+    ],
+    "subagentStart": [
+      {
+        "command": "python3 scripts/aid_brief_guard.py",
+        "timeout": 10,
+        "failClosed": true
+      }
     ]
   }
 }

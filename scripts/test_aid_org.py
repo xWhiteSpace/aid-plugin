@@ -914,5 +914,137 @@ class StageEdits(unittest.TestCase):
         self.assertIn("built-in defaults apply", out)
 
 
+class ExpertiseAgents(unittest.TestCase):
+    def test_agent_lint_passes_on_trimmed_files(self):
+        self.assertEqual(aid_org.lint_agent_files(PLUGIN), [])
+        rc, out, err = run_cli(["agents", "check", "--plugin", PLUGIN])
+        self.assertEqual(rc, 0, err)
+        self.assertIn("ok", out)
+
+    def test_agent_lint_fails_on_legacy_names(self):
+        folder = tempfile.mkdtemp()
+        try:
+            agents = os.path.join(folder, "agents")
+            os.makedirs(agents)
+            for name in aid_org.PLUGIN_AGENTS:
+                write(os.path.join(agents, "%s.md" % name), "expertise only\n")
+            write(os.path.join(agents, "adept.md"), "ask ssot-gate for .vmodel and /gate-start\n")
+            errors = aid_org.lint_agent_files(folder)
+            self.assertTrue(any("ssot-gate" in e for e in errors))
+            self.assertTrue(any(".vmodel" in e for e in errors))
+            self.assertTrue(any("/gate-" in e for e in errors))
+        finally:
+            shutil.rmtree(folder)
+
+    def test_contracts_off_selects_legacy_agents(self):
+        root = tempfile.mkdtemp()
+        try:
+            write(os.path.join(root, ".aid", "ProjectRules.md"), "contracts: off\n")
+            self.assertEqual(aid_org.contracts_mode(root), "off")
+            path = aid_org.agent_prompt_path(root, PLUGIN, "adept")
+            self.assertTrue(path.endswith(os.path.join("legacy", "agents", "adept.md")))
+            self.assertTrue(os.path.isfile(path))
+            write(os.path.join(root, ".aid", "ProjectRules.md"), "contracts: on\n")
+            path = aid_org.agent_prompt_path(root, PLUGIN, "adept")
+            self.assertTrue(path.endswith(os.path.join("agents", "adept.md")))
+        finally:
+            shutil.rmtree(root)
+
+    def test_brief_requires_setup_outside_plugin(self):
+        root = tempfile.mkdtemp()
+        try:
+            rc, out, err = run_cli([
+                "brief", "--root", root, "--plugin", PLUGIN,
+                "--agent", "test-master", "--team", "verification",
+            ])
+            self.assertEqual(rc, 1)
+            self.assertIn("/setup-aid", err)
+        finally:
+            shutil.rmtree(root)
+
+    def test_brief_refuses_code_without_stack(self):
+        root = tempfile.mkdtemp()
+        try:
+            write(os.path.join(root, ".cursor", "rules", "aid-config.mdc"), "projects: KTL\n")
+            rc, out, err = run_cli([
+                "brief", "--root", root, "--plugin", PLUGIN,
+                "--agent", "adept", "--team", "build",
+                "--task", "implement the unit",
+            ])
+            self.assertEqual(rc, 1)
+            self.assertIn("language", err)
+        finally:
+            shutil.rmtree(root)
+
+    def test_brief_hook_sample_payload(self):
+        rc, out, err = run_cli([
+            "brief", "--root", PLUGIN, "--plugin", PLUGIN,
+            "--agent", "req-guardian", "--team", "requirements",
+            "--task", "propose the need",
+        ])
+        self.assertEqual(rc, 0, err)
+        brief = out
+        guard = os.path.join(PLUGIN, "scripts", "aid_brief_guard.py")
+
+        def run_hook(payload):
+            proc = __import__("subprocess").run(
+                [sys.executable, guard],
+                input=json.dumps(payload),
+                capture_output=True,
+                text=True,
+            )
+            return json.loads(proc.stdout)
+
+        denied = run_hook({
+            "hook_event_name": "subagentStart",
+            "subagent_type": "req-guardian",
+            "task": "propose the need",
+            "workspace_roots": [PLUGIN],
+        })
+        self.assertEqual(denied["permission"], "deny")
+        allowed = run_hook({
+            "hook_event_name": "subagentStart",
+            "subagent_type": "req-guardian",
+            "task": brief,
+            "workspace_roots": [PLUGIN],
+        })
+        self.assertEqual(allowed["permission"], "allow")
+        tampered = brief.replace("ORG-EVD-01", "ORG-EVD-99", 1)
+        bad = run_hook({
+            "hook_event_name": "subagentStart",
+            "subagent_type": "req-guardian",
+            "task": tampered,
+            "workspace_roots": [PLUGIN],
+        })
+        self.assertEqual(bad["permission"], "deny")
+        other = run_hook({
+            "hook_event_name": "subagentStart",
+            "subagent_type": "explore",
+            "task": "look around",
+            "workspace_roots": [PLUGIN],
+        })
+        self.assertEqual(other["permission"], "allow")
+
+    def test_contracts_off_hook_allows_without_brief(self):
+        root = tempfile.mkdtemp()
+        try:
+            write(os.path.join(root, ".aid", "ProjectRules.md"), "contracts: off\n")
+            guard = os.path.join(PLUGIN, "scripts", "aid_brief_guard.py")
+            proc = __import__("subprocess").run(
+                [sys.executable, guard],
+                input=json.dumps({
+                    "hook_event_name": "subagentStart",
+                    "subagent_type": "adept",
+                    "task": "write code",
+                    "workspace_roots": [root],
+                }),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(json.loads(proc.stdout)["permission"], "allow")
+        finally:
+            shutil.rmtree(root)
+
+
 if __name__ == "__main__":
     unittest.main()

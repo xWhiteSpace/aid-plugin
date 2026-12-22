@@ -67,6 +67,12 @@ issue-manager: inherit-parent
 
 The `stack` / `tol` lines are the confirmed catalog Adept and Test Master must follow. If a slot is `none`, write `none`. Do not write a model slug you have not confirmed. A.I.D is this chat (`inherit-parent`). Do not store `gpt-6-luna`.
 
+Add the line `contracts: on` unless the person asked for `contracts: off`.
+
+Copy plugin contracts into `.aid/` when those files are missing: `OrgRules.md`, `CustomOrgRules.md` from the template, `ProjectRules.md` from the template, `EngineeringStage.md` from the default list, `hierarchy.json` from the default, and `teams/<team>/TeamRules.md`. Write models into `hierarchy.json`. Do not overwrite a file the person already edited.
+
+Write `.cursor/hooks.json` so `preToolUse` and `beforeShellExecution` run `python3 <plugin>/scripts/vmodel_guard.py` and `subagentStart` runs `python3 <plugin>/scripts/aid_brief_guard.py`.
+
 ## 7. Create `.vmodel/`
 If missing, run `python3 <plugin>/scripts/vmodel_publish.py .vmodel --bootstrap`. Suggest committing `.vmodel/` (except `docs/`, which can be rebuilt) to git.
 

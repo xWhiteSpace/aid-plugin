@@ -12,7 +12,7 @@ Ask the person, in order, and keep their words. Each answer is 1–3 lines. If a
 
 1. What — the change, or the behavior that is wrong
 2. Why — the person and the moment
-3. When — one of SYS.2, SYS.3, SWE.1, SWE.2, SWE.3, SWE.4, SWE.5, SWE.6, SYS.4, SYS.5
+3. When — one stage id from `EngineeringStage.md` (plugin default if that file is missing)
 4. Criteria — a pass or fail check
 5. How — a few sentences of approach
 

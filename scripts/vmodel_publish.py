@@ -18,7 +18,7 @@ from vmodel_common import (  # noqa: E402
 from vmodel_lint import lint  # noqa: E402
 from vmodel_vview import sync_coded_in_edges, write_vview  # noqa: E402
 
-OWNERS = {
+FALLBACK_OWNERS = {
     "USR": "req-guardian",
     "REQ": "req-guardian",
     "FNC": "functional-specs",
@@ -33,8 +33,88 @@ OWNERS = {
     "VOC": "researcher",
     "TOL": "tools-manager",
 }
+OWNERS = dict(FALLBACK_OWNERS)
+OUTPUT_KIND = {
+    "USR": "USR",
+    "REQ": "REQ",
+    "FNC": "FNC",
+    "API": "API",
+    "CMP": "CMP",
+    "INT": "INT",
+    "UNT": "UNT",
+    "TST": "TST",
+    "EVD": "EVD",
+    "RSH": "RSH",
+    "STD": "STD",
+    "VOC": "VOC",
+    "TOL": "TOL",
+    "published records": None,
+    "board": None,
+    "code": None,
+    "UI": None,
+}
 DECISION_KINDS = {"USR", "REQ", "FNC", "API", "CMP", "INT", "UNT", "TOL"}
 PASS_STATUSES = {"passed", "verified", "accepted"}
+
+
+def plugin_dir():
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def parse_outputs_table(text):
+    rows = []
+    in_table = False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            in_table = line.strip() == "## Outputs"
+            continue
+        if not in_table or not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 2:
+            continue
+        if cells[0].lower() == "output" or set(cells[0]) <= set("-:"):
+            continue
+        rows.append((cells[0], cells[1]))
+    return rows
+
+
+def load_owners(product_root=None):
+    owners = dict(FALLBACK_OWNERS)
+    folders = [os.path.join(plugin_dir(), "contracts", "teams")]
+    if product_root:
+        folders.append(os.path.join(product_root, ".aid", "teams"))
+    found = False
+    for base in folders:
+        if not os.path.isdir(base):
+            continue
+        for name in sorted(os.listdir(base)):
+            path = os.path.join(base, name, "TeamRules.md")
+            if not os.path.isfile(path):
+                continue
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+            for output, maker in parse_outputs_table(text):
+                kind = OUTPUT_KIND.get(output, output if output in FALLBACK_OWNERS else None)
+                if not kind:
+                    continue
+                owners[kind] = maker.split(",")[0].strip()
+                found = True
+    if not found:
+        return dict(FALLBACK_OWNERS)
+    return owners
+
+
+def impacted_ids(edges, changed):
+    changed = set(changed or [])
+    hit = set()
+    for edge in edges:
+        src, dst = edge.get("from"), edge.get("to")
+        if src in changed and dst:
+            hit.add(dst)
+        if dst in changed and src:
+            hit.add(src)
+    return sorted(hit - changed)
 
 
 def now_iso():
@@ -348,6 +428,9 @@ def write_baseline(root, version, accepted, refused):
 
 
 def publish(root, code_dir=None, extras=None, do_bootstrap=False):
+    global OWNERS
+    product_root = os.path.dirname(os.path.abspath(root))
+    OWNERS = load_owners(product_root)
     if do_bootstrap or not os.path.isdir(root):
         bootstrap(root)
     elif not os.path.exists(os.path.join(root, "graph", "meta.json")):
@@ -519,6 +602,7 @@ def publish(root, code_dir=None, extras=None, do_bootstrap=False):
         "lint_flags": lint_res["flags"],
         "baseline": baseline,
         "v_view": vview_path,
+        "impact": impacted_ids(edges, [p.get("id") for p in accepted]),
     }
     return report
 
@@ -573,6 +657,11 @@ def main():
             print("  [%s] %s: %s" % (fl["category"], fl["id"], fl["message"]))
     if report.get("v_view"):
         print(report["v_view"])
+    impact = report.get("impact") or []
+    if impact:
+        print("Impact: %s" % ", ".join(impact))
+    else:
+        print("Impact: none")
     return 0 if not report["refused"] else 1
 
 

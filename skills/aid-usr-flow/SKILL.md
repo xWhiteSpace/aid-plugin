@@ -6,7 +6,21 @@ user-invocable: false
 
 # Issue pipeline: from a confirmed requirement to a traced V
 
-The chat that receives `/issue` is the **runner**. It owns the todo list and spawns each role as a subagent from this plugin's `agents/` folder. Give every subagent the absolute path of this file's plugin root so it can read `references/vmodel-schema.md` and `rules/aid-vmodel-core.mdc`.
+The chat that receives `/issue` is the **runner**. It owns the todo list and starts each expert from the hierarchy, the stage, and the contracts.
+
+## Contracts
+Run `python3 <plugin>/scripts/aid_org.py contracts --root <product>`. Default is `on`.
+
+When contracts are on:
+1. Read `.aid/hierarchy.json` (or the plugin default) for teams, leaders, and models. Agents use `inherit` unless the hierarchy names a model.
+2. Read the issue stage from `EngineeringStage.md`. The stage suggests the team.
+3. Before starting an AID agent, run `python3 <plugin>/scripts/aid_org.py brief --agent NAME --team TEAM --issue N --stage ID --task TEXT --id RECORD`.
+4. Put any extra instruction first, then the exact brief output, as the subagent task. The hook refuses a start whose brief hash does not match.
+5. Start the trimmed file from `agents/`. Rules come from the brief, not from the agent file.
+
+When contracts are `off`, start the matching file under `legacy/agents/` and do not require a brief.
+
+The record kinds for a requirement stay USR, REQ, FNC, API when earned, CMP, INT when earned, UNT, TST, and TOL when the stack is recorded.
 
 ## Before you start
 1. Read `.cursor/rules/aid-config.mdc`. If it is missing, run the `aid-setup` skill first.
