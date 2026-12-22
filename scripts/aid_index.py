@@ -873,6 +873,17 @@ class Builder(object):
                 if etype == "coded_in":
                     to = "file:" + str(edge.get("to") or "").replace("\\", "/")
                 self.add_link(frm, etype, to, "published", src, state="proposed")
+            for edge in data.get("edges_remove") or []:
+                etype = edge.get("type")
+                if etype == "linked_from":
+                    etype = "derives"
+                frm = record_item_id(edge.get("from"))
+                to = record_item_id(edge.get("to"))
+                key = (frm, etype, to)
+                link = self.links.get(key)
+                if link:
+                    link["state"] = "proposed"
+                    link["note"] = "remove"
         processed = os.path.join(pdir, "processed")
         if os.path.isdir(processed):
             psrc = self.add_source("vmodel:proposals/processed", "vmodel", processed)
@@ -1511,13 +1522,42 @@ def thread_graph(root, plugin_dir=None):
             "flow": spec["flow"],
             "store": spec["store"],
             "look": parse_item_data(spec.get("look")),
+            "from": json.loads(spec["from_types"]) if isinstance(spec.get("from_types"), str) else (spec.get("from_types") or []),
+            "to": json.loads(spec["to_types"]) if isinstance(spec.get("to_types"), str) else (spec.get("to_types") or []),
+            "out": spec.get("out_limit"),
+            "in": spec.get("in_limit"),
+            "loops": bool(spec.get("loops")),
+            "can_hide": bool(spec.get("can_hide")),
         })
+    hidden_links = []
+    hidden_count = 0
+    for link in links:
+        if not link.get("hidden"):
+            continue
+        hidden_count += 1
+        if link.get("from_id") not in visible_ids or link.get("to_id") not in visible_ids:
+            continue
+        spec = type_by.get(link.get("type")) or {}
+        packed = dict(link)
+        packed["label"] = spec.get("label") or link.get("type")
+        packed["reverse"] = spec.get("reverse") or spec.get("label") or link.get("type")
+        packed["flow"] = spec.get("flow") or "none"
+        packed["store"] = spec.get("store")
+        packed["look"] = parse_item_data(spec.get("look"))
+        packed["waiting"] = False
+        hidden_links.append(packed)
+    custom_types, custom_look = load_custom_types(root)
     return {
         "lanes": thread_lanes(catalog),
         "items": visible,
         "links": shown,
+        "hiddenLinks": hidden_links,
+        "hiddenCount": hidden_count,
         "types": packed_types,
+        "customTypes": custom_types,
+        "look": custom_look,
         "readOnly": True,
+        "canEdit": True,
     }
 
 

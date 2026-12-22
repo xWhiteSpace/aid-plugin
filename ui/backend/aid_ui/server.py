@@ -17,7 +17,17 @@ from aid_ui.guard import LocalGuardMiddleware, new_session_token, ui_origins
 from aid_ui.org import load_live_hierarchy, save_live_hierarchy
 from aid_ui.paths import aid_home, frontend_dist
 from aid_ui.runtime import complete_chat, status_payload, try_agentos
-from aid_ui.thread import load_flow, load_thread
+from aid_ui.thread import (
+    allowed_link_types,
+    check_link,
+    load_flow,
+    load_link_types,
+    load_thread,
+    preview_links,
+    save_link_types,
+    save_links,
+)
+import aid_links
 
 
 class HireBody(BaseModel):
@@ -47,6 +57,18 @@ class ChatBody(BaseModel):
 class OrgBody(BaseModel):
     nodes: list[dict[str, Any]]
     source: str | None = None
+
+
+class LinkDraftBody(BaseModel):
+    drafts: list[dict[str, Any]] = Field(default_factory=list)
+    draft: dict[str, Any] | None = None
+    existing: list[dict[str, Any]] = Field(default_factory=list)
+    by: str | None = None
+
+
+class LinkTypesBody(BaseModel):
+    types: list[dict[str, Any]] = Field(default_factory=list)
+    look: dict[str, Any] = Field(default_factory=dict)
 
 
 def public_base(request: Request) -> str:
@@ -177,6 +199,61 @@ def create_base_app() -> FastAPI:
             raise HTTPException(400, "start is required")
         try:
             return load_flow(start, hops)
+        except Exception as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.post("/api/thread/check")
+    def thread_check(body: LinkDraftBody) -> dict[str, Any]:
+        draft = body.draft or (body.drafts[0] if body.drafts else None)
+        if not draft:
+            raise HTTPException(400, "draft is required")
+        try:
+            result = check_link(draft, body.existing)
+        except aid_links.LinkError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(400, str(exc)) from exc
+        if not result.get("ok"):
+            raise HTTPException(400, result.get("reason") or "refused")
+        return result
+
+    @app.post("/api/thread/preview")
+    def thread_preview(body: LinkDraftBody) -> dict[str, Any]:
+        try:
+            return preview_links(body.drafts)
+        except aid_links.LinkError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.post("/api/thread/save")
+    def thread_save(body: LinkDraftBody) -> dict[str, Any]:
+        try:
+            return save_links(body.drafts, body.by)
+        except aid_links.LinkError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.get("/api/thread/allowed")
+    def thread_allowed(frm: str, to: str) -> dict[str, Any]:
+        try:
+            return {"types": allowed_link_types(frm, to)}
+        except aid_links.LinkError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.get("/api/thread/link-types")
+    def thread_link_types() -> dict[str, Any]:
+        return load_link_types()
+
+    @app.put("/api/thread/link-types")
+    def thread_put_link_types(body: LinkTypesBody) -> dict[str, Any]:
+        try:
+            return save_link_types(body.model_dump())
+        except aid_links.LinkError as exc:
+            raise HTTPException(400, str(exc)) from exc
         except Exception as exc:
             raise HTTPException(400, str(exc)) from exc
 

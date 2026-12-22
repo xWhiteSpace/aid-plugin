@@ -6,11 +6,17 @@ import type {
   Repo,
   StatusPayload,
 } from "./types";
-import type { ThreadPayload } from "./thread/types";
+import type { LinkDraft, SaveWrite, ThreadPayload } from "./thread/types";
 
 async function readJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const text = await res.text();
+    try {
+      const body = JSON.parse(text) as { detail?: unknown };
+      if (typeof body.detail === "string") throw new Error(body.detail);
+    } catch (err) {
+      if (err instanceof Error && err.message !== text) throw err;
+    }
     throw new Error(text || res.statusText);
   }
   return res.json() as Promise<T>;
@@ -91,6 +97,28 @@ export const api = {
     apiFetch(`/api/thread/flow?start=${encodeURIComponent(start)}&hops=${hops}`).then((r) =>
       readJson<{ start: string; hops: number; upstream: string[]; downstream: string[]; lit: string[] }>(r),
     ),
+  threadPreview: (drafts: LinkDraft[]) =>
+    apiFetch("/api/thread/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ drafts }),
+    }).then((r) => readJson<{ writes: SaveWrite[]; warnings: string[] }>(r)),
+  threadSave: (drafts: LinkDraft[], by?: string) =>
+    apiFetch("/api/thread/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ drafts, by }),
+    }).then((r) => readJson<{ ok: boolean; writes: SaveWrite[]; warnings: string[] }>(r)),
+  threadLinkTypes: () =>
+    apiFetch("/api/thread/link-types").then((r) =>
+      readJson<{ types: Array<Record<string, unknown>>; look: Record<string, unknown> }>(r),
+    ),
+  saveThreadLinkTypes: (body: { types: Array<Record<string, unknown>>; look: Record<string, unknown> }) =>
+    apiFetch("/api/thread/link-types", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => readJson<{ ok: boolean; types: Array<Record<string, unknown>> }>(r)),
   saveOrg: (owner: string, repo: string, nodes: OrgNode[]) =>
     apiFetch(`/api/org?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`, {
       method: "PUT",
