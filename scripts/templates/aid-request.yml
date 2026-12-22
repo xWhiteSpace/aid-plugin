@@ -33,8 +33,9 @@ body:
     id: when
     attributes:
       label: When
-      description: The process they want next. This does not set Workflow Status.
+      description: The stage they want next. This does not set Workflow Status.
       options:
+        - SYS.1
         - SYS.2
         - SYS.3
         - SWE.1
@@ -45,6 +46,7 @@ body:
         - SWE.6
         - SYS.4
         - SYS.5
+        - VAL.1
     validations:
       required: true
   - type: textarea

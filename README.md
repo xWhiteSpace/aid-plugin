@@ -73,14 +73,14 @@ The V is not a mandatory 11-gate march. At intake, picture the person and the mo
 
 ## Board (`/issue-manager`)
 
-The GitHub Project is a **view** of SSOT plus issues, not a second source of truth. `/issue-manager setup` creates a new Project with GraphQL and names the field Workflow Status. A parent is SYS.1 (requirement) or SUP.9 (fix). Sub-issues are the processes A.I.D names. The Issue Manager empties Backlog. Agents post signed notes. No proof, no move. A parent is Done when every opened sub-issue is Done. `/issue-manager trail USR-ID` walks parent then processes.
+The GitHub Project is a **view** of SSOT plus issues, not a second source of truth. `/issue-manager setup` creates a new Project with GraphQL and names the field Workflow Status. Each issue is one piece of work. The Issue Manager empties Backlog. Agents post signed notes. No proof, no move. Done needs an outside approval, passing evidence for every claimed pass, published records, and a merged PR if the issue has one. `/issue-manager trail USR-ID` walks the issue trail.
 
 ```bash
 python3 scripts/vmodel_board.py .vmodel setup
 python3 scripts/vmodel_board.py .vmodel status
-python3 scripts/vmodel_board.py .vmodel attach 12 USR-APP-001 --kind Requirement --processes SWE.3,SWE.4 --what "Boil water"
-python3 scripts/vmodel_board.py .vmodel gate --body "/gate-Parent-breakdown" --issue 12 --signer AID
-python3 scripts/vmodel_board.py .vmodel note 12 "what I did, why, concern" --signer adept
+python3 scripts/vmodel_board.py .vmodel attach 12 USR-APP-001 --kind Requirement --stage SYS.2 --what "Boil water"
+python3 scripts/vmodel_board.py .vmodel gate --body "/gate-accept small" --issue 12 --signer AID
+python3 scripts/vmodel_board.py .vmodel note 12 "what I did, why, concern" --signer req-guardian
 python3 scripts/vmodel_board.py .vmodel trail USR-APP-001 --system
 ```
 

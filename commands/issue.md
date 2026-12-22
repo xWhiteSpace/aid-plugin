@@ -4,6 +4,6 @@ description: Talk to A.I.D. Ask What, Why, When, Criteria, and How, confirm requ
 ---
 Run the `issue` skill from the A.I.D plugin on the message that follows this command.
 
-A.I.D asks the five questions, then asks the Engineer AI Agents the same five. It proposes Kind (Requirement is SYS.1, Fix is SUP.9) and the process list, and waits for a yes. It files the parent with `gh`. It does not open sub-issues or move Workflow Status. A requirement then runs `aid-usr-flow`. A fix stops before a USR. A.I.D tells the Issue Manager the kind and the list.
+A.I.D asks the five questions, then asks the agents the same five. It proposes Kind (Requirement is SYS.1, Fix is SUP.9) and the stage, and waits for a yes. It files one issue with `gh`. It does not open sub-issues or move Workflow Status. A requirement then runs `aid-usr-flow`. A fix stops before a USR. A.I.D tells the Issue Manager the kind and the stage.
 
-`/issue 123` continues a parent already filed from the GitHub form. There is no `/usr` command.
+`/issue 123` continues an issue already filed from the GitHub form. There is no `/usr` command.
