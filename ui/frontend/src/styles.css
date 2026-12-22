@@ -791,6 +791,18 @@ input[type="file"]::file-selector-button {
   background: var(--ink);
   color: #000000;
 }
+.seg-icons button {
+  width: 28px;
+  min-height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.seg-icons button svg {
+  width: 14px;
+  height: 14px;
+}
 .thread {
   flex: 1;
   min-height: 0;

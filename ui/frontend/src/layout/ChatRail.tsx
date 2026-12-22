@@ -276,12 +276,12 @@ export function ChatRail({
           placeholder="Message. Shift+Enter for a new line."
         />
         <div className="composer-tools">
-          <div className="seg" role="group" aria-label="Mode">
-            <button type="button" aria-pressed={mode === "chat"} onClick={() => onMode("chat")}>
-              Chat
+          <div className="seg seg-icons" role="group" aria-label="Mode">
+            <button type="button" aria-pressed={mode === "chat"} aria-label="Chat" title="Chat" onClick={() => onMode("chat")}>
+              {icons.chat}
             </button>
-            <button type="button" aria-pressed={mode === "plan"} onClick={() => onMode("plan")}>
-              Plan
+            <button type="button" aria-pressed={mode === "plan"} aria-label="Plan" title="Plan" onClick={() => onMode("plan")}>
+              {icons.plan}
             </button>
           </div>
           <label className="sr-only" htmlFor="model">
