@@ -1727,9 +1727,36 @@ fieldset.field input[type="checkbox"] {
 .react-flow__minimap {
   border: 1px solid var(--chart-line);
   background: var(--bg-chart);
+  bottom: 16px;
+}
+.chart-pov { bottom: 16px; }
+body:has(.rpg-dock.is-open) .react-flow__minimap,
+body:has(.rpg-dock.is-open) .chart-pov {
   bottom: 176px;
 }
-.chart-pov { bottom: 176px; }
+.rpg-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: var(--status-h, 32px);
+  z-index: 20;
+  height: 56px;
+  pointer-events: none;
+}
+.rpg-dock.is-open {
+  height: min(320px, 46vh);
+}
+.rpg-hotzone {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 56px;
+  pointer-events: auto;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
 .rpg-dialogue {
   position: fixed;
   left: 50%;
@@ -1742,6 +1769,14 @@ fieldset.field input[type="checkbox"] {
   border-radius: 12px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
   color: var(--ink);
+  pointer-events: auto;
+  transition: opacity 160ms ease, transform 160ms ease, visibility 160ms ease;
+}
+.rpg-dialogue.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(16px);
 }
 .rpg-stage {
   display: grid;
@@ -1777,7 +1812,9 @@ fieldset.field input[type="checkbox"] {
 .rpg-steps { display: flex; gap: 4px; }
 .rpg-dialogue .composer { border-top: 1px solid var(--chart-line); }
 .rpg-dialogue .composer textarea { min-height: 48px; }
-.aid-workspace { padding-bottom: 168px; }
+@media (prefers-reduced-motion: reduce) {
+  .rpg-dialogue { transition: none; }
+}
 .preview-md { line-height: 22px; }
 .preview-md h1, .preview-md h2, .preview-md h3 { margin: 0 0 var(--s3); }
 .preview-img { max-width: 100%; height: auto; }

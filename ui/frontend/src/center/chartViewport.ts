@@ -84,6 +84,7 @@ export function dialogueInset(shell: HTMLElement | null): number {
   const dialogue = document.querySelector(".rpg-dialogue");
   const pane = shell?.querySelector(".react-flow");
   if (!(dialogue instanceof HTMLElement) || !(pane instanceof HTMLElement)) return 0;
+  if (dialogue.classList.contains("is-hidden") || dialogue.getAttribute("aria-hidden") === "true") return 0;
   const overlap = pane.getBoundingClientRect().bottom - dialogue.getBoundingClientRect().top;
   return overlap > 0 ? overlap : 0;
 }

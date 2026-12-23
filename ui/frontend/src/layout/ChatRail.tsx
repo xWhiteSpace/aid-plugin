@@ -87,7 +87,26 @@ export function ChatRail({
   const [listening, setListening] = useState(false);
   const live = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  const dock = useRef<HTMLDivElement>(null);
+  const hideTimer = useRef(0);
+  const [open, setOpen] = useState(false);
   const Recog = speechEngine();
+
+  const reveal = useCallback(() => {
+    window.clearTimeout(hideTimer.current);
+    setOpen(true);
+  }, []);
+
+  const scheduleHide = useCallback(() => {
+    window.clearTimeout(hideTimer.current);
+    hideTimer.current = window.setTimeout(() => {
+      const root = dock.current;
+      if (!root) return;
+      if (root.matches(":hover") || root.contains(document.activeElement)) return;
+      if (draft.trim() || tags.length || sending || listening) return;
+      setOpen(false);
+    }, 160);
+  }, [draft, tags.length, sending, listening]);
 
   const addTag = useCallback((tag: ChatTag) => {
     setTags((current) => (current.some((item) => tagKey(item) === tagKey(tag)) ? current : [...current, tag]));
@@ -113,8 +132,15 @@ export function ChatRail({
 
   useEffect(() => {
     if (!focusTick) return;
+    reveal();
+  }, [focusTick, reveal]);
+
+  useEffect(() => {
+    if (!open || !focusTick) return;
     box.current?.focus();
-  }, [focusTick]);
+  }, [open, focusTick]);
+
+  useEffect(() => () => window.clearTimeout(hideTimer.current), []);
 
   useEffect(() => {
     setLine(Math.max(0, messages.length - 1));
@@ -226,7 +252,30 @@ export function ChatRail({
   const current = messages[Math.min(line, messages.length - 1)] || OPENING;
 
   return (
-    <aside className="rpg-dialogue" aria-label="A.I.D dialogue">
+    <div
+      ref={dock}
+      className={`rpg-dock${open ? " is-open" : ""}`}
+      onPointerEnter={reveal}
+      onPointerLeave={scheduleHide}
+      onFocusCapture={reveal}
+      onBlurCapture={scheduleHide}
+    >
+      <button
+        type="button"
+        className="rpg-hotzone"
+        aria-expanded={open}
+        aria-controls="rpg-dialogue"
+        onClick={reveal}
+        onDragEnter={reveal}
+      >
+        <span className="sr-only">Show A.I.D dialogue</span>
+      </button>
+    <aside
+      id="rpg-dialogue"
+      className={`rpg-dialogue${open ? "" : " is-hidden"}`}
+      aria-label="A.I.D dialogue"
+      aria-hidden={!open}
+    >
       <div className="rpg-stage" aria-live="polite" ref={live}>
         <div className="rpg-portrait" aria-hidden="true">{(current.speaker || "A.I.D").slice(0, 2).toUpperCase()}</div>
         <div className="rpg-line">
@@ -367,5 +416,6 @@ export function ChatRail({
         </div>
       </form>
     </aside>
+    </div>
   );
 }
