@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from aid_ui import VMODEL_KINDS
 from aid_ui.paths import agents_dir, engineers_dir
+from aid_ui.profile import enrich_engineer
 
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n?(.*)\Z", re.S)
 KIND_HINTS = {
@@ -45,6 +47,11 @@ def parse_agent_markdown(text: str, source_id: str = "") -> dict[str, Any]:
             "name": source_id,
             "description": "",
             "instructions": body,
+            "instructionsOrg": "",
+            "instructionsOrgCustom": "",
+            "instructionsProj": "",
+            "instructionsTeam": "",
+            "instructionsExpertise": body,
             "readonly": False,
             "source": "plugin",
             "kinds": list(KIND_HINTS.get(source_id, [])),
@@ -59,10 +66,54 @@ def parse_agent_markdown(text: str, source_id: str = "") -> dict[str, Any]:
         "name": _title_from_id(name or source_id),
         "description": description,
         "instructions": body,
+        "instructionsOrg": "",
+        "instructionsOrgCustom": "",
+        "instructionsProj": "",
+        "instructionsTeam": "",
+        "instructionsExpertise": body,
         "readonly": readonly,
         "source": "plugin",
         "kinds": kinds,
     }
+
+
+INSTRUCTION_FIELDS = (
+    ("instructionsOrg", "Organization"),
+    ("instructionsOrgCustom", "Organization custom"),
+    ("instructionsProj", "Project"),
+    ("instructionsTeam", "Team"),
+    ("instructionsExpertise", "Expertise"),
+)
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def joined_instructions(rec: dict[str, Any]) -> str:
+    parts = []
+    for key, label in INSTRUCTION_FIELDS:
+        value = str(rec.get(key) or "").strip()
+        if value:
+            parts.append("%s\n%s" % (label, value))
+    if parts:
+        return "\n\n".join(parts)
+    return str(rec.get("instructions") or "").strip()
+
+
+def instruction_fields(payload: dict[str, Any], current: dict[str, Any] | None = None) -> dict[str, str]:
+    current = current or {}
+    fields = {}
+    for key, _label in INSTRUCTION_FIELDS:
+        if key in payload and payload[key] is not None:
+            fields[key] = str(payload[key]).strip()
+        else:
+            fields[key] = str(current.get(key) or "").strip()
+    if not fields["instructionsExpertise"]:
+        legacy = payload.get("instructions") if payload.get("instructions") is not None else current.get("instructions")
+        if legacy:
+            fields["instructionsExpertise"] = str(legacy).strip()
+    return fields
 
 
 def _title_from_id(agent_id: str) -> str:
@@ -97,6 +148,8 @@ def load_hired_engineers(directory: Path | None = None) -> list[dict[str, Any]]:
         data["file"] = str(path)
         kinds = [k for k in (data.get("kinds") or []) if k in VMODEL_KINDS]
         data["kinds"] = kinds
+        if not any(data.get(key) for key, _label in INSTRUCTION_FIELDS):
+            data["instructionsExpertise"] = data.get("instructions") or ""
         rows.append(data)
     return rows
 
@@ -123,7 +176,7 @@ def list_engineers(
     for agent_id, overlay in overlays.items():
         if agent_id in by_id:
             merged = dict(by_id[agent_id])
-            for key in ("name", "description", "instructions", "kinds"):
+            for key in ("name", "description", "instructions", "instructionsOrg", "instructionsOrgCustom", "instructionsProj", "instructionsTeam", "instructionsExpertise", "kinds", "model", "picture", "skills", "createdBy"):
                 if key in overlay and overlay[key] is not None:
                     merged[key] = overlay[key]
             if merged.get("kinds"):
@@ -131,7 +184,7 @@ def list_engineers(
             by_id[agent_id] = merged
     for hired in load_hired_engineers(hired_root):
         by_id[hired["id"]] = hired
-    return sorted(by_id.values(), key=lambda r: r["id"])
+    return sorted((enrich_engineer(row) for row in by_id.values()), key=lambda r: r["id"])
 
 
 def get_engineer(agent_id: str) -> dict[str, Any] | None:
@@ -155,22 +208,31 @@ def hire_engineer(payload: dict[str, Any]) -> dict[str, Any]:
     if agent_id in existing:
         raise ValueError("engineer already exists")
     kinds = [k for k in (payload.get("kinds") or []) if k in VMODEL_KINDS]
+    fields = instruction_fields(payload)
     rec = {
         "id": agent_id,
         "name": (payload.get("name") or _title_from_id(agent_id)).strip(),
         "description": (payload.get("description") or "").strip(),
-        "instructions": (payload.get("instructions") or "").strip(),
+        "instructions": joined_instructions(fields),
+        **fields,
         "kinds": kinds,
         "source": "hired",
         "readonly": False,
         "cloneOf": payload.get("cloneOf") or None,
+        "model": str(payload.get("model") or "inherit-parent").strip() or "inherit-parent",
+        "picture": str(payload.get("picture") or "").strip(),
+        "createdBy": str(payload.get("createdBy") or "person").strip() or "person",
+        "createdAt": _now(),
+        "updatedAt": _now(),
     }
+    if isinstance(payload.get("skills"), list):
+        rec["skills"] = [str(item).strip() for item in payload["skills"] if str(item).strip()]
     root = engineers_dir()
     root.mkdir(parents=True, exist_ok=True)
     path = root / ("%s.json" % agent_id)
     rec["file"] = str(path)
     path.write_text(json.dumps(rec, indent=2) + "\n", encoding="utf-8")
-    return rec
+    return enrich_engineer(rec)
 
 
 def edit_engineer(agent_id: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -180,12 +242,21 @@ def edit_engineer(agent_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     kinds = payload.get("kinds")
     if kinds is not None:
         kinds = [k for k in kinds if k in VMODEL_KINDS]
+    fields = instruction_fields(payload, current)
     patch = {
         "name": payload.get("name", current.get("name")),
         "description": payload.get("description", current.get("description")),
-        "instructions": payload.get("instructions", current.get("instructions")),
+        "instructions": joined_instructions(fields),
+        **fields,
         "kinds": kinds if kinds is not None else current.get("kinds") or [],
+        "updatedAt": _now(),
     }
+    if payload.get("model") is not None:
+        patch["model"] = str(payload.get("model") or "").strip() or current.get("model") or "inherit-parent"
+    if payload.get("picture") is not None:
+        patch["picture"] = str(payload.get("picture") or "").strip()
+    if isinstance(payload.get("skills"), list):
+        patch["skills"] = [str(item).strip() for item in payload["skills"] if str(item).strip()]
     root = engineers_dir()
     root.mkdir(parents=True, exist_ok=True)
     if current.get("source") == "hired":
@@ -197,12 +268,12 @@ def edit_engineer(agent_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         path = Path(current.get("file") or (root / ("%s.json" % agent_id)))
         merged["file"] = str(path)
         path.write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
-        return merged
+        return enrich_engineer(merged)
     path = root / ("%s.overlay.json" % agent_id)
     path.write_text(json.dumps(patch, indent=2) + "\n", encoding="utf-8")
     updated = dict(current)
     updated.update(patch)
-    return updated
+    return enrich_engineer(updated)
 
 
 def delete_engineer(agent_id: str) -> None:

@@ -1,10 +1,10 @@
 {
   "name": "aid-ui",
   "private": true,
-  "version": "0.14.0",
+  "version": "0.15.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node ./dev-server.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "lint": "eslint src --max-warnings 0",
@@ -13,6 +13,8 @@
   "dependencies": {
     "@dagrejs/dagre": "^1.1.4",
     "@xyflow/react": "^12.6.4",
+    "lucide-react": "^1.95.0",
+    "motion": "^15.0.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-resizable-panels": "^4.27.4"

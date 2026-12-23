@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
-import { api, issueRef } from "../api";
-import { getIssueDrag } from "../drag";
+import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
+import { api } from "../api";
+import { getFileDrag, getIssueDrag } from "../drag";
 import { icons } from "../icons";
-import type { ChatMessage, ChatMode, Engineer, Issue } from "../types";
+import type { ChatMessage, ChatMode, ChatTag, Engineer, Issue } from "../types";
 
 type Recog = {
   lang: string;
@@ -20,14 +20,48 @@ function speechEngine(): (new () => Recog) | null {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
+function tagKey(tag: Pick<ChatTag, "kind" | "label">): string {
+  return `${tag.kind}:${tag.label}`;
+}
+
+function tagText(tag: ChatTag): string {
+  if (tag.kind === "issue") return `#${tag.issueNumber} ${tag.issueTitle || tag.label}`.trim();
+  return `@${tag.label}`;
+}
+
+function TagChip({ tag, onRemove }: { tag: ChatTag; onRemove?: () => void }) {
+  return (
+    <span className={`composer-tag composer-tag-${tag.kind}`}>
+      <span className="composer-tag-icon" aria-hidden="true">
+        {tag.kind === "file" ? icons.file : tag.kind === "issue" ? icons.issues : icons.ai}
+      </span>
+      <span className="composer-tag-label">{tag.label}</span>
+      {onRemove ? (
+        <button type="button" className="composer-tag-remove" aria-label={`Remove ${tag.label}`} onClick={onRemove}>
+          {icons.close}
+        </button>
+      ) : null}
+    </span>
+  );
+}
+
 type Props = {
   mode: ChatMode;
   onMode: (mode: ChatMode) => void;
   engineers: Engineer[];
   issues: Issue[];
-  selectedIssue?: number | null;
   pendingRef?: Issue | null;
+  pendingCite?: ChatTag | null;
   onPendingRefUsed?: () => void;
+  onPendingCiteUsed?: () => void;
+  focusTick?: number;
+};
+
+const OPENING: ChatMessage = {
+  id: "aid-open",
+  role: "assistant",
+  speaker: "A.I.D",
+  content: "I am A.I.D. Tag a card or drop a file, then tell me what to do.",
 };
 
 export function ChatRail({
@@ -35,70 +69,133 @@ export function ChatRail({
   onMode,
   engineers,
   issues,
-  selectedIssue,
   pendingRef,
+  pendingCite,
   onPendingRefUsed,
+  onPendingCiteUsed,
+  focusTick = 0,
 }: Props) {
-  const [agentId, setAgentId] = useState(engineers[0]?.id || "req-guardian");
-  const [model, setModel] = useState("stub");
+  const [agentId, setAgentId] = useState("aid");
+  const [model, setModel] = useState("default");
   const [draft, setDraft] = useState("");
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [tags, setTags] = useState<ChatTag[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([OPENING]);
+  const [line, setLine] = useState(0);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [drop, setDrop] = useState(false);
   const [listening, setListening] = useState(false);
   const live = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  const dock = useRef<HTMLDivElement>(null);
+  const hideTimer = useRef(0);
+  const [open, setOpen] = useState(false);
   const Recog = speechEngine();
 
+  const reveal = useCallback(() => {
+    window.clearTimeout(hideTimer.current);
+    setOpen(true);
+  }, []);
+
+  const scheduleHide = useCallback(() => {
+    window.clearTimeout(hideTimer.current);
+    hideTimer.current = window.setTimeout(() => {
+      const root = dock.current;
+      if (!root) return;
+      if (root.matches(":hover") || root.contains(document.activeElement)) return;
+      if (draft.trim() || tags.length || sending || listening) return;
+      setOpen(false);
+    }, 160);
+  }, [draft, tags.length, sending, listening]);
+
+  const addTag = useCallback((tag: ChatTag) => {
+    setTags((current) => (current.some((item) => tagKey(item) === tagKey(tag)) ? current : [...current, tag]));
+    box.current?.focus();
+  }, []);
+
+  const speakers = [{ id: "aid", name: "A.I.D", model: "inherit-parent" }, ...engineers];
+
   useEffect(() => {
-    if (engineers.length && !engineers.some((e) => e.id === agentId)) {
-      setAgentId(engineers[0].id);
+    if (agentId !== "aid" && engineers.length && !engineers.some((e) => e.id === agentId)) {
+      setAgentId("aid");
     }
   }, [engineers, agentId]);
 
   useEffect(() => {
+    if (agentId === "aid") {
+      setModel("inherit-parent");
+      return;
+    }
+    const chosen = engineers.find((item) => item.id === agentId);
+    if (chosen?.model) setModel(chosen.model);
+  }, [agentId, engineers]);
+
+  useEffect(() => {
+    if (!focusTick) return;
+    reveal();
+  }, [focusTick, reveal]);
+
+  useEffect(() => {
+    if (!open || !focusTick) return;
+    box.current?.focus();
+  }, [open, focusTick]);
+
+  useEffect(() => () => window.clearTimeout(hideTimer.current), []);
+
+  useEffect(() => {
+    setLine(Math.max(0, messages.length - 1));
+  }, [messages.length]);
+
+  useEffect(() => {
     if (!pendingRef) return;
-    const token = issueRef(pendingRef);
-    setDraft((cur) => (cur ? `${cur} ${token}` : token));
-    box.current?.focus();
+    addTag({
+      id: `issue-${pendingRef.number}-${Date.now()}`,
+      kind: "issue",
+      label: `#${pendingRef.number} ${pendingRef.title}`.trim(),
+      issueNumber: pendingRef.number,
+      issueTitle: pendingRef.title,
+      issueKind: pendingRef.kind,
+    });
     onPendingRefUsed?.();
-  }, [pendingRef, onPendingRefUsed]);
+  }, [pendingRef, onPendingRefUsed, addTag]);
 
-  function insertIssue(issue: Pick<Issue, "number" | "title" | "kind">) {
-    const token = issueRef(issue);
-    setDraft((cur) => (cur ? `${cur} ${token}` : token));
-    box.current?.focus();
-  }
-
-  function onDrop(event: DragEvent) {
-    event.preventDefault();
-    setDrop(false);
-    const issue = getIssueDrag(event);
-    if (!issue) return;
-    insertIssue(issue);
-  }
+  useEffect(() => {
+    if (!pendingCite) return;
+    addTag(pendingCite);
+    onPendingCiteUsed?.();
+  }, [pendingCite, onPendingCiteUsed, addTag]);
 
   async function send() {
     const text = draft.trim();
-    if (!text || sending) return;
-    const refs = issues.filter((issue) => text.includes(`#${issue.number}`));
-    const userMsg: ChatMessage = { id: `u-${Date.now()}`, role: "user", content: text };
+    if ((!text && !tags.length) || sending) return;
+    const cited = tags.map(tagText).join(" ");
+    const message = [text, cited].filter(Boolean).join("\n");
+    const refs = [
+      ...tags
+        .filter((tag) => tag.kind === "issue" && tag.issueNumber)
+        .map((tag) => ({ number: tag.issueNumber as number, title: tag.issueTitle || tag.label, kind: tag.issueKind })),
+      ...issues
+        .filter((issue) => text.includes(`#${issue.number}`))
+        .map((issue) => ({ number: issue.number, title: issue.title, kind: issue.kind })),
+    ];
+    const userMsg: ChatMessage = { id: `u-${Date.now()}`, role: "user", speaker: "You", content: text, tags };
     setMessages((m) => [...m, userMsg]);
     setDraft("");
+    setTags([]);
     setSending(true);
     setError(null);
     try {
       const res = await api.chat({
-        message: text,
+        message,
         mode,
         agentId,
-        model: model === "stub" ? undefined : model,
-        issueRefs: refs.map((i) => ({ number: i.number, title: i.title, kind: i.kind })),
+        model: model === "default" ? undefined : model,
+        issueRefs: refs,
       });
+      const speaker = speakers.find((item) => item.id === agentId)?.name || "A.I.D";
       setMessages((m) => [
         ...m,
-        { id: `a-${Date.now()}`, role: "assistant", content: res.content, adapter: res.adapter },
+        { id: `a-${Date.now()}`, role: "assistant", speaker, content: res.content, adapter: res.adapter },
       ]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Chat failed");
@@ -108,6 +205,11 @@ export function ChatRail({
   }
 
   function onComposerKey(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Backspace" && !draft && tags.length) {
+      event.preventDefault();
+      setTags((current) => current.slice(0, -1));
+      return;
+    }
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       void send();
@@ -147,52 +249,54 @@ export function ChatRail({
     window.speechSynthesis.speak(new SpeechSynthesisUtterance(last.content));
   }
 
-  const visible = issues.slice(0, 8);
+  const current = messages[Math.min(line, messages.length - 1)] || OPENING;
 
   return (
-    <aside className="rail" aria-label="Cursor chat">
-      <div className="pane-head">
-        <h2>Cursor</h2>
-      </div>
-      <div className="rail-toolbar">
-        <div className="seg" role="group" aria-label="Mode">
-          <button type="button" aria-pressed={mode === "chat"} onClick={() => onMode("chat")}>
-            Chat
+    <div
+      ref={dock}
+      className={`rpg-dock${open ? " is-open" : ""}`}
+      onPointerEnter={reveal}
+      onPointerLeave={scheduleHide}
+      onFocusCapture={reveal}
+      onBlurCapture={scheduleHide}
+    >
+      <button
+        type="button"
+        className="rpg-hotzone"
+        aria-expanded={open}
+        aria-controls="rpg-dialogue"
+        onClick={reveal}
+        onDragEnter={reveal}
+      >
+        <span className="sr-only">Show A.I.D dialogue</span>
+      </button>
+    <aside
+      id="rpg-dialogue"
+      className={`rpg-dialogue${open ? "" : " is-hidden"}`}
+      aria-label="A.I.D dialogue"
+      aria-hidden={!open}
+    >
+      <div className="rpg-stage" aria-live="polite" ref={live}>
+        <div className="rpg-portrait" aria-hidden="true">{(current.speaker || "A.I.D").slice(0, 2).toUpperCase()}</div>
+        <div className="rpg-line">
+          <div className="rpg-speaker">{current.speaker || (current.role === "user" ? "You" : "A.I.D")}</div>
+          {current.tags?.length ? (
+            <div className="composer-tags">
+              {current.tags.map((tag) => (
+                <TagChip key={tag.id} tag={tag} />
+              ))}
+            </div>
+          ) : null}
+          <p>{sending && line === messages.length - 1 ? "…" : current.content}</p>
+        </div>
+        <div className="rpg-steps">
+          <button type="button" className="composer-icon" aria-label="Previous line" disabled={line <= 0} onClick={() => setLine((value) => Math.max(0, value - 1))}>
+            ‹
           </button>
-          <button type="button" aria-pressed={mode === "plan"} onClick={() => onMode("plan")}>
-            Plan
+          <button type="button" className="composer-icon" aria-label="Next line" disabled={line >= messages.length - 1} onClick={() => setLine((value) => Math.min(messages.length - 1, value + 1))}>
+            ›
           </button>
         </div>
-        <label className="sr-only" htmlFor="model">
-          Model
-        </label>
-        <select id="model" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Model">
-          <option value="stub">stub</option>
-          <option value="openai:gpt-4o-mini">openai:gpt-4o-mini</option>
-          <option value="ollama:llama3">ollama:llama3</option>
-        </select>
-        <label className="sr-only" htmlFor="agent">
-          Engineer
-        </label>
-        <select id="agent" value={agentId} onChange={(e) => setAgentId(e.target.value)} aria-label="Engineer">
-          {engineers.map((eng) => (
-            <option key={eng.id} value={eng.id}>
-              {eng.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="thread" aria-live="polite" ref={live}>
-        {messages.length === 0 ? (
-          <p className="pane-empty">Ask about a visible issue. Drop an issue here.</p>
-        ) : (
-          messages.map((msg) => (
-            <div key={msg.id} className={`bubble ${msg.role}`}>
-              {msg.content}
-            </div>
-          ))
-        )}
-        {sending ? <p className="pane-loading">Sending</p> : null}
       </div>
       {error ? (
         <div className="banner" role="alert">
@@ -202,18 +306,6 @@ export function ChatRail({
           </button>
         </div>
       ) : null}
-      <div className="chips" aria-label="Visible issues">
-        {visible.map((issue) => (
-          <button
-            key={issue.number}
-            type="button"
-            aria-pressed={selectedIssue === issue.number}
-            onClick={() => insertIssue(issue)}
-          >
-            #{issue.number} {issue.title}
-          </button>
-        ))}
-      </div>
       <form
         className={`composer${drop ? " drop" : ""}`}
         onSubmit={onSubmit}
@@ -222,8 +314,33 @@ export function ChatRail({
           setDrop(true);
         }}
         onDragLeave={() => setDrop(false)}
-        onDrop={onDrop}
+        onDrop={(event: DragEvent) => {
+          event.preventDefault();
+          setDrop(false);
+          const issue = getIssueDrag(event);
+          if (issue) {
+            addTag({
+              id: `issue-${issue.number}-${Date.now()}`,
+              kind: "issue",
+              label: `#${issue.number} ${issue.title}`.trim(),
+              issueNumber: issue.number,
+              issueTitle: issue.title,
+              issueKind: issue.kind,
+            });
+            return;
+          }
+          const path = getFileDrag(event);
+          if (!path) return;
+          addTag({ id: `file-${path}-${Date.now()}`, kind: "file", label: path });
+        }}
       >
+        {tags.length ? (
+          <div className="composer-tags" aria-label="Tagged items">
+            {tags.map((tag) => (
+              <TagChip key={tag.id} tag={tag} onRemove={() => setTags((current) => current.filter((item) => item.id !== tag.id))} />
+            ))}
+          </div>
+        ) : null}
         <label className="sr-only" htmlFor="composer">
           Message
         </label>
@@ -233,12 +350,42 @@ export function ChatRail({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onComposerKey}
-          placeholder="Message. Shift+Enter for a new line. Drop an issue to cite it."
+          placeholder="Message. Shift+Enter for a new line."
         />
-        <div className="composer-row">
+        <div className="composer-tools">
+          <div className="seg seg-icons" role="group" aria-label="Mode">
+            <button type="button" aria-pressed={mode === "chat"} aria-label="Chat" title="Chat" onClick={() => onMode("chat")}>
+              {icons.chat}
+            </button>
+            <button type="button" aria-pressed={mode === "plan"} aria-label="Plan" title="Plan" onClick={() => onMode("plan")}>
+              {icons.plan}
+            </button>
+          </div>
+          <label className="composer-pick" title="Model">
+            <span className="composer-pick-icon" aria-hidden="true">{icons.model}</span>
+            <span className="sr-only">Model</span>
+            <select id="model" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Model">
+              <option value="default">Default</option>
+              <option value="inherit-parent">inherit-parent</option>
+              <option value="grok-4.6-fast">grok-4.6-fast</option>
+              <option value="openai:gpt-4o-mini">openai:gpt-4o-mini</option>
+              <option value="ollama:llama3">ollama:llama3</option>
+            </select>
+          </label>
+          <label className="composer-pick" title="Agent">
+            <span className="composer-pick-icon" aria-hidden="true">{icons.team}</span>
+            <span className="sr-only">Agent</span>
+            <select id="agent" value={agentId} onChange={(e) => setAgentId(e.target.value)} aria-label="Agent">
+              {speakers.map((eng) => (
+                <option key={eng.id} value={eng.id}>
+                  {eng.name}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             type="button"
-            className="secondary"
+            className="composer-icon"
             aria-label="Voice input"
             aria-pressed={listening}
             disabled={!Recog}
@@ -247,14 +394,28 @@ export function ChatRail({
           >
             {icons.mic}
           </button>
-          <button type="button" className="secondary" onClick={speakLast} disabled={!messages.length}>
-            Speak
+          <button
+            type="button"
+            className="composer-icon"
+            aria-label="Speak"
+            title="Speak"
+            onClick={speakLast}
+            disabled={messages.length < 2}
+          >
+            {icons.speak}
           </button>
-          <button type="submit" className="primary" disabled={sending || !draft.trim()}>
-            Send
+          <button
+            type="submit"
+            className="composer-icon composer-send"
+            aria-label="Send"
+            title="Send"
+            disabled={sending || (!draft.trim() && !tags.length)}
+          >
+            {icons.send}
           </button>
         </div>
       </form>
     </aside>
+    </div>
   );
 }

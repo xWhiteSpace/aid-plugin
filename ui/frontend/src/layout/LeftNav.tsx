@@ -1,121 +1,168 @@
-import { setIssueDrag } from "../drag";
-import type { Issue, Project, Repo } from "../types";
+import { useEffect, useState } from "react";
+import { api } from "../api";
+import { setFileDrag } from "../drag";
+import { icons } from "../icons";
+import type { RepoEntry } from "../types";
 
 type Props = {
-  repos: Repo[];
-  issues: Issue[];
-  projects: Project[];
   owner: string;
   repo: string;
-  selectedIssue?: number | null;
+  selectedPath?: string | null;
   loading: boolean;
   error?: string | null;
   onRetry: () => void;
-  onSelectRepo: (owner: string, name: string) => void;
-  onSelectIssue: (issue: Issue) => void;
-  onSelectProject: (id: string) => void;
-  onInsertIssue: (issue: Issue) => void;
+  onSelectFile: (path: string) => void;
 };
 
-export function LeftNav(props: Props) {
+type TreeState = {
+  entries: Record<string, RepoEntry[]>;
+  open: Record<string, boolean>;
+  error: string | null;
+  loading: boolean;
+};
+
+function TreeRows({
+  path,
+  depth,
+  tree,
+  selectedPath,
+  onToggle,
+  onSelectFile,
+}: {
+  path: string;
+  depth: number;
+  tree: TreeState;
+  selectedPath?: string | null;
+  onToggle: (path: string) => void;
+  onSelectFile: (path: string) => void;
+}) {
+  const rows = tree.entries[path] || [];
   return (
-    <nav className="nav" aria-label="GitHub">
-      <div className="pane-head">
-        <h2>GitHub</h2>
-      </div>
-      {props.error ? (
+    <ul className="list explorer-list">
+      {rows.map((entry) => {
+        const expanded = !!tree.open[entry.path];
+        return (
+          <li key={entry.path}>
+            <button
+              type="button"
+              className="row explorer-row"
+              style={{ paddingLeft: 8 + depth * 12 }}
+              aria-current={selectedPath === entry.path}
+              aria-expanded={entry.type === "dir" ? expanded : undefined}
+              draggable={entry.type === "file"}
+              onDragStart={(event) => {
+                if (entry.type === "file") setFileDrag(event, entry.path);
+              }}
+              onClick={() => (entry.type === "dir" ? onToggle(entry.path) : onSelectFile(entry.path))}
+            >
+              <span className="explorer-twist" aria-hidden="true">
+                {entry.type === "dir" ? (expanded ? icons.expand : icons.chevron) : null}
+              </span>
+              <span className="explorer-icon" aria-hidden="true">
+                {entry.type === "dir" ? icons.folder : icons.file}
+              </span>
+              <span className="row-title">{entry.name}</span>
+            </button>
+            {entry.type === "dir" && expanded ? (
+              <TreeRows
+                path={entry.path}
+                depth={depth + 1}
+                tree={tree}
+                selectedPath={selectedPath}
+                onToggle={onToggle}
+                onSelectFile={onSelectFile}
+              />
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function LeftNav(props: Props) {
+  const [tree, setTree] = useState<TreeState>({ entries: {}, open: {}, error: null, loading: true });
+
+  useEffect(() => {
+    let cancelled = false;
+    setTree({ entries: {}, open: {}, error: null, loading: true });
+    void api.contents(props.owner, props.repo).then(
+      (payload) => {
+        if (cancelled) return;
+        setTree({ entries: { "": payload.entries }, open: {}, error: null, loading: false });
+      },
+      (err: unknown) => {
+        if (cancelled) return;
+        setTree({
+          entries: {},
+          open: {},
+          error: err instanceof Error ? err.message : "Could not load repository",
+          loading: false,
+        });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [props.owner, props.repo]);
+
+  async function onToggle(path: string) {
+    const expanded = !!tree.open[path];
+    if (expanded) {
+      setTree((currentTree) => ({ ...currentTree, open: { ...currentTree.open, [path]: false } }));
+      return;
+    }
+    if (!tree.entries[path]) {
+      try {
+        const payload = await api.contents(props.owner, props.repo, path);
+        setTree((currentTree) => ({
+          ...currentTree,
+          entries: { ...currentTree.entries, [path]: payload.entries },
+          open: { ...currentTree.open, [path]: true },
+          error: null,
+        }));
+      } catch (err) {
+        setTree((currentTree) => ({
+          ...currentTree,
+          error: err instanceof Error ? err.message : "Could not open folder",
+        }));
+      }
+      return;
+    }
+    setTree((currentTree) => ({ ...currentTree, open: { ...currentTree.open, [path]: true } }));
+  }
+
+  return (
+    <nav className="nav explorer" aria-label="Repository explorer">
+      {props.error || tree.error ? (
         <div className="banner" role="alert">
-          <span>{props.error}</span>
+          <span>{props.error || tree.error}</span>
           <button type="button" className="secondary" onClick={props.onRetry}>
             Retry
           </button>
         </div>
       ) : null}
-      {props.loading ? (
+      {props.loading || tree.loading ? (
         <div className="pane-loading" aria-live="polite">
           <div className="skeleton" />
           <div className="skeleton" />
           <div className="skeleton" />
-          Loading GitHub…
+          Loading repository…
         </div>
       ) : null}
-      <section className="nav-section">
-        <h2>Repository</h2>
-        {props.repos.length === 0 && !props.loading ? (
-          <p className="pane-empty">No repositories. Set GITHUB_TOKEN to load live GitHub data.</p>
-        ) : (
-          <ul className="list">
-            {props.repos.map((r) => (
-              <li key={String(r.id)}>
-                <button
-                  type="button"
-                  className="row"
-                  aria-current={r.owner === props.owner && r.name === props.repo}
-                  onClick={() => props.onSelectRepo(r.owner, r.name)}
-                >
-                  <span className="row-title">{r.fullName}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <section className="nav-section">
-        <h2>Issues</h2>
-        {props.issues.length === 0 && !props.loading ? (
-          <p className="pane-empty">No issues in this repository.</p>
-        ) : (
-          <ul className="list">
-            {props.issues.map((issue) => (
-              <li key={String(issue.id)}>
-                <button
-                  type="button"
-                  className="row"
-                  aria-current={props.selectedIssue === issue.number}
-                  draggable
-                  onDragStart={(event) => setIssueDrag(event, issue)}
-                  onClick={() => props.onSelectIssue(issue)}
-                  onDoubleClick={() => props.onInsertIssue(issue)}
-                >
-                  {issue.kind ? <span className="kind-pill">{issue.kind}</span> : null}
-                  <span className="row-title">
-                    #{issue.number} {issue.title}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="pane-body" style={{ paddingTop: 0 }}>
-          <button
-            type="button"
-            className="secondary"
-            disabled={!props.issues.length}
-            onClick={() => {
-              const issue = props.issues.find((i) => i.number === props.selectedIssue) || props.issues[0];
-              if (issue) props.onInsertIssue(issue);
-            }}
-          >
-            Insert issue
-          </button>
-        </div>
-      </section>
-      <section className="nav-section">
-        <h2>Projects</h2>
-        {props.projects.length === 0 && !props.loading ? (
-          <p className="pane-empty">No GitHub Projects on this repository.</p>
-        ) : (
-          <ul className="list">
-            {props.projects.map((project) => (
-              <li key={project.id}>
-                <button type="button" className="row" onClick={() => props.onSelectProject(project.id)}>
-                  <span className="row-title">{project.title}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {!props.loading && !tree.loading && !(tree.entries[""] || []).length && !tree.error ? (
+        <p className="pane-empty">This repository is empty.</p>
+      ) : null}
+      {!props.loading && !tree.loading ? (
+        <TreeRows
+          path=""
+          depth={0}
+          tree={tree}
+          selectedPath={props.selectedPath}
+          onToggle={(path) => void onToggle(path)}
+          onSelectFile={props.onSelectFile}
+        />
+      ) : null}
     </nav>
   );
 }

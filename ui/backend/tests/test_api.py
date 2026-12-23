@@ -44,6 +44,11 @@ class ApiTests(unittest.TestCase):
     def test_engineers_and_a2a_card(self):
         rows = self.client.get("/api/engineers").json()["engineers"]
         self.assertTrue(any(r["id"] == "ssot-gate" for r in rows))
+        adept = next(r for r in rows if r["id"] == "adept")
+        self.assertEqual(adept["createdBy"], "A.I.D plugin")
+        self.assertTrue(adept["model"])
+        self.assertIsInstance(adept["tools"], list)
+        self.assertIsInstance(adept["skills"], list)
         card = self.client.get("/a2a/agents/adept/.well-known/agent-card.json")
         self.assertEqual(card.status_code, 200)
         self.assertIn("/a2a/agents/adept", card.json()["url"])
@@ -54,6 +59,9 @@ class ApiTests(unittest.TestCase):
         issues = self.client.get("/api/github/issues").json()
         self.assertFalse(issues["live"])
         self.assertGreaterEqual(len(issues["issues"]), 1)
+        projects = self.client.get("/api/github/projects").json()
+        self.assertFalse(projects["live"])
+        self.assertGreaterEqual(len(projects["projects"]), 1)
         org = self.client.get("/api/org").json()
         self.assertTrue(any(n["type"] == "role" for n in org["nodes"]))
         payload = {
@@ -101,6 +109,58 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(blocked.status_code, 403)
         gone = self.client.delete("/api/engineers/slice-bot")
         self.assertEqual(gone.status_code, 200)
+
+    def test_repository_contents_and_file(self):
+        listing = self.client.get("/api/github/contents")
+        self.assertEqual(listing.status_code, 200)
+        body = listing.json()
+        self.assertFalse(body["live"])
+        names = [row["name"] for row in body["entries"]]
+        self.assertIn("README.md", names)
+        self.assertNotIn(".git", names)
+        self.assertNotIn("Issues", names)
+        nested = self.client.get("/api/github/contents", params={"path": "ui"})
+        self.assertEqual(nested.status_code, 200)
+        self.assertTrue(any(row["type"] == "dir" for row in nested.json()["entries"]))
+        readme = self.client.get("/api/github/file", params={"path": "README.md"})
+        self.assertEqual(readme.status_code, 200)
+        self.assertIn("A.I.D", readme.json()["content"])
+        blocked = self.client.get("/api/github/contents", params={"path": "../"})
+        self.assertEqual(blocked.status_code, 400)
+        missing = self.client.get("/api/github/file", params={"path": "no-such-file.txt"})
+        self.assertEqual(missing.status_code, 404)
+
+    def test_github_session_and_comments(self):
+        session = self.client.get("/api/github/session")
+        self.assertEqual(session.status_code, 200)
+        self.assertFalse(session.json()["signedIn"])
+        comments = self.client.get("/api/github/issues/1/comments")
+        self.assertEqual(comments.status_code, 200)
+        self.assertEqual(comments.json()["comments"], [])
+        raw = self.client.get("/api/github/raw", params={"path": "README.md"})
+        self.assertEqual(raw.status_code, 200)
+        self.assertIn(b"A.I.D", raw.content)
+
+    def test_hire_instruction_fields(self):
+        hired = self.client.post("/api/engineers", json={
+            "id": "field-bot",
+            "name": "Field Bot",
+            "instructionsOrg": "Org rule",
+            "instructionsOrgCustom": "Org custom rule",
+            "instructionsProj": "Proj rule",
+            "instructionsTeam": "Team rule",
+            "instructionsExpertise": "Known work",
+            "model": "inherit-parent",
+            "createdBy": "WhiteSpace",
+        })
+        self.assertEqual(hired.status_code, 200)
+        body = hired.json()
+        self.assertEqual(body["instructionsOrg"], "Org rule")
+        self.assertEqual(body["instructionsOrgCustom"], "Org custom rule")
+        self.assertEqual(body["instructionsExpertise"], "Known work")
+        self.assertEqual(body["createdBy"], "WhiteSpace")
+        self.assertEqual(body["source"], "hired")
+        self.assertIn("Org rule", body["instructions"])
 
     def test_stub_helpers(self):
         self.assertFalse(GitHubClient(token="").live)

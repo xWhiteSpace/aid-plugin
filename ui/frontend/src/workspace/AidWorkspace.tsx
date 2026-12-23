@@ -1,15 +1,17 @@
-import { forwardRef, useCallback, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useCallback, useImperativeHandle, useState } from "react";
 import {
+  Separator,
   TabCloseButton,
-  TabsetCollapseButton,
   TabsetMaximizeButton,
   Workspace,
   useWorkspaceRef,
+  type Orientation,
   type TabNode,
   type TabRenderProps,
   type WorkspaceModel,
   type WorkspaceModelInput,
 } from "react-resizable-panels";
+import { icons } from "../icons";
 import { PaneHost } from "./PaneHost";
 import {
   WORKSPACE_STORAGE_KEY,
@@ -63,17 +65,12 @@ function renderTab(tab: TabNode<PaneTabData>, props: TabRenderProps) {
 function renderTabsetToolbar() {
   return (
     <>
-      <TabsetCollapseButton
-        className="ws-tool"
-        title={({ isCollapsed }) => (isCollapsed ? "Expand block" : "Collapse block")}
-      >
-        {({ isCollapsed }) => (isCollapsed ? "Expand" : "Collapse")}
-      </TabsetCollapseButton>
       <TabsetMaximizeButton
         className="ws-tool"
         title={({ isMaximized }) => (isMaximized ? "Restore block" : "Expand block to fill the panels")}
+        aria-label="Expand block to fill the panels"
       >
-        {({ isMaximized }) => (isMaximized ? "Restore" : "Full")}
+        {({ isMaximized }) => (isMaximized ? icons.restore : icons.maximize)}
       </TabsetMaximizeButton>
     </>
   );
@@ -83,10 +80,13 @@ function renderTabContent(tab: TabNode<PaneTabData>) {
   return <PaneHost pane={tab.data.pane} />;
 }
 
+function renderSeparator(orientation: Orientation) {
+  return <Separator className={`ws-separator ws-separator-${orientation}`} />;
+}
+
 export const AidWorkspace = forwardRef<WorkspaceHandle, { onPaneFocused: (pane: PaneId) => void }>(
   function AidWorkspace({ onPaneFocused }, ref) {
     const workspaceRef = useWorkspaceRef<PaneTabData>();
-    const collapsibleIds = useRef(new Set<string>());
     const [layoutEpoch, setLayoutEpoch] = useState(0);
     const [initialModel, setInitialModel] = useState(() => loadWorkspaceModel(readSaved(), isNarrow()));
 
@@ -106,11 +106,14 @@ export const AidWorkspace = forwardRef<WorkspaceHandle, { onPaneFocused: (pane: 
         const tabsetId = tabsetIdForPane(model, pane);
         if (tabsetId) {
           if (model.maximizedTabsetId && model.maximizedTabsetId !== tabsetId) api.restoreTabset();
-          api.expandTabset(tabsetId);
           api.selectTab(pane);
           return;
         }
         const tab = paneTab(pane);
+        if (pane === "github") {
+          api.addTab(tab, { select: true, target: { edge: "left" }, size: "10%" });
+          return;
+        }
         if (tabsetExists(model, "tabset-center")) {
           api.addTab(tab, { tabsetId: "tabset-center", select: true });
         } else {
@@ -137,17 +140,10 @@ export const AidWorkspace = forwardRef<WorkspaceHandle, { onPaneFocused: (pane: 
         lazyTabContent
         renderTab={renderTab}
         renderTabContent={renderTabContent}
+        renderSeparator={renderSeparator}
         renderTabsetToolbar={renderTabsetToolbar}
         onModelChanged={(model, meta) => {
           persist(model);
-          const api = workspaceRef.current;
-          if (api) {
-            eachTabset(model, (tabset) => {
-              if (!tabset.id || tabset.collapsible === true || collapsibleIds.current.has(tabset.id)) return;
-              collapsibleIds.current.add(tabset.id);
-              api.updateTabset(tabset.id, { collapsible: true });
-            });
-          }
           if (meta.reason !== "select" && meta.reason !== "add" && meta.reason !== "move") return;
           const pane = selectedPane(model, workspaceRef.current?.getActiveTabsetId());
           if (pane) onPaneFocused(pane);

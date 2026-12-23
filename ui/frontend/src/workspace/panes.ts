@@ -24,14 +24,13 @@ type ModelLike = {
 
 /** One block in the Panels layout. The tab id is the pane id, so each block exists once. */
 export const PANE_TITLES = {
-  github: "GitHub",
+  github: "Explorer",
   repository: "Repository",
   issues: "Issues",
   projects: "Projects",
   preview: "Preview",
   hierarchy: "Hierarchy",
   team: "AI Team",
-  chat: "Chat",
 } as const;
 
 export type PaneId = keyof typeof PANE_TITLES;
@@ -40,7 +39,7 @@ export type PaneTabData = { pane: PaneId };
 
 const CENTER_PANES: PaneId[] = ["projects", "issues", "repository", "preview", "hierarchy", "team"];
 
-export const WORKSPACE_STORAGE_KEY = "aid-ui-workspace-v1";
+export const WORKSPACE_STORAGE_KEY = "aid-ui-workspace-v5";
 
 export function isPaneId(value: string): value is PaneId {
   return Object.prototype.hasOwnProperty.call(PANE_TITLES, value);
@@ -61,31 +60,20 @@ export function defaultWorkspaceModel(narrow: boolean): WorkspaceModelInput<Pane
         {
           type: "tabset",
           id: "tabset-github",
-          size: narrow ? "180px" : "240px",
+          size: narrow ? "200px" : "10%",
           minWidth: "160px",
           minHeight: "120px",
-          collapsible: true,
           selectedId: "github",
           tabs: [paneTab("github")],
         },
         {
           type: "tabset",
           id: "tabset-center",
+          ...(narrow ? {} : { size: "90%" }),
           minWidth: "280px",
           minHeight: "200px",
-          collapsible: true,
           selectedId: "projects",
           tabs: CENTER_PANES.map(paneTab),
-        },
-        {
-          type: "tabset",
-          id: "tabset-chat",
-          size: narrow ? "220px" : "320px",
-          minWidth: "240px",
-          minHeight: "240px",
-          collapsible: true,
-          selectedId: "chat",
-          tabs: [paneTab("chat")],
         },
       ],
     },

@@ -5,14 +5,20 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from aid_ui import PLUGIN_VERSION, VMODEL_KINDS
 from aid_ui.a2a import agent_card, completed_task, jsonrpc_error, message_text, team_card
 from aid_ui.catalog import delete_engineer, edit_engineer, get_engineer, hire_engineer, list_engineers
-from aid_ui.github import GitHubClient, default_repo
+from aid_ui.github import (
+    GitHubClient,
+    clear_github_token,
+    default_repo,
+    poll_device_login,
+    start_device_login,
+)
 from aid_ui.org import default_org, load_org_cache, save_org_cache, validate_org
 from aid_ui.paths import frontend_dist
 from aid_ui.runtime import complete_chat, status_payload, try_agentos
@@ -23,15 +29,32 @@ class HireBody(BaseModel):
     name: str
     description: str = ""
     instructions: str = ""
+    instructionsOrg: str = ""
+    instructionsOrgCustom: str = ""
+    instructionsProj: str = ""
+    instructionsTeam: str = ""
+    instructionsExpertise: str = ""
     kinds: list[str] = Field(default_factory=list)
     cloneOf: str | None = None
+    model: str = "inherit-parent"
+    picture: str = ""
+    createdBy: str = ""
+    skills: list[str] = Field(default_factory=list)
 
 
 class EditBody(BaseModel):
     name: str | None = None
     description: str | None = None
     instructions: str | None = None
+    instructionsOrg: str | None = None
+    instructionsOrgCustom: str | None = None
+    instructionsProj: str | None = None
+    instructionsTeam: str | None = None
+    instructionsExpertise: str | None = None
     kinds: list[str] | None = None
+    model: str | None = None
+    picture: str | None = None
+    skills: list[str] | None = None
 
 
 class ChatBody(BaseModel):
@@ -115,6 +138,31 @@ def create_base_app() -> FastAPI:
             raise HTTPException(403, str(exc)) from exc
         return {"ok": True, "id": agent_id}
 
+    @app.get("/api/github/session")
+    def github_session() -> dict[str, Any]:
+        client = gh()
+        user = client.user() if client.live else None
+        return {"signedIn": bool(user), "user": user}
+
+    @app.post("/api/github/login")
+    def github_login() -> dict[str, Any]:
+        try:
+            return start_device_login()
+        except Exception as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.post("/api/github/login/poll")
+    def github_login_poll(payload: dict[str, Any]) -> dict[str, Any]:
+        try:
+            return poll_device_login(str(payload.get("deviceCode") or ""))
+        except Exception as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.post("/api/github/logout")
+    def github_logout() -> dict[str, Any]:
+        clear_github_token()
+        return {"signedIn": False}
+
     @app.get("/api/github/repos")
     def repos() -> dict[str, Any]:
         client = gh()
@@ -126,11 +174,59 @@ def create_base_app() -> FastAPI:
         o, r = repo_pair(owner, repo)
         return {"live": client.live, "owner": o, "repo": r, "issues": client.issues(o, r)}
 
+    @app.get("/api/github/issues/{number}/comments")
+    def issue_comments(number: int, owner: str | None = None, repo: str | None = None) -> dict[str, Any]:
+        client = gh()
+        o, r = repo_pair(owner, repo)
+        return {"live": client.live, "comments": client.issue_comments(o, r, number)}
+
     @app.get("/api/github/projects")
     def projects(owner: str | None = None, repo: str | None = None) -> dict[str, Any]:
         client = gh()
         o, r = repo_pair(owner, repo)
         return {"live": client.live, "owner": o, "repo": r, "projects": client.projects(o, r)}
+
+    @app.get("/api/github/contents")
+    def contents(owner: str | None = None, repo: str | None = None, path: str = "") -> dict[str, Any]:
+        client = gh()
+        o, r = repo_pair(owner, repo)
+        try:
+            entries = client.contents(o, r, path)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(404, "path not found") from exc
+        except IsAFileError as exc:
+            raise HTTPException(400, "path is a file") from exc
+        return {"live": client.live, "owner": o, "repo": r, "path": path, "entries": entries}
+
+    @app.get("/api/github/file")
+    def repo_file(path: str, owner: str | None = None, repo: str | None = None) -> dict[str, Any]:
+        client = gh()
+        o, r = repo_pair(owner, repo)
+        try:
+            payload = client.file(o, r, path)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(404, "file not found") from exc
+        except IsADirectoryError as exc:
+            raise HTTPException(400, "path is a directory") from exc
+        return {"live": client.live, "owner": o, "repo": r, **payload}
+
+    @app.get("/api/github/raw")
+    def repo_raw(path: str, owner: str | None = None, repo: str | None = None) -> Response:
+        client = gh()
+        o, r = repo_pair(owner, repo)
+        try:
+            data, media = client.raw_file(o, r, path)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(404, "file not found") from exc
+        except IsADirectoryError as exc:
+            raise HTTPException(400, "path is a directory") from exc
+        return Response(content=data, media_type=media)
 
     @app.get("/api/org")
     def get_org(owner: str | None = None, repo: str | None = None) -> dict[str, Any]:

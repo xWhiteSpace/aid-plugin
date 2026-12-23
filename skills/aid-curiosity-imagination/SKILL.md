@@ -43,7 +43,7 @@ effort:
   grow_for: null | risk | money | safety | many_users | long_life
 ```
 
-Later roles work to that effort. They may argue it **up** with a written reason. Last Boss flags **over-built for its future** when the run is heavier than the imagined use (alongside **reinvented wheel**). For a small imagined use, Adept uses `ui-design` and the **installed** TOL only — no tool/MCP hunt for elegance.
+Later roles work to that effort. They may argue it **up** with a written reason. Last Boss flags **over-built for its future** when the run is heavier than the imagined use (alongside **reinvented wheel**). For a small imagined use, Adept uses the published UNT and the **installed** TOL only — no tool/MCP hunt for elegance.
 
 ## (a) Curiosity
 

@@ -3,6 +3,7 @@ import { RIBBON_TABS, commandsOnTab, tabForCommand } from "./ribbonModel";
 import type { RibbonCommand } from "../types";
 
 const ALL: RibbonCommand[] = [
+  "explorer",
   "repository",
   "issues",
   "projects",
@@ -14,6 +15,10 @@ const ALL: RibbonCommand[] = [
   "edit",
   "delete",
   "hierarchy",
+  "zoomIn",
+  "zoomOut",
+  "fitView",
+  "lock",
 ];
 
 describe("ribbon tabs", () => {
@@ -41,20 +46,27 @@ describe("ribbon tabs", () => {
   });
 
   it("keeps other software off the open tab", () => {
-    expect(commandsOnTab("github")).toEqual(["repository", "issues", "projects", "preview"]);
+    expect(commandsOnTab("github")).toEqual(["explorer", "repository", "issues", "projects", "preview"]);
     expect(commandsOnTab("cursor")).toEqual(["chat", "plan"]);
-    expect(commandsOnTab("team")).toEqual(["team", "hire", "edit", "delete", "hierarchy"]);
+    expect(commandsOnTab("team")).toEqual(["team", "hierarchy", "zoomIn", "zoomOut", "fitView", "lock", "hire", "edit", "delete"]);
     expect(commandsOnTab("github").some((id) => commandsOnTab("cursor").includes(id))).toBe(false);
     expect(commandsOnTab("github").some((id) => commandsOnTab("team").includes(id))).toBe(false);
   });
 
-  it("splits AI Team Manager into sections", () => {
-    const team = RIBBON_TABS.find((tab) => tab.id === "team");
-    expect(team?.sections.map((section) => section.label)).toEqual([
-      "AI Team",
-      "Engineers",
-      "Hierarchy",
+  it("clusters related commands into ribbon groups", () => {
+    expect(RIBBON_TABS.map((tab) => tab.sections.map((section) => [section.label, section.commands]))).toEqual([
+      [["Views", ["explorer", "repository", "issues", "projects", "preview"]]],
+      [["Chat", ["chat", "plan"]]],
+      [
+        ["Team", ["team", "hierarchy"]],
+        ["Flow", ["zoomIn", "zoomOut", "fitView", "lock"]],
+        ["Engineers", ["hire", "edit", "delete"]],
+      ],
     ]);
-    expect(team?.sections[1].commands).toEqual(["hire", "edit", "delete"]);
+    for (const tab of RIBBON_TABS) {
+      for (const section of tab.sections) {
+        expect(section.commands.length).toBeGreaterThan(1);
+      }
+    }
   });
 });

@@ -1,80 +1,51 @@
-import { useMemo, useState, type ChangeEvent } from "react";
-import type { Issue } from "../types";
+import { api } from "../api";
 
 type Props = {
-  issue?: Issue | null;
+  owner: string;
+  repo: string;
+  path?: string | null;
+  content?: string | null;
+  error?: string | null;
+  loading?: boolean;
 };
 
-function kindOf(file: File | string): "image" | "pdf" | "html" | "other" {
-  const name = typeof file === "string" ? file : file.name;
-  const type = typeof file === "string" ? "" : file.type;
-  if (type.startsWith("image/") || /\.(png|jpe?g|gif|webp|svg)$/i.test(name)) return "image";
-  if (type === "application/pdf" || /\.pdf$/i.test(name)) return "pdf";
-  if (type.includes("html") || /\.(html?|svg)$/i.test(name)) return "html";
-  return "other";
+function isImage(path: string): boolean {
+  return /\.(png|jpe?g|gif|webp|svg)$/i.test(path);
 }
 
-export function PreviewPane({ issue }: Props) {
-  const [url, setUrl] = useState("");
-  const [objectUrl, setObjectUrl] = useState<string | null>(null);
-  const [fileKind, setFileKind] = useState<"image" | "pdf" | "html" | "other" | null>(null);
-  const [html, setHtml] = useState<string | null>(null);
+function isMarkdown(path: string): boolean {
+  return /\.(md|markdown)$/i.test(path);
+}
 
-  const src = objectUrl || url;
-  const previewKind = fileKind || (src ? kindOf(src) : null);
+function renderMarkdown(source: string): string {
+  const escaped = source
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+  return escaped
+    .replace(/^### (.*)$/gm, "<h3>$1</h3>")
+    .replace(/^## (.*)$/gm, "<h2>$1</h2>")
+    .replace(/^# (.*)$/gm, "<h1>$1</h1>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\n/g, "<br />");
+}
 
-  const bodyHtml = useMemo(() => {
-    if (html) return html;
-    if (issue?.body && /<\/?[a-z][\s\S]*>/i.test(issue.body)) return issue.body;
-    return null;
-  }, [html, issue]);
-
-  function onFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
-    const next = URL.createObjectURL(file);
-    setObjectUrl(next);
-    setFileKind(kindOf(file));
-    if (kindOf(file) === "html") {
-      file.text().then(setHtml);
-    } else {
-      setHtml(null);
-    }
+export function PreviewPane({ owner, repo, path, content, error, loading }: Props) {
+  if (!path) {
+    return <p className="pane-empty">Select a file in the explorer to preview it.</p>;
   }
-
   return (
-    <div className="pane-body">
-      <div className="composer-row" style={{ marginBottom: 12 }}>
-        <input
-          aria-label="Preview URL"
-          placeholder="https://… or drop a file"
-          value={url}
-          onChange={(e) => {
-            setUrl(e.target.value);
-            setFileKind(null);
-          }}
-        />
-        <input type="file" aria-label="Open file" accept="image/*,.pdf,.html,.htm,.svg" onChange={onFile} />
-      </div>
-      {!src && !bodyHtml ? (
-        <p className="pane-empty">Open a chart, image, PDF, or HTML.</p>
+    <div className="pane-body file-view">
+      <h2>{path}</h2>
+      {loading && !isImage(path) ? <p className="pane-empty">Loading file…</p> : null}
+      {error && !isImage(path) ? <p className="pane-error">{error}</p> : null}
+      {isImage(path) ? <img className="preview-img" src={api.rawUrl(owner, repo, path)} alt={path} /> : null}
+      {!loading && !error && isMarkdown(path) ? (
+        <div className="preview-md" dangerouslySetInnerHTML={{ __html: renderMarkdown(content || "") }} />
       ) : null}
-      {previewKind === "image" && src ? (
-        <img className="preview-img" src={src} alt={issue?.title || "Preview image"} />
-      ) : null}
-      {previewKind === "pdf" && src ? (
-        <object className="preview-frame" data={src} type="application/pdf" aria-label="PDF preview">
-          <a href={src}>Open PDF</a>
-        </object>
-      ) : null}
-      {(previewKind === "html" || bodyHtml) && (src || bodyHtml) ? (
-        <iframe className="preview-frame" title="HTML preview" src={previewKind === "html" && src ? src : undefined} srcDoc={bodyHtml || undefined} />
-      ) : null}
-      {previewKind === "other" && src ? (
-        <p>
-          <a href={src}>{src}</a>
-        </p>
+      {!loading && !error && !isImage(path) && !isMarkdown(path) ? (
+        <pre className="file-content">{content || ""}</pre>
       ) : null}
     </div>
   );

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { EngineerDialog } from "./dialogs/EngineerDialog";
 import { Ribbon } from "./layout/Ribbon";
 import { api } from "./api";
 import type {
@@ -8,23 +7,30 @@ import type {
   Issue,
   OrgNode,
   Project,
+  ChatTag,
+  GitHubUser,
   Repo,
   RibbonCommand,
   StatusPayload,
   VKind,
 } from "./types";
+import { ChatRail } from "./layout/ChatRail";
 import { AidWorkspace, type WorkspaceHandle } from "./workspace/AidWorkspace";
 import type { PaneId } from "./workspace/panes";
 import { ShellProvider, type ShellState } from "./workspace/shell";
+import type { FlowCommand } from "./center/chartActions";
 
 function paneForCommand(id: RibbonCommand): PaneId | null {
-  if (id === "chat" || id === "plan") return "chat";
+  if (id === "explorer") return "github";
+  if (id === "chat" || id === "plan") return null;
   if (id === "hire" || id === "edit" || id === "delete") return "team";
+  if (id === "zoomIn" || id === "zoomOut" || id === "fitView" || id === "lock") return null;
   return id;
 }
 
 export function App() {
   const workspaceRef = useRef<WorkspaceHandle>(null);
+  const dialogOpener = useRef<HTMLElement | null>(null);
   const [status, setStatus] = useState<StatusPayload | null>(null);
   const [command, setCommand] = useState<RibbonCommand>("projects");
   const [mode, setMode] = useState<ChatMode>("chat");
@@ -38,20 +44,34 @@ export function App() {
   const [repo, setRepo] = useState("aid-plugin");
   const [projectId, setProjectId] = useState<string | null>(null);
   const [selectedIssue, setSelectedIssue] = useState<number | null>(null);
+  const [selectedPath, setSelectedPath] = useState<string | null>(null);
+  const [fileContent, setFileContent] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [fileLoading, setFileLoading] = useState(false);
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
   const [selectedEngineer, setSelectedEngineer] = useState<string | null>(null);
   const [pendingRef, setPendingRef] = useState<Issue | null>(null);
+  const [pendingCite, setPendingCite] = useState<ChatTag | null>(null);
+  const [flowCommand, setFlowCommand] = useState<FlowCommand | null>(null);
+  const [flowTick, setFlowTick] = useState(0);
+  const [chatTick, setChatTick] = useState(0);
+  const [interactive, setInteractive] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savingOrg, setSavingOrg] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+  const [user, setUser] = useState<GitHubUser | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
+  const [signInCode, setSignInCode] = useState<string | null>(null);
 
   const loadAll = useCallback(async (nextOwner: string, nextRepo: string) => {
     setLoading(true);
     setError(null);
     try {
-      const [st, eng, repoList, issueList, projectList, orgList] = await Promise.all([
+      const [st, eng, session, repoList, issueList, projectList, orgList] = await Promise.all([
         api.status(),
         api.engineers(),
+        api.session(),
         api.repos(),
         api.issues(nextOwner, nextRepo),
         api.projects(nextOwner, nextRepo),
@@ -59,11 +79,15 @@ export function App() {
       ]);
       setStatus(st);
       setEngineers(eng.engineers);
+      setSignedIn(session.signedIn);
+      setUser(session.user);
       setRepos(repoList.repos);
       setIssues(issueList.issues);
       setProjects(projectList.projects);
       setOrg(orgList.nodes);
-      setProjectId(projectList.projects[0]?.id || null);
+      setProjectId((current) => (
+        projectList.projects.some((item) => item.id === current) ? current : (projectList.projects[0]?.id || null)
+      ));
       if (!repoList.repos.some((r) => r.owner === nextOwner && r.name === nextRepo) && repoList.repos[0]) {
         setOwner(repoList.repos[0].owner);
         setRepo(repoList.repos[0].name);
@@ -90,7 +114,34 @@ export function App() {
   const currentRepo = repos.find((r) => r.owner === owner && r.name === repo) || repos[0];
   const currentProject = projects.find((p) => p.id === projectId) || projects[0];
   const currentIssue = issues.find((i) => i.number === selectedIssue) || null;
-  const stub = status?.github === "stub";
+
+  useEffect(() => {
+    if (!selectedPath) {
+      setFileContent(null);
+      setFileError(null);
+      setFileLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setFileLoading(true);
+    setFileError(null);
+    void api.file(owner, repo, selectedPath).then(
+      (payload) => {
+        if (cancelled) return;
+        setFileContent(payload.truncated ? `${payload.content}\n\n[truncated]` : payload.content);
+        setFileLoading(false);
+      },
+      (err: unknown) => {
+        if (cancelled) return;
+        setFileContent(null);
+        setFileError(err instanceof Error ? err.message : "Could not read file");
+        setFileLoading(false);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [owner, repo, selectedPath]);
 
   const focus = useCallback((pane: PaneId) => {
     workspaceRef.current?.openPane(pane);
@@ -98,28 +149,46 @@ export function App() {
 
   function onCommand(id: RibbonCommand) {
     setCommand(id);
-    if (id === "chat") setMode("chat");
-    if (id === "plan") setMode("plan");
-    if (id === "hire" || id === "edit" || id === "delete") setDialog(id);
+    if (id === "chat" || id === "plan") {
+      setMode(id);
+      setCommand(id);
+      setChatTick((tick) => tick + 1);
+      return;
+    }
+    if (id === "hire" || id === "edit" || id === "delete") {
+      dialogOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setDialog(id);
+    }
+    if (id === "zoomIn" || id === "zoomOut" || id === "fitView" || id === "lock") {
+      if (id === "lock") setInteractive((current) => !current);
+      else {
+        setFlowCommand(id);
+        setFlowTick((tick) => tick + 1);
+      }
+      if (command !== "hierarchy" && command !== "team") {
+        setCommand("team");
+        focus("team");
+      }
+      return;
+    }
     const pane = paneForCommand(id);
     if (pane) focus(pane);
   }
 
   function onPaneFocused(pane: PaneId) {
-    if (pane === "github") return;
-    if (pane === "chat") {
-      setCommand((current) => (current === "plan" ? "plan" : "chat"));
+    if (pane === "github") {
+      setCommand("explorer");
       return;
     }
     setCommand(pane);
   }
 
-  async function refreshEngineers() {
+  const refreshEngineers = useCallback(async () => {
     const eng = await api.engineers();
     setEngineers(eng.engineers);
     const orgList = await api.org(owner, repo);
     setOrg(orgList.nodes);
-  }
+  }, [owner, repo]);
 
   const persistOrg = useCallback(async (next: OrgNode[]) => {
     setSavingOrg(true);
@@ -155,20 +224,16 @@ export function App() {
   }, [org, persistOrg]);
 
   const statusBits = useMemo(() => {
-    if (!status) return "Loading…";
+    if (!status || loading) return "Loading GitHub…";
     return [
-      `GitHub ${status.github}`,
-      `Agno ${status.agno}`,
-      `A2A ${status.a2a}`,
-      `Chat ${status.chat}`,
+      signedIn ? `GitHub ${user?.login || "signed in"}` : "GitHub signed out",
       status.model ? `Model ${status.model}` : null,
     ]
       .filter(Boolean)
       .join(" · ");
-  }, [status]);
+  }, [status, loading, signedIn, user]);
 
   const shell = useMemo<ShellState>(() => ({
-    stub: !!stub,
     loading,
     error,
     repos,
@@ -182,18 +247,71 @@ export function App() {
     currentProject,
     currentIssue,
     selectedIssue,
+    selectedPath,
+    fileContent,
+    fileError,
+    fileLoading,
     selectedNode,
     selectedEngineer,
     mode,
     pendingRef,
+    pendingCite,
+    flowCommand,
+    flowTick,
+    interactive,
     savingOrg,
+    dialog,
+    signedIn,
+    user,
+    signingIn,
+    signInCode,
+    onSignIn: () => {
+      setSigningIn(true);
+      setSignInCode(null);
+      void api.login().then(async (result) => {
+        if (result.signedIn) {
+          setSigningIn(false);
+          await loadAll(owner, repo);
+          return;
+        }
+        if (result.verificationUri) window.open(result.verificationUri, "_blank", "noopener");
+        setSignInCode(result.userCode || null);
+        const deviceCode = result.deviceCode || "";
+        const interval = Math.max(5, result.interval || 5) * 1000;
+        const started = Date.now();
+        while (Date.now() - started < 10 * 60 * 1000) {
+          await new Promise((resolve) => window.setTimeout(resolve, interval));
+          const poll = await api.loginPoll(deviceCode);
+          if (poll.signedIn) {
+            setSignInCode(null);
+            setSigningIn(false);
+            await loadAll(owner, repo);
+            return;
+          }
+        }
+        setSigningIn(false);
+        setError("GitHub sign-in timed out");
+      }).catch((err: unknown) => {
+        setSigningIn(false);
+        setError(err instanceof Error ? err.message : "GitHub sign-in failed");
+      });
+    },
+    onSignOut: () => {
+      void api.logout().then(() => loadAll(owner, repo));
+    },
     onRetry: () => void loadAll(owner, repo),
     onSelectRepo: (nextOwner, nextRepo) => {
       setOwner(nextOwner);
       setRepo(nextRepo);
+      setSelectedPath(null);
       void loadAll(nextOwner, nextRepo);
       setCommand("repository");
       focus("repository");
+    },
+    onSelectFile: (path) => {
+      setSelectedPath(path);
+      setCommand("preview");
+      focus("preview");
     },
     onSelectIssue: (issue) => {
       setSelectedIssue(issue.number);
@@ -207,8 +325,7 @@ export function App() {
     },
     onInsertIssue: (issue) => {
       setPendingRef(issue);
-      setCommand((current) => (current === "plan" ? "plan" : "chat"));
-      focus("chat");
+      setChatTick((tick) => tick + 1);
     },
     onOpenIssue: (num) => {
       setSelectedIssue(num);
@@ -220,23 +337,49 @@ export function App() {
       setCommand(next);
     },
     onPendingRefUsed: () => setPendingRef(null),
+    onTagCite: (label) => {
+      setPendingCite({ id: `node-${label}-${Date.now()}`, kind: "node", label });
+      setChatTick((tick) => tick + 1);
+    },
+    onPendingCiteUsed: () => setPendingCite(null),
     onSelectNode: setSelectedNode,
     onSelectEngineer: setSelectedEngineer,
-    onHire: () => setDialog("hire"),
+    onHire: () => {
+      dialogOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setDialog("hire");
+    },
     onEdit: (id) => {
+      dialogOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setSelectedEngineer(id);
       setDialog("edit");
     },
     onDelete: (id) => {
+      dialogOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setSelectedEngineer(id);
       setDialog("delete");
+    },
+    onCloseDialog: () => {
+      setDialog(null);
+      dialogOpener.current?.focus();
+    },
+    onHireSubmit: async (payload) => {
+      await api.hire({ ...payload, createdBy: user?.login || user?.name || "person" });
+      await refreshEngineers();
+    },
+    onEditSubmit: async (id, payload) => {
+      await api.edit(id, payload);
+      await refreshEngineers();
+    },
+    onDeleteSubmit: async (id) => {
+      await api.remove(id);
+      await refreshEngineers();
     },
     onAttach: (issue, parentId) => void attachDeliverable(issue, parentId),
     onCommit: persistOrg,
   }), [
-    stub, loading, error, repos, issues, projects, engineers, org, owner, repo,
-    currentRepo, currentProject, currentIssue, selectedIssue, selectedNode, selectedEngineer,
-    mode, pendingRef, savingOrg, loadAll, focus, attachDeliverable, persistOrg,
+    loading, error, repos, issues, projects, engineers, org, owner, repo, signedIn, user, signingIn, signInCode,
+    currentRepo, currentProject, currentIssue, selectedIssue, selectedPath, fileContent, fileError, fileLoading, selectedNode, selectedEngineer,
+    mode, pendingRef, pendingCite, flowCommand, flowTick, interactive, savingOrg, dialog, loadAll, focus, attachDeliverable, persistOrg, refreshEngineers,
   ]);
 
   return (
@@ -245,34 +388,29 @@ export function App() {
       <ShellProvider value={shell}>
         <AidWorkspace ref={workspaceRef} onPaneFocused={onPaneFocused} />
       </ShellProvider>
+      <ChatRail
+        mode={mode}
+        onMode={(next) => {
+          setMode(next);
+          setCommand(next);
+        }}
+        engineers={engineers}
+        issues={issues}
+        pendingRef={pendingRef}
+        pendingCite={pendingCite}
+        onPendingRefUsed={() => setPendingRef(null)}
+        onPendingCiteUsed={() => setPendingCite(null)}
+        focusTick={chatTick}
+      />
       <footer className="status" role="status">
         <span>
           <b>A.I.D</b> {status?.version}
         </span>
         <span>{statusBits}</span>
-        <span>Drag a tab onto an edge to split. Full fills the panels.</span>
         <button type="button" className="layout-reset" onClick={() => workspaceRef.current?.resetLayout()}>
           Reset layout
         </button>
       </footer>
-      <EngineerDialog
-        mode={dialog}
-        engineers={engineers}
-        focusId={selectedEngineer}
-        onClose={() => setDialog(null)}
-        onHire={async (payload) => {
-          await api.hire(payload);
-          await refreshEngineers();
-        }}
-        onEdit={async (id, payload) => {
-          await api.edit(id, payload);
-          await refreshEngineers();
-        }}
-        onDelete={async (id) => {
-          await api.remove(id);
-          await refreshEngineers();
-        }}
-      />
     </div>
   );
 }
