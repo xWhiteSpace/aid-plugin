@@ -115,7 +115,15 @@ pip install -r ui/backend/requirements.txt
 python3 ui/run.py
 ```
 
-Open http://127.0.0.1:7777/aid-ui or http://localhost:7777/aid-ui (Safari: either works; the server binds IPv4 and IPv6 loopback). Same app at `/`. Or `cd ui/frontend && npm run dev` on port 5173 while the API runs on 7777.
+Open http://127.0.0.1:7777/aid-ui or http://localhost:7777/aid-ui (Safari: either works; the server binds IPv4 and IPv6 loopback). Same app at `/`.
+
+For frontend hot reload, keep `python3 ui/run.py` running and start the Vite dev server:
+
+```bash
+cd ui/frontend && npm run dev
+```
+
+Open http://127.0.0.1:5173/ or http://localhost:5173/. The dev server proxies `/api` to port 7777, so a browser refresh picks up frontend edits without restarting the backend.
 
 | Layer | Live when | Otherwise |
 |---|---|---|

@@ -4,7 +4,7 @@ description: Run the local A.I.D web UI (Microsoft-style ribbon, GitHub explorer
 ---
 Start the local A.I.D UI from this plugin.
 
-1. From the plugin root, build the frontend once (or use `npm run dev` in `ui/frontend` on port 5173):
+1. From the plugin root, build the frontend once for the port 7777 server. For hot reload, keep the backend running and use `npm run dev` in `ui/frontend`, then open http://127.0.0.1:5173/:
    ```
    cd ui/frontend && npm install && npm run build
    ```
