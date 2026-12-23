@@ -4,13 +4,12 @@ import { PreviewPane } from "../center/PreviewPane";
 import { ProjectsBoard } from "../center/ProjectsBoard";
 import { IssuesView, RepoView } from "../center/RepoIssues";
 import { EngineerDialog } from "../dialogs/EngineerDialog";
-import { ChatRail } from "../layout/ChatRail";
 import { LeftNav } from "../layout/LeftNav";
 import type { PaneId } from "./panes";
 import { PANE_TITLES } from "./panes";
 import { useShell } from "./shell";
 
-function CenterPane({ pane }: { pane: Exclude<PaneId, "github" | "chat"> }) {
+function CenterPane({ pane }: { pane: Exclude<PaneId, "github"> }) {
   const shell = useShell();
   const title = PANE_TITLES[pane];
   return (
@@ -124,20 +123,6 @@ export function PaneHost({ pane }: { pane: PaneId }) {
         error={shell.error}
         onRetry={shell.onRetry}
         onSelectFile={shell.onSelectFile}
-      />
-    );
-  }
-  if (pane === "chat") {
-    return (
-      <ChatRail
-        mode={shell.mode}
-        onMode={shell.onMode}
-        engineers={shell.engineers}
-        issues={shell.issues}
-        pendingRef={shell.pendingRef}
-        pendingCite={shell.pendingCite}
-        onPendingRefUsed={shell.onPendingRefUsed}
-        onPendingCiteUsed={shell.onPendingCiteUsed}
       />
     );
   }

@@ -26,13 +26,14 @@ describe("povToFlow", () => {
     const { nodes, edges } = povToFlow("ai", engineers, issues);
     expect(nodes.some((node) => node.id === "dept-build")).toBe(false);
     const adept = nodes.find((node) => node.id === "agent-adept");
-    expect(adept?.data).toMatchObject({ name: "Adept", working: true, stages: ["SWE.3"] });
+    expect(adept?.data).toMatchObject({ name: "Adept", working: true, stages: ["SWE.3"], nodeClass: "AI Agent", idNumber: "adept" });
     expect(edges.some((edge) => edge.source === "org-aid" && edge.target === "agent-adept" && edge.animated)).toBe(true);
   });
 
   it("hangs owners under their stage", () => {
     const { nodes, edges } = povToFlow("stage", engineers, issues);
     expect(nodes.some((node) => node.id === "stage-SWE.3")).toBe(true);
+    expect(nodes.find((node) => node.id === "stage-SWE.3")?.data).toMatchObject({ nodeClass: "Stage" });
     expect(edges.some((edge) => edge.source === "stage-SWE.3" && edge.target === "stage-SWE.3-adept")).toBe(true);
     expect(nodes.some((node) => node.id === "agent-last-boss")).toBe(true);
   });
@@ -42,5 +43,6 @@ describe("povToFlow", () => {
     expect(nodes.some((node) => node.id === "duty-SWE.3")).toBe(true);
     expect(edges.some((edge) => edge.source === "duty-SWE.3" && edge.target === "duty-SWE.3-adept")).toBe(true);
     expect(nodes.some((node) => node.id === "duty-challenge")).toBe(true);
+    expect(nodes.find((node) => node.id === "duty-challenge")?.data).toMatchObject({ nodeClass: "Duty" });
   });
 });

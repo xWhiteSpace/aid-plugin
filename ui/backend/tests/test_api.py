@@ -44,6 +44,11 @@ class ApiTests(unittest.TestCase):
     def test_engineers_and_a2a_card(self):
         rows = self.client.get("/api/engineers").json()["engineers"]
         self.assertTrue(any(r["id"] == "ssot-gate" for r in rows))
+        adept = next(r for r in rows if r["id"] == "adept")
+        self.assertEqual(adept["createdBy"], "A.I.D plugin")
+        self.assertTrue(adept["model"])
+        self.assertIsInstance(adept["tools"], list)
+        self.assertIsInstance(adept["skills"], list)
         card = self.client.get("/a2a/agents/adept/.well-known/agent-card.json")
         self.assertEqual(card.status_code, 200)
         self.assertIn("/a2a/agents/adept", card.json()["url"])
@@ -141,14 +146,20 @@ class ApiTests(unittest.TestCase):
             "id": "field-bot",
             "name": "Field Bot",
             "instructionsOrg": "Org rule",
+            "instructionsOrgCustom": "Org custom rule",
             "instructionsProj": "Proj rule",
             "instructionsTeam": "Team rule",
             "instructionsExpertise": "Known work",
+            "model": "inherit-parent",
+            "createdBy": "WhiteSpace",
         })
         self.assertEqual(hired.status_code, 200)
         body = hired.json()
         self.assertEqual(body["instructionsOrg"], "Org rule")
+        self.assertEqual(body["instructionsOrgCustom"], "Org custom rule")
         self.assertEqual(body["instructionsExpertise"], "Known work")
+        self.assertEqual(body["createdBy"], "WhiteSpace")
+        self.assertEqual(body["source"], "hired")
         self.assertIn("Org rule", body["instructions"])
 
     def test_stub_helpers(self):

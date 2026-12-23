@@ -11,7 +11,7 @@ import type { TabNode } from "react-resizable-panels";
 import type { PaneTabData } from "./panes";
 
 describe("workspace panes", () => {
-  it("starts as three blocks: GitHub, center tabs, chat", () => {
+  it("starts as two blocks: GitHub and center tabs", () => {
     const model = defaultWorkspaceModel(false);
     expect(model.root.type).toBe("split");
     if (model.root.type !== "split") return;
@@ -19,10 +19,8 @@ describe("workspace panes", () => {
     expect(model.root.children.map((child) => child.id)).toEqual([
       "tabset-github",
       "tabset-center",
-      "tabset-chat",
     ]);
     expect(tabsetIdForPane(model, "projects")).toBe("tabset-center");
-    expect(tabsetIdForPane(model, "chat")).toBe("tabset-chat");
     expect(tabsetIdForPane(model, "github")).toBe("tabset-github");
   });
 
@@ -44,16 +42,15 @@ describe("workspace panes", () => {
     eachTabset(loaded, (tabset) => tabset.tabs.forEach((tab) => ids.push(tab.id)));
     expect(ids).toContain("issues");
     expect(ids).not.toContain("obsolete");
-    expect(WORKSPACE_STORAGE_KEY).toBe("aid-ui-workspace-v4");
+    expect(WORKSPACE_STORAGE_KEY).toBe("aid-ui-workspace-v5");
     if (saved.root.type !== "split") throw new Error("expected split");
     expect(saved.root.children[0]).toMatchObject({ id: "tabset-github", size: "10%" });
-    expect(saved.root.children[1]).toMatchObject({ id: "tabset-center", size: "80%" });
-    expect(saved.root.children[2]).toMatchObject({ id: "tabset-chat", size: "10%" });
+    expect(saved.root.children[1]).toMatchObject({ id: "tabset-center", size: "90%" });
   });
 
   it("ignores a corrupt save and uses the default", () => {
     const loaded = loadWorkspaceModel("{", false);
     expect(tabsetIdForPane(loaded, "hierarchy")).toBe("tabset-center");
-    expect(paneTab("chat").title).toBe("Chat");
+    expect(paneTab("team").title).toBe("AI Team");
   });
 });

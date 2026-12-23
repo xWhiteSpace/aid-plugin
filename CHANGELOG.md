@@ -2,6 +2,10 @@
 
 ## 0.15.0 — 2026-12-22
 
+- AI Agent nodes are character ID cards with picture, name, ID number, class, kind, source, and model. The selected card also shows created by, last updated, description, skills, confirmed project tools, Org, Org custom, Project, Team, and Known expertise. Stage and Duty nodes stay simpler and name their class.
+- Agent cards animate while idle, working, and selected. Text stays readable.
+- Chat is a bottom-center dialogue. A.I.D speaks first, one line shows at a time, and node tags or dropped files still attach.
+
 - Repository signs in to GitHub and lists the account repositories. Issues open in the Issues view with body and comments. Preview shows the file selected in the explorer.
 - AI Team and Hierarchy use React Flow MiniMap, node and edge property drawers, animated edges on selection, and editable nodes and edges. Hire is an icon at the upper right. Engineer edit is a drawer on the AI Team pane, with Org, Proj, Team, and Known expertise instructions.
 - Chat, Plan, model, and agent sit under the composer.

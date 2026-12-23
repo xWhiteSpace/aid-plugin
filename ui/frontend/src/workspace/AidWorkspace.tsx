@@ -114,10 +114,6 @@ export const AidWorkspace = forwardRef<WorkspaceHandle, { onPaneFocused: (pane: 
           api.addTab(tab, { select: true, target: { edge: "left" }, size: "10%" });
           return;
         }
-        if (pane === "chat") {
-          api.addTab(tab, { select: true, target: { edge: "right" }, size: "10%" });
-          return;
-        }
         if (tabsetExists(model, "tabset-center")) {
           api.addTab(tab, { tabsetId: "tabset-center", select: true });
         } else {

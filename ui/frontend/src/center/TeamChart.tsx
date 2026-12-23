@@ -24,6 +24,7 @@ import {
   type PovNode,
   type StageNodeData,
 } from "../org/povLayout";
+import { formatStamp, portraitHue, portraitInitials } from "../org/agentCard";
 import type { Engineer, Issue } from "../types";
 import { ChartActionsProvider, NodeTag, type FlowCommand } from "./chartActions";
 import { centerSelection, type ChartFlow } from "./chartViewport";
@@ -50,24 +51,42 @@ function RootNode({ data, selected }: { data: { label: string }; selected?: bool
   );
 }
 
+function AgentPortrait({ data }: { data: Pick<AgentNodeData, "name" | "engineerId" | "picture"> }) {
+  if (data.picture) {
+    return <img className="id-portrait" src={data.picture} alt="" />;
+  }
+  return (
+    <div className="id-portrait" style={{ background: `hsl(${portraitHue(data.engineerId)} 42% 32%)` }} aria-hidden="true">
+      {portraitInitials(data.name)}
+    </div>
+  );
+}
+
 function AgentNode({ data, selected }: { data: AgentNodeData; selected?: boolean }) {
   return (
     <div className={`team-node team-agent${selected ? " selected" : ""}${data.working ? " working" : ""}`} aria-selected={selected}>
-      <NodeTag label={data.name} />
-      <Handle type="target" position={Position.Top} />
-      <div className="team-agent-name">{data.name}</div>
-      <div className="team-agent-duty">{data.duty || data.engineerId}</div>
-      <div className="team-agent-meta">
-        {data.stages.slice(0, 3).map((stage) => (
-          <span key={stage} className="kind-pill">{stage}</span>
-        ))}
-        {data.kinds.map((kind) => (
-          <span key={kind} className="kind-pill">{kind}</span>
-        ))}
-        <span className="kind-pill">{data.source === "hired" ? "Hired" : "Plugin"}</span>
+      <div className="id-card-motion">
+        <NodeTag label={data.name} />
+        <Handle type="target" position={Position.Top} />
+        <div className="id-card-head">
+          <AgentPortrait data={data} />
+          <div className="id-card-who">
+            <div className="team-agent-name">{data.name}</div>
+            <div className="id-card-id">ID {data.idNumber}</div>
+            <div className="id-card-class">{data.nodeClass}</div>
+          </div>
+        </div>
+        <div className="team-agent-duty">{data.duty || data.engineerId}</div>
+        <div className="team-agent-meta">
+          {data.kinds.map((kind) => (
+            <span key={kind} className="kind-pill">{kind}</span>
+          ))}
+          <span className="kind-pill">{data.source === "hired" ? "Hired" : "Plugin"}</span>
+          <span className="kind-pill">{data.model}</span>
+        </div>
+        {data.working ? <div className="team-agent-work">{workLine(data.work)}</div> : <div className="team-agent-idle">Idle</div>}
+        <Handle type="source" position={Position.Bottom} />
       </div>
-      {data.working ? <div className="team-agent-work">{workLine(data.work)}</div> : <div className="team-agent-idle">Idle</div>}
-      <Handle type="source" position={Position.Bottom} />
     </div>
   );
 }
@@ -77,6 +96,7 @@ function StageNode({ data, selected }: { data: StageNodeData; selected?: boolean
     <div className={`team-node team-stage${selected ? " selected" : ""}${data.working ? " working" : ""}`}>
       <NodeTag label={data.process} />
       <Handle type="target" position={Position.Top} />
+      <span className="id-card-class">{data.nodeClass}</span>
       <strong>{data.process}</strong>
       <div className="team-agent-duty">{data.title}</div>
       {data.working ? <div className="team-agent-work">{workLine(data.work)}</div> : null}
@@ -90,6 +110,7 @@ function DutyNode({ data, selected }: { data: DutyNodeData; selected?: boolean }
     <div className={`team-node team-duty${selected ? " selected" : ""}${data.working ? " working" : ""}`}>
       <NodeTag label={data.label} />
       <Handle type="target" position={Position.Top} />
+      <span className="id-card-class">{data.nodeClass}</span>
       <strong>{data.label}</strong>
       <div className="team-agent-duty">{data.detail}</div>
       {data.working ? <div className="team-agent-work">{workLine(data.work)}</div> : null}
@@ -287,14 +308,35 @@ function ChartCanvas({
   );
 }
 
+function ContractBlock({ label, text }: { label: string; text: string }) {
+  return (
+    <section className="id-contract">
+      <h3>{label}</h3>
+      <p>{text.trim() || `No ${label.toLowerCase()} rules`}</p>
+    </section>
+  );
+}
+
 function AgentDrawer({ data, onEdit }: { data: AgentNodeData; onEdit: (engineerId: string) => void }) {
   return (
-    <>
-      <p className="team-agent-name">{data.name}</p>
-      <p>{data.duty || data.engineerId}</p>
-      <p>{data.source === "hired" ? "Hired" : "Plugin"} · {data.engineerId}</p>
+    <div className="id-card-full">
+      <div className="id-card-head">
+        <AgentPortrait data={data} />
+        <div className="id-card-who">
+          <p className="team-agent-name">{data.name}</p>
+          <p className="id-card-id">ID {data.idNumber}</p>
+          <p className="id-card-class">{data.nodeClass}</p>
+        </div>
+      </div>
+      <p>Created by {data.createdBy}</p>
+      <p>Last updated {formatStamp(data.updatedAt)}</p>
+      <p>{data.duty || "No description"}</p>
+      <p>Kind {data.kinds.join(" · ") || "No V-model kinds"}</p>
+      <p>Source {data.source === "hired" ? "Hired" : "Plugin"}</p>
+      <p>Model {data.model}</p>
+      <p>Skills {data.skills.join(" · ") || "No skills"}</p>
+      <p>Tools {data.tools.join(" · ") || "No confirmed tools"}</p>
       <p>{data.stages.length ? data.stages.join(" · ") : "Support"}</p>
-      <p>{data.kinds.join(" · ") || "No V-model kinds"}</p>
       {data.work.length ? (
         <ul className="chart-work-list">
           {data.work.map((row) => (
@@ -304,10 +346,18 @@ function AgentDrawer({ data, onEdit }: { data: AgentNodeData; onEdit: (engineerI
       ) : (
         <p>Idle</p>
       )}
+      <ContractBlock label="Org" text={data.instructionsOrg} />
+      <ContractBlock label="Org custom" text={data.instructionsOrgCustom} />
+      <ContractBlock label="Project" text={data.instructionsProj} />
+      <ContractBlock label="Team" text={data.instructionsTeam} />
+      <section className="id-contract">
+        <h3>Known expertise</h3>
+        <p>{data.instructionsExpertise.trim() || "No known expertise"}</p>
+      </section>
       <button type="button" className="secondary" onClick={() => onEdit(data.engineerId)}>
         Edit engineer
       </button>
-    </>
+    </div>
   );
 }
 
@@ -315,6 +365,7 @@ function StageDrawer({ data }: { data: StageNodeData }) {
   return (
     <>
       <p className="team-agent-name">{data.process}</p>
+      <p>{data.nodeClass}</p>
       <p>{data.title}</p>
       <p>{data.owners.join(" · ")}</p>
       {data.work.length ? (
@@ -334,6 +385,7 @@ function DutyDrawer({ data }: { data: DutyNodeData }) {
   return (
     <>
       <p className="team-agent-name">{data.label}</p>
+      <p>{data.nodeClass}</p>
       <p>{data.detail}</p>
       {data.work.length ? (
         <ul className="chart-work-list">

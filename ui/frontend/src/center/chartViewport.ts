@@ -24,13 +24,15 @@ export function viewportForCenter(opts: {
   paneWidth: number;
   paneHeight: number;
   insetRight: number;
+  insetBottom?: number;
   point: FlowPoint;
   zoom: number;
 }): Viewport {
   const visibleWidth = Math.max(1, opts.paneWidth - opts.insetRight);
+  const visibleHeight = Math.max(1, opts.paneHeight - (opts.insetBottom || 0));
   return {
     x: visibleWidth / 2 - opts.point.x * opts.zoom,
-    y: opts.paneHeight / 2 - opts.point.y * opts.zoom,
+    y: visibleHeight / 2 - opts.point.y * opts.zoom,
     zoom: opts.zoom,
   };
 }
@@ -78,6 +80,14 @@ export function drawerInset(shell: ParentNode | null): number {
   return drawer instanceof HTMLElement ? drawer.offsetWidth : 0;
 }
 
+export function dialogueInset(shell: HTMLElement | null): number {
+  const dialogue = document.querySelector(".rpg-dialogue");
+  const pane = shell?.querySelector(".react-flow");
+  if (!(dialogue instanceof HTMLElement) || !(pane instanceof HTMLElement)) return 0;
+  const overlap = pane.getBoundingClientRect().bottom - dialogue.getBoundingClientRect().top;
+  return overlap > 0 ? overlap : 0;
+}
+
 export function centerInView(flow: ChartFlow, shell: HTMLElement | null, point: FlowPoint): void {
   const pane = shell?.querySelector(".react-flow");
   if (!(pane instanceof HTMLElement)) return;
@@ -85,6 +95,7 @@ export function centerInView(flow: ChartFlow, shell: HTMLElement | null, point: 
     paneWidth: pane.clientWidth,
     paneHeight: pane.clientHeight,
     insetRight: drawerInset(shell),
+    insetBottom: dialogueInset(shell),
     point,
     zoom: flow.getViewport().zoom,
   });

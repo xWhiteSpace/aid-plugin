@@ -3,11 +3,12 @@ import type { Engineer } from "../types";
 
 type Mode = "hire" | "edit" | "delete";
 
-type InstructionKey = "instructionsOrg" | "instructionsProj" | "instructionsTeam" | "instructionsExpertise";
+type InstructionKey = "instructionsOrg" | "instructionsOrgCustom" | "instructionsProj" | "instructionsTeam" | "instructionsExpertise";
 
 const INSTRUCTION_FIELDS: Array<{ key: InstructionKey; label: string }> = [
   { key: "instructionsOrg", label: "Org" },
-  { key: "instructionsProj", label: "Proj" },
+  { key: "instructionsOrgCustom", label: "Org custom" },
+  { key: "instructionsProj", label: "Project" },
   { key: "instructionsTeam", label: "Team" },
   { key: "instructionsExpertise", label: "Known expertise" },
 ];
@@ -22,9 +23,11 @@ type Props = {
     name: string;
     description: string;
     instructionsOrg: string;
+    instructionsOrgCustom: string;
     instructionsProj: string;
     instructionsTeam: string;
     instructionsExpertise: string;
+    model: string;
   }) => Promise<void>;
   onEdit: (id: string, payload: Partial<Engineer>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -33,6 +36,7 @@ type Props = {
 function emptyInstructions() {
   return {
     instructionsOrg: "",
+    instructionsOrgCustom: "",
     instructionsProj: "",
     instructionsTeam: "",
     instructionsExpertise: "",
@@ -44,6 +48,7 @@ export function EngineerDialog({ mode, engineers, focusId, onClose, onHire, onEd
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [fields, setFields] = useState(emptyInstructions);
+  const [model, setModel] = useState("inherit-parent");
   const [target, setTarget] = useState(engineers[0]?.id || "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -56,6 +61,7 @@ export function EngineerDialog({ mode, engineers, focusId, onClose, onHire, onEd
       setName("");
       setDescription("");
       setFields(emptyInstructions());
+      setModel("inherit-parent");
       return;
     }
     const pool = mode === "delete" ? engineers.filter((e) => e.source === "hired") : engineers;
@@ -71,10 +77,12 @@ export function EngineerDialog({ mode, engineers, focusId, onClose, onHire, onEd
     setDescription(current.description);
     setFields({
       instructionsOrg: current.instructionsOrg || "",
+      instructionsOrgCustom: current.instructionsOrgCustom || "",
       instructionsProj: current.instructionsProj || "",
       instructionsTeam: current.instructionsTeam || "",
       instructionsExpertise: current.instructionsExpertise || current.instructions || "",
     });
+    setModel(current.model || "inherit-parent");
   }, [mode, engineers, target]);
 
   useEffect(() => {
@@ -102,9 +110,10 @@ export function EngineerDialog({ mode, engineers, focusId, onClose, onHire, onEd
           name: name.trim(),
           description,
           ...fields,
+          model,
         });
       } else if (mode === "edit") {
-        await onEdit(target, { name, description, ...fields });
+        await onEdit(target, { name, description, model, ...fields });
       } else {
         await onDelete(target);
       }
@@ -158,6 +167,10 @@ export function EngineerDialog({ mode, engineers, focusId, onClose, onHire, onEd
           <div className="field">
             <label htmlFor="eng-desc">Description</label>
             <input id="eng-desc" value={description} onChange={(e) => setDescription(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="eng-model">Model</label>
+            <input id="eng-model" value={model} onChange={(e) => setModel(e.target.value)} />
           </div>
           {INSTRUCTION_FIELDS.map((field) => (
             <div className="field" key={field.key}>

@@ -30,11 +30,16 @@ class HireBody(BaseModel):
     description: str = ""
     instructions: str = ""
     instructionsOrg: str = ""
+    instructionsOrgCustom: str = ""
     instructionsProj: str = ""
     instructionsTeam: str = ""
     instructionsExpertise: str = ""
     kinds: list[str] = Field(default_factory=list)
     cloneOf: str | None = None
+    model: str = "inherit-parent"
+    picture: str = ""
+    createdBy: str = ""
+    skills: list[str] = Field(default_factory=list)
 
 
 class EditBody(BaseModel):
@@ -42,10 +47,14 @@ class EditBody(BaseModel):
     description: str | None = None
     instructions: str | None = None
     instructionsOrg: str | None = None
+    instructionsOrgCustom: str | None = None
     instructionsProj: str | None = None
     instructionsTeam: str | None = None
     instructionsExpertise: str | None = None
     kinds: list[str] | None = None
+    model: str | None = None
+    picture: str | None = None
+    skills: list[str] | None = None
 
 
 class ChatBody(BaseModel):

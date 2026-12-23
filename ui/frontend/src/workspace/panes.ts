@@ -31,7 +31,6 @@ export const PANE_TITLES = {
   preview: "Preview",
   hierarchy: "Hierarchy",
   team: "AI Team",
-  chat: "Chat",
 } as const;
 
 export type PaneId = keyof typeof PANE_TITLES;
@@ -40,7 +39,7 @@ export type PaneTabData = { pane: PaneId };
 
 const CENTER_PANES: PaneId[] = ["projects", "issues", "repository", "preview", "hierarchy", "team"];
 
-export const WORKSPACE_STORAGE_KEY = "aid-ui-workspace-v4";
+export const WORKSPACE_STORAGE_KEY = "aid-ui-workspace-v5";
 
 export function isPaneId(value: string): value is PaneId {
   return Object.prototype.hasOwnProperty.call(PANE_TITLES, value);
@@ -70,20 +69,11 @@ export function defaultWorkspaceModel(narrow: boolean): WorkspaceModelInput<Pane
         {
           type: "tabset",
           id: "tabset-center",
-          ...(narrow ? {} : { size: "80%" }),
+          ...(narrow ? {} : { size: "90%" }),
           minWidth: "280px",
           minHeight: "200px",
           selectedId: "projects",
           tabs: CENTER_PANES.map(paneTab),
-        },
-        {
-          type: "tabset",
-          id: "tabset-chat",
-          size: narrow ? "400px" : "10%",
-          minWidth: "160px",
-          minHeight: "280px",
-          selectedId: "chat",
-          tabs: [paneTab("chat")],
         },
       ],
     },

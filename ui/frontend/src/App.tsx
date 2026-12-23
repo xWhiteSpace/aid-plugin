@@ -14,6 +14,7 @@ import type {
   StatusPayload,
   VKind,
 } from "./types";
+import { ChatRail } from "./layout/ChatRail";
 import { AidWorkspace, type WorkspaceHandle } from "./workspace/AidWorkspace";
 import type { PaneId } from "./workspace/panes";
 import { ShellProvider, type ShellState } from "./workspace/shell";
@@ -21,7 +22,7 @@ import type { FlowCommand } from "./center/chartActions";
 
 function paneForCommand(id: RibbonCommand): PaneId | null {
   if (id === "explorer") return "github";
-  if (id === "chat" || id === "plan") return "chat";
+  if (id === "chat" || id === "plan") return null;
   if (id === "hire" || id === "edit" || id === "delete") return "team";
   if (id === "zoomIn" || id === "zoomOut" || id === "fitView" || id === "lock") return null;
   return id;
@@ -53,6 +54,7 @@ export function App() {
   const [pendingCite, setPendingCite] = useState<ChatTag | null>(null);
   const [flowCommand, setFlowCommand] = useState<FlowCommand | null>(null);
   const [flowTick, setFlowTick] = useState(0);
+  const [chatTick, setChatTick] = useState(0);
   const [interactive, setInteractive] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -147,8 +149,12 @@ export function App() {
 
   function onCommand(id: RibbonCommand) {
     setCommand(id);
-    if (id === "chat") setMode("chat");
-    if (id === "plan") setMode("plan");
+    if (id === "chat" || id === "plan") {
+      setMode(id);
+      setCommand(id);
+      setChatTick((tick) => tick + 1);
+      return;
+    }
     if (id === "hire" || id === "edit" || id === "delete") {
       dialogOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setDialog(id);
@@ -172,10 +178,6 @@ export function App() {
   function onPaneFocused(pane: PaneId) {
     if (pane === "github") {
       setCommand("explorer");
-      return;
-    }
-    if (pane === "chat") {
-      setCommand((current) => (current === "plan" ? "plan" : "chat"));
       return;
     }
     setCommand(pane);
@@ -323,8 +325,7 @@ export function App() {
     },
     onInsertIssue: (issue) => {
       setPendingRef(issue);
-      setCommand((current) => (current === "plan" ? "plan" : "chat"));
-      focus("chat");
+      setChatTick((tick) => tick + 1);
     },
     onOpenIssue: (num) => {
       setSelectedIssue(num);
@@ -338,7 +339,7 @@ export function App() {
     onPendingRefUsed: () => setPendingRef(null),
     onTagCite: (label) => {
       setPendingCite({ id: `node-${label}-${Date.now()}`, kind: "node", label });
-      focus("chat");
+      setChatTick((tick) => tick + 1);
     },
     onPendingCiteUsed: () => setPendingCite(null),
     onSelectNode: setSelectedNode,
@@ -362,7 +363,7 @@ export function App() {
       dialogOpener.current?.focus();
     },
     onHireSubmit: async (payload) => {
-      await api.hire(payload);
+      await api.hire({ ...payload, createdBy: user?.login || user?.name || "person" });
       await refreshEngineers();
     },
     onEditSubmit: async (id, payload) => {
@@ -387,6 +388,20 @@ export function App() {
       <ShellProvider value={shell}>
         <AidWorkspace ref={workspaceRef} onPaneFocused={onPaneFocused} />
       </ShellProvider>
+      <ChatRail
+        mode={mode}
+        onMode={(next) => {
+          setMode(next);
+          setCommand(next);
+        }}
+        engineers={engineers}
+        issues={issues}
+        pendingRef={pendingRef}
+        pendingCite={pendingCite}
+        onPendingRefUsed={() => setPendingRef(null)}
+        onPendingCiteUsed={() => setPendingCite(null)}
+        focusTick={chatTick}
+      />
       <footer className="status" role="status">
         <span>
           <b>A.I.D</b> {status?.version}

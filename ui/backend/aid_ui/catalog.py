@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from aid_ui import VMODEL_KINDS
 from aid_ui.paths import agents_dir, engineers_dir
+from aid_ui.profile import enrich_engineer
 
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n?(.*)\Z", re.S)
 KIND_HINTS = {
@@ -46,6 +48,7 @@ def parse_agent_markdown(text: str, source_id: str = "") -> dict[str, Any]:
             "description": "",
             "instructions": body,
             "instructionsOrg": "",
+            "instructionsOrgCustom": "",
             "instructionsProj": "",
             "instructionsTeam": "",
             "instructionsExpertise": body,
@@ -64,6 +67,7 @@ def parse_agent_markdown(text: str, source_id: str = "") -> dict[str, Any]:
         "description": description,
         "instructions": body,
         "instructionsOrg": "",
+        "instructionsOrgCustom": "",
         "instructionsProj": "",
         "instructionsTeam": "",
         "instructionsExpertise": body,
@@ -75,10 +79,15 @@ def parse_agent_markdown(text: str, source_id: str = "") -> dict[str, Any]:
 
 INSTRUCTION_FIELDS = (
     ("instructionsOrg", "Organization"),
+    ("instructionsOrgCustom", "Organization custom"),
     ("instructionsProj", "Project"),
     ("instructionsTeam", "Team"),
     ("instructionsExpertise", "Expertise"),
 )
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 def joined_instructions(rec: dict[str, Any]) -> str:
@@ -167,7 +176,7 @@ def list_engineers(
     for agent_id, overlay in overlays.items():
         if agent_id in by_id:
             merged = dict(by_id[agent_id])
-            for key in ("name", "description", "instructions", "instructionsOrg", "instructionsProj", "instructionsTeam", "instructionsExpertise", "kinds"):
+            for key in ("name", "description", "instructions", "instructionsOrg", "instructionsOrgCustom", "instructionsProj", "instructionsTeam", "instructionsExpertise", "kinds", "model", "picture", "skills", "createdBy"):
                 if key in overlay and overlay[key] is not None:
                     merged[key] = overlay[key]
             if merged.get("kinds"):
@@ -175,7 +184,7 @@ def list_engineers(
             by_id[agent_id] = merged
     for hired in load_hired_engineers(hired_root):
         by_id[hired["id"]] = hired
-    return sorted(by_id.values(), key=lambda r: r["id"])
+    return sorted((enrich_engineer(row) for row in by_id.values()), key=lambda r: r["id"])
 
 
 def get_engineer(agent_id: str) -> dict[str, Any] | None:
@@ -210,13 +219,20 @@ def hire_engineer(payload: dict[str, Any]) -> dict[str, Any]:
         "source": "hired",
         "readonly": False,
         "cloneOf": payload.get("cloneOf") or None,
+        "model": str(payload.get("model") or "inherit-parent").strip() or "inherit-parent",
+        "picture": str(payload.get("picture") or "").strip(),
+        "createdBy": str(payload.get("createdBy") or "person").strip() or "person",
+        "createdAt": _now(),
+        "updatedAt": _now(),
     }
+    if isinstance(payload.get("skills"), list):
+        rec["skills"] = [str(item).strip() for item in payload["skills"] if str(item).strip()]
     root = engineers_dir()
     root.mkdir(parents=True, exist_ok=True)
     path = root / ("%s.json" % agent_id)
     rec["file"] = str(path)
     path.write_text(json.dumps(rec, indent=2) + "\n", encoding="utf-8")
-    return rec
+    return enrich_engineer(rec)
 
 
 def edit_engineer(agent_id: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -233,7 +249,14 @@ def edit_engineer(agent_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         "instructions": joined_instructions(fields),
         **fields,
         "kinds": kinds if kinds is not None else current.get("kinds") or [],
+        "updatedAt": _now(),
     }
+    if payload.get("model") is not None:
+        patch["model"] = str(payload.get("model") or "").strip() or current.get("model") or "inherit-parent"
+    if payload.get("picture") is not None:
+        patch["picture"] = str(payload.get("picture") or "").strip()
+    if isinstance(payload.get("skills"), list):
+        patch["skills"] = [str(item).strip() for item in payload["skills"] if str(item).strip()]
     root = engineers_dir()
     root.mkdir(parents=True, exist_ok=True)
     if current.get("source") == "hired":
@@ -245,12 +268,12 @@ def edit_engineer(agent_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         path = Path(current.get("file") or (root / ("%s.json" % agent_id)))
         merged["file"] = str(path)
         path.write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
-        return merged
+        return enrich_engineer(merged)
     path = root / ("%s.overlay.json" % agent_id)
     path.write_text(json.dumps(patch, indent=2) + "\n", encoding="utf-8")
     updated = dict(current)
     updated.update(patch)
-    return updated
+    return enrich_engineer(updated)
 
 
 def delete_engineer(agent_id: str) -> None:

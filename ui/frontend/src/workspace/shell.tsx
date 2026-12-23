@@ -58,9 +58,11 @@ export type ShellState = {
     name: string;
     description: string;
     instructionsOrg: string;
+    instructionsOrgCustom: string;
     instructionsProj: string;
     instructionsTeam: string;
     instructionsExpertise: string;
+    model: string;
   }) => Promise<void>;
   onEditSubmit: (id: string, payload: Partial<Engineer>) => Promise<void>;
   onDeleteSubmit: (id: string) => Promise<void>;

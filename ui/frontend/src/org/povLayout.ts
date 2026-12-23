@@ -17,8 +17,8 @@ import {
 
 export type ChartPov = "ai" | "responsibility" | "stage";
 
-export const AGENT_W = 260;
-export const AGENT_H = 132;
+export const AGENT_W = 292;
+export const AGENT_H = 214;
 export const STAGE_W = 228;
 export const STAGE_H = 92;
 export const DUTY_W = 210;
@@ -35,6 +35,19 @@ export type AgentNodeData = {
   source: Engineer["source"];
   work: LiveWork[];
   working: boolean;
+  nodeClass: "AI Agent";
+  idNumber: string;
+  picture: string;
+  createdBy: string;
+  updatedAt: string;
+  skills: string[];
+  tools: string[];
+  model: string;
+  instructionsOrg: string;
+  instructionsOrgCustom: string;
+  instructionsProj: string;
+  instructionsTeam: string;
+  instructionsExpertise: string;
 };
 
 export type StageNodeData = {
@@ -43,6 +56,7 @@ export type StageNodeData = {
   owners: string[];
   work: LiveWork[];
   working: boolean;
+  nodeClass: "Stage";
 };
 
 export type DutyNodeData = {
@@ -50,6 +64,7 @@ export type DutyNodeData = {
   detail: string;
   work: LiveWork[];
   working: boolean;
+  nodeClass: "Duty";
 };
 
 export type RootNodeData = { label: string };
@@ -82,6 +97,19 @@ function agentData(engineer: Engineer, work: LiveWork[]): AgentNodeData {
     source: engineer.source,
     work: mine,
     working: mine.length > 0,
+    nodeClass: "AI Agent",
+    idNumber: engineer.idNumber || engineer.id,
+    picture: engineer.picture || "",
+    createdBy: engineer.createdBy || (engineer.source === "hired" ? "person" : "A.I.D plugin"),
+    updatedAt: engineer.updatedAt || "",
+    skills: engineer.skills?.length ? engineer.skills : (engineer.description ? [engineer.description] : []),
+    tools: engineer.tools || [],
+    model: engineer.model || "inherit-parent",
+    instructionsOrg: engineer.instructionsOrg || "",
+    instructionsOrgCustom: engineer.instructionsOrgCustom || "",
+    instructionsProj: engineer.instructionsProj || "",
+    instructionsTeam: engineer.instructionsTeam || "",
+    instructionsExpertise: engineer.instructionsExpertise || engineer.instructions || "",
   };
 }
 
@@ -167,7 +195,7 @@ export function povToFlow(
           id: duty.id,
           type: "povDuty",
           position: { x, y },
-          data: { label: duty.label, detail: duty.detail, work: dutyWork, working: dutyWork.length > 0 },
+          data: { label: duty.label, detail: duty.detail, work: dutyWork, working: dutyWork.length > 0, nodeClass: "Duty" },
           style: { width: DUTY_W, height: DUTY_H },
         });
         edges.push(edge(rootId, duty.id, dutyWork.length > 0));
@@ -216,6 +244,7 @@ export function povToFlow(
         owners: PROCESS_OWNERS[process],
         work: stageWork,
         working: stageWork.length > 0,
+        nodeClass: "Stage",
       },
       style: { width: STAGE_W, height: STAGE_H },
     });

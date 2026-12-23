@@ -54,6 +54,14 @@ type Props = {
   pendingCite?: ChatTag | null;
   onPendingRefUsed?: () => void;
   onPendingCiteUsed?: () => void;
+  focusTick?: number;
+};
+
+const OPENING: ChatMessage = {
+  id: "aid-open",
+  role: "assistant",
+  speaker: "A.I.D",
+  content: "I am A.I.D. Tag a card or drop a file, then tell me what to do.",
 };
 
 export function ChatRail({
@@ -65,12 +73,14 @@ export function ChatRail({
   pendingCite,
   onPendingRefUsed,
   onPendingCiteUsed,
+  focusTick = 0,
 }: Props) {
-  const [agentId, setAgentId] = useState(engineers[0]?.id || "req-guardian");
+  const [agentId, setAgentId] = useState("aid");
   const [model, setModel] = useState("default");
   const [draft, setDraft] = useState("");
   const [tags, setTags] = useState<ChatTag[]>([]);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([OPENING]);
+  const [line, setLine] = useState(0);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [drop, setDrop] = useState(false);
@@ -84,19 +94,31 @@ export function ChatRail({
     box.current?.focus();
   }, []);
 
+  const speakers = [{ id: "aid", name: "A.I.D", model: "inherit-parent" }, ...engineers];
+
   useEffect(() => {
-    if (engineers.length && !engineers.some((e) => e.id === agentId)) {
-      setAgentId(engineers[0].id);
+    if (agentId !== "aid" && engineers.length && !engineers.some((e) => e.id === agentId)) {
+      setAgentId("aid");
     }
   }, [engineers, agentId]);
 
   useEffect(() => {
-    const thread = live.current;
-    if (!thread) return;
-    const last = thread.lastElementChild;
-    if (last instanceof HTMLElement) last.scrollIntoView({ block: "start" });
-    else thread.scrollTo({ top: thread.scrollHeight });
-  }, [messages, sending]);
+    if (agentId === "aid") {
+      setModel("inherit-parent");
+      return;
+    }
+    const chosen = engineers.find((item) => item.id === agentId);
+    if (chosen?.model) setModel(chosen.model);
+  }, [agentId, engineers]);
+
+  useEffect(() => {
+    if (!focusTick) return;
+    box.current?.focus();
+  }, [focusTick]);
+
+  useEffect(() => {
+    setLine(Math.max(0, messages.length - 1));
+  }, [messages.length]);
 
   useEffect(() => {
     if (!pendingRef) return;
@@ -130,7 +152,7 @@ export function ChatRail({
         .filter((issue) => text.includes(`#${issue.number}`))
         .map((issue) => ({ number: issue.number, title: issue.title, kind: issue.kind })),
     ];
-    const userMsg: ChatMessage = { id: `u-${Date.now()}`, role: "user", content: text, tags };
+    const userMsg: ChatMessage = { id: `u-${Date.now()}`, role: "user", speaker: "You", content: text, tags };
     setMessages((m) => [...m, userMsg]);
     setDraft("");
     setTags([]);
@@ -144,9 +166,10 @@ export function ChatRail({
         model: model === "default" ? undefined : model,
         issueRefs: refs,
       });
+      const speaker = speakers.find((item) => item.id === agentId)?.name || "A.I.D";
       setMessages((m) => [
         ...m,
-        { id: `a-${Date.now()}`, role: "assistant", content: res.content, adapter: res.adapter },
+        { id: `a-${Date.now()}`, role: "assistant", speaker, content: res.content, adapter: res.adapter },
       ]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Chat failed");
@@ -200,26 +223,31 @@ export function ChatRail({
     window.speechSynthesis.speak(new SpeechSynthesisUtterance(last.content));
   }
 
+  const current = messages[Math.min(line, messages.length - 1)] || OPENING;
+
   return (
-    <aside className="rail" aria-label="Cursor chat">
-      <div className="thread" aria-live="polite" ref={live}>
-        {messages.length === 0 ? (
-          <p className="pane-empty">Ask a question. Tag a node or drop a file here.</p>
-        ) : (
-          messages.map((msg) => (
-            <div key={msg.id} className={`bubble ${msg.role}`}>
-              {msg.tags?.length ? (
-                <div className="composer-tags">
-                  {msg.tags.map((tag) => (
-                    <TagChip key={tag.id} tag={tag} />
-                  ))}
-                </div>
-              ) : null}
-              {msg.content}
+    <aside className="rpg-dialogue" aria-label="A.I.D dialogue">
+      <div className="rpg-stage" aria-live="polite" ref={live}>
+        <div className="rpg-portrait" aria-hidden="true">{(current.speaker || "A.I.D").slice(0, 2).toUpperCase()}</div>
+        <div className="rpg-line">
+          <div className="rpg-speaker">{current.speaker || (current.role === "user" ? "You" : "A.I.D")}</div>
+          {current.tags?.length ? (
+            <div className="composer-tags">
+              {current.tags.map((tag) => (
+                <TagChip key={tag.id} tag={tag} />
+              ))}
             </div>
-          ))
-        )}
-        {sending ? <p className="pane-loading">Sending</p> : null}
+          ) : null}
+          <p>{sending && line === messages.length - 1 ? "…" : current.content}</p>
+        </div>
+        <div className="rpg-steps">
+          <button type="button" className="composer-icon" aria-label="Previous line" disabled={line <= 0} onClick={() => setLine((value) => Math.max(0, value - 1))}>
+            ‹
+          </button>
+          <button type="button" className="composer-icon" aria-label="Next line" disabled={line >= messages.length - 1} onClick={() => setLine((value) => Math.min(messages.length - 1, value + 1))}>
+            ›
+          </button>
+        </div>
       </div>
       {error ? (
         <div className="banner" role="alert">
@@ -289,6 +317,8 @@ export function ChatRail({
             <span className="sr-only">Model</span>
             <select id="model" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Model">
               <option value="default">Default</option>
+              <option value="inherit-parent">inherit-parent</option>
+              <option value="grok-4.6-fast">grok-4.6-fast</option>
               <option value="openai:gpt-4o-mini">openai:gpt-4o-mini</option>
               <option value="ollama:llama3">ollama:llama3</option>
             </select>
@@ -297,7 +327,7 @@ export function ChatRail({
             <span className="composer-pick-icon" aria-hidden="true">{icons.team}</span>
             <span className="sr-only">Agent</span>
             <select id="agent" value={agentId} onChange={(e) => setAgentId(e.target.value)} aria-label="Agent">
-              {engineers.map((eng) => (
+              {speakers.map((eng) => (
                 <option key={eng.id} value={eng.id}>
                   {eng.name}
                 </option>
@@ -321,7 +351,7 @@ export function ChatRail({
             aria-label="Speak"
             title="Speak"
             onClick={speakLast}
-            disabled={!messages.length}
+            disabled={messages.length < 2}
           >
             {icons.speak}
           </button>

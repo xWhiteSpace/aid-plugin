@@ -35,6 +35,7 @@ export type Engineer = {
   description: string;
   instructions: string;
   instructionsOrg?: string;
+  instructionsOrgCustom?: string;
   instructionsProj?: string;
   instructionsTeam?: string;
   instructionsExpertise?: string;
@@ -42,6 +43,15 @@ export type Engineer = {
   source: "plugin" | "hired";
   readonly?: boolean;
   cloneOf?: string | null;
+  nodeClass?: "AI Agent";
+  idNumber?: string;
+  picture?: string;
+  createdBy?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  skills?: string[];
+  tools?: string[];
+  model?: string;
 };
 
 export type Issue = {
@@ -159,4 +169,5 @@ export type ChatMessage = {
   content: string;
   tags?: ChatTag[];
   adapter?: string;
+  speaker?: string;
 };

@@ -135,8 +135,11 @@ def complete_chat(
     prompt = build_prompt(message, mode, refs, engineer)
     adapter = chat_adapter()
     text = None
+    chosen = model or str(engineer.get("model") or "").strip() or None
+    if chosen == "inherit-parent":
+        chosen = model_spec() or None
     if adapter == "cursor-sdk":
-        text = run_cursor_sdk(prompt, model)
+        text = run_cursor_sdk(prompt, chosen)
     elif adapter == "agno":
         text = run_agno(engineer, prompt)
     if not text:
