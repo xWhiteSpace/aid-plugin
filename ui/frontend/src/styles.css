@@ -1748,10 +1748,12 @@ body:has(.rpg-dock.is-open) .chart-pov {
 }
 .rpg-hotzone {
   position: absolute;
-  left: 0;
-  right: 0;
+  left: 50%;
+  right: auto;
   bottom: 0;
+  width: min(720px, calc(100% - 640px));
   height: 56px;
+  transform: translateX(-50%);
   pointer-events: auto;
   border: 0;
   padding: 0;
