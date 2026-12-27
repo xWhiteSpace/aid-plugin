@@ -4,9 +4,11 @@ import os
 import tempfile
 import unittest
 
+from unittest.mock import patch
+
 from fastapi.testclient import TestClient
 
-from aid_ui.github import GitHubClient, demo_issues
+from aid_ui.github import GitHubClient, demo_issues, github_token, save_github_token, stored_github_token
 from aid_ui.runtime import stub_reply
 from aid_ui.server import create_base_app
 
@@ -161,6 +163,20 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(body["createdBy"], "WhiteSpace")
         self.assertEqual(body["source"], "hired")
         self.assertIn("Org rule", body["instructions"])
+
+    def test_rotated_cli_token_replaces_saved_installation_token(self):
+        os.environ.pop("AID_GITHUB_STUB", None)
+        save_github_token("ghs_old")
+        with patch("aid_ui.github.github_cli_token", return_value="ghs_new"):
+            self.assertEqual(github_token(), "ghs_new")
+        self.assertEqual(stored_github_token(), "ghs_new")
+
+    def test_saved_personal_token_stays_when_cli_token_differs(self):
+        os.environ.pop("AID_GITHUB_STUB", None)
+        save_github_token("ghp_personal")
+        with patch("aid_ui.github.github_cli_token", return_value="ghs_new"):
+            self.assertEqual(github_token(), "ghp_personal")
+        self.assertEqual(stored_github_token(), "ghp_personal")
 
     def test_stub_helpers(self):
         self.assertFalse(GitHubClient(token="").live)

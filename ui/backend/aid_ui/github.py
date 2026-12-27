@@ -67,18 +67,7 @@ def github_client_id() -> str:
     return ""
 
 
-def github_token() -> str:
-    if (os.environ.get("AID_GITHUB_STUB") or "").strip() in ("1", "true", "yes"):
-        return ""
-    if github_signed_out():
-        return ""
-    stored = stored_github_token()
-    if stored:
-        return stored
-    for key in ("AID_GITHUB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN"):
-        value = (os.environ.get(key) or "").strip()
-        if value:
-            return value
+def github_cli_token() -> str:
     try:
         out = subprocess.check_output(
             ["gh", "auth", "token"],
@@ -89,6 +78,27 @@ def github_token() -> str:
         return (out or "").strip()
     except (OSError, subprocess.SubprocessError):
         return ""
+
+
+def github_token() -> str:
+    if (os.environ.get("AID_GITHUB_STUB") or "").strip() in ("1", "true", "yes"):
+        return ""
+    if github_signed_out():
+        return ""
+    stored = stored_github_token()
+    if stored:
+        # Sign-in can save a GitHub CLI installation token. Those rotate, and the saved copy then gets 401.
+        if stored.startswith("ghs_"):
+            fresh = github_cli_token()
+            if fresh and fresh != stored:
+                save_github_token(fresh)
+                return fresh
+        return stored
+    for key in ("AID_GITHUB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN"):
+        value = (os.environ.get(key) or "").strip()
+        if value:
+            return value
+    return github_cli_token()
 
 
 def default_repo() -> tuple[str, str]:
