@@ -810,25 +810,6 @@ input[type="file"]::file-selector-button {
   line-height: 16px;
 }
 .id-card-full .id-portrait { width: 64px; height: 64px; flex-basis: 64px; }
-@media (prefers-reduced-motion: no-preference) {
-  .team-agent .id-card-motion { animation: id-idle 2.8s ease-in-out infinite; }
-  .team-agent.working .id-card-motion { animation: id-work 1.1s ease-in-out infinite; }
-  .team-agent.selected .id-card-motion {
-    animation: id-select 280ms ease-out forwards;
-  }
-}
-@keyframes id-idle {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-5px); }
-}
-@keyframes id-work {
-  0%, 100% { transform: translateY(0); box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.35); }
-  50% { transform: translateY(-3px); box-shadow: 0 0 16px rgba(0, 229, 255, 0.75); }
-}
-@keyframes id-select {
-  from { transform: translateY(0) scale(1); }
-  to { transform: translateY(-8px) scale(1.04); }
-}
 .team-stage, .team-duty {
   width: 228px;
   min-height: 92px;
