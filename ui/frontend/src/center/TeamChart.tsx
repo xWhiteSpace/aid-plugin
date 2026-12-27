@@ -250,7 +250,8 @@ function ChartCanvas({
         nodesDraggable={interactive}
         nodesConnectable={false}
         elementsSelectable={interactive}
-        panOnScroll
+        panOnDrag
+        zoomOnScroll
       >
         <Background color="rgba(168, 206, 255, 0.32)" />
         <Controls />
