@@ -123,7 +123,7 @@ For frontend hot reload, keep `python3 ui/run.py` running and start the Vite dev
 cd ui/frontend && npm run dev
 ```
 
-Open http://127.0.0.1:5173/ or http://localhost:5173/. The dev server proxies `/api` to port 7777, so a browser refresh picks up frontend edits without restarting the backend.
+Open http://127.0.0.1:5173/ or http://localhost:5173/. Vite updates the open page when frontend source changes. The dev server proxies `/api` to port 7777.
 
 | Layer | Live when | Otherwise |
 |---|---|---|
