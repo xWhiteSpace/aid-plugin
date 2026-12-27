@@ -9,7 +9,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from aid_ui.github import GitHubClient, demo_issues, github_token, save_github_token, stored_github_token
-from aid_ui.runtime import stub_reply
+from aid_ui.runtime import chat_adapter, complete_chat, stub_reply
 from aid_ui.server import create_base_app
 
 
@@ -23,6 +23,7 @@ class ApiTests(unittest.TestCase):
         os.environ.pop("AID_GITHUB_TOKEN", None)
         os.environ.pop("AID_CURSOR_SDK_URL", None)
         os.environ.pop("AID_MODEL", None)
+        os.environ.pop("CURSOR_API_KEY", None)
         self.client = TestClient(create_base_app())
 
     def tearDown(self):
@@ -41,6 +42,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(body["jointjsPlus"], False)
         self.assertEqual(body["controlPlanePro"], False)
         self.assertEqual(body["chat"], "stub")
+        self.assertFalse(body["cursorSignedIn"])
         self.assertIn("USR", body["kinds"])
 
     def test_engineers_and_a2a_card(self):
@@ -100,6 +102,9 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(chat.status_code, 200)
         self.assertEqual(chat.json()["adapter"], "stub")
         self.assertIn("#1", chat.json()["content"])
+        self.assertIn("Cursor API key", chat.json()["content"])
+        self.assertNotIn("Agno", chat.json()["content"])
+        self.assertNotIn("AID_MODEL", chat.json()["content"])
         rpc = self.client.post("/a2a/agents/slice-bot", json={
             "jsonrpc": "2.0",
             "id": "9",
@@ -184,6 +189,56 @@ class ApiTests(unittest.TestCase):
         text = stub_reply("hello", "chat", [{"number": 2}], {"name": "Adept", "id": "adept"})
         self.assertIn("Adept", text)
         self.assertIn("#2", text)
+        self.assertIn("Cursor API key", text)
+        self.assertNotIn("Agno", text)
+        self.assertNotIn("AID_MODEL", text)
+
+    def test_chat_adapter_ignores_agno_model(self):
+        os.environ["AID_MODEL"] = "openai:gpt-4o-mini"
+        self.assertEqual(chat_adapter(), "stub")
+        os.environ.pop("AID_MODEL", None)
+
+    def test_models_signed_out_without_key(self):
+        payload = self.client.get("/api/models")
+        self.assertEqual(payload.status_code, 200)
+        self.assertEqual(payload.json(), {"signedIn": False, "models": []})
+
+    def test_models_lists_account_catalog_when_key_present(self):
+        os.environ["CURSOR_API_KEY"] = "test-key"
+        fake = type("Model", (), {"id": "composer-2.5", "display_name": "Composer 2.5"})()
+        with patch("cursor_sdk.Cursor.models.list", return_value=[fake]):
+            payload = self.client.get("/api/models")
+        self.assertEqual(payload.status_code, 200)
+        self.assertTrue(payload.json()["signedIn"])
+        self.assertEqual(payload.json()["models"], [{"id": "composer-2.5", "name": "Composer 2.5"}])
+        status = self.client.get("/api/status").json()
+        self.assertEqual(status["chat"], "cursor-sdk")
+        self.assertTrue(status["cursorSignedIn"])
+
+    def test_chat_uses_cursor_sdk_when_key_present(self):
+        os.environ["CURSOR_API_KEY"] = "test-key"
+        result = type("Run", (), {"result": "Hello from Cursor", "status": "finished", "error_message": None})()
+        with patch("cursor_sdk.Agent.prompt", return_value=result) as prompt:
+            chat = self.client.post("/api/chat", json={
+                "message": "hi",
+                "mode": "chat",
+                "agentId": "adept",
+                "model": "composer-2.5",
+            })
+        self.assertEqual(chat.status_code, 200)
+        self.assertEqual(chat.json()["adapter"], "cursor-sdk")
+        self.assertEqual(chat.json()["content"], "Hello from Cursor")
+        options = prompt.call_args.args[1]
+        self.assertEqual(options.model, "composer-2.5")
+        self.assertEqual(list(options.tools), [])
+
+    def test_default_model_omits_cursor_model(self):
+        os.environ["CURSOR_API_KEY"] = "test-key"
+        result = type("Run", (), {"result": "Default model reply", "status": "finished", "error_message": None})()
+        with patch("cursor_sdk.Agent.prompt", return_value=result) as prompt:
+            reply = complete_chat("hi", "chat", [], {"id": "aid", "name": "A.I.D", "model": "inherit-parent"}, "default")
+        self.assertEqual(reply["adapter"], "cursor-sdk")
+        self.assertIsNone(prompt.call_args.args[1].model)
 
 
 if __name__ == "__main__":

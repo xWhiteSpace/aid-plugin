@@ -227,7 +227,7 @@ export function App() {
     if (!status || loading) return "Loading GitHub…";
     return [
       signedIn ? `GitHub ${user?.login || "signed in"}` : "GitHub signed out",
-      status.model ? `Model ${status.model}` : null,
+      status.cursorSignedIn ? "Chat Cursor" : "Chat needs a Cursor API key",
     ]
       .filter(Boolean)
       .join(" · ");

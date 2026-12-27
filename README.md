@@ -130,9 +130,11 @@ Open http://127.0.0.1:5173/ or http://localhost:5173/. Vite updates the open pag
 | GitHub Issues/Projects | `GITHUB_TOKEN` or `gh auth` | Demo stub repo/issues/board (`AID_GITHUB_STUB=1` forces stub) |
 | Hierarchy SoT | Token: `[AID] Hierarchy` issue | `.aid/org.json` cache / default from `agents/*.md` |
 | Agno AgentOS | `agno` installed | API + A2A still served by FastAPI |
-| Agent runs | `AID_MODEL` (and provider key) | Chat stub names the missing adapter |
-| Cursor SDK chat | `AID_CURSOR_SDK_URL` | Same chat panel, Agno then stub |
+| Chat | `CURSOR_API_KEY` from the same Cursor account | Chat asks for a Cursor API key |
+| Cursor SDK URL | `AID_CURSOR_SDK_URL` | Optional override for a custom chat URL |
 | Voice | Browser Speech Recognition / speechSynthesis | Mic disabled |
+
+Chat uses Cursor account models. Create a user API key on the Cursor dashboard API Keys page, set `CURSOR_API_KEY` in the environment that starts `python3 ui/run.py`, then restart the backend. The key stays on the server. Usage is billed to that Cursor account.
 
 Microsoft-style ribbon tabs, one software at a time (tab, then groups): **GitHub** (Views: Explorer, Repository, Issues, Projects, Preview), **Cursor** (Chat: Chat, Plan), **AI Team Manager** (Team: AI Team, Hierarchy; Engineers: Hire, Edit, Delete). Each command is a 32px icon with the function name under it; the group name sits under the group. The area under the ribbon is Panels (`react-resizable-panels`, MIT): a repository file explorer on the left, the center views, and chat on the right. Blocks drag, split, resize, and expand. A 1px hairline sits between neighboring blocks. Chat can cite visible issues (`#N`). Plugin identity is `agents/*.md`; hired engineers live in `.aid/engineers/`. Deliverable kinds: USR, REQ, FNC, CMP, UNT, TST.
 

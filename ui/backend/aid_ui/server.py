@@ -21,7 +21,7 @@ from aid_ui.github import (
 )
 from aid_ui.org import default_org, load_org_cache, save_org_cache, validate_org
 from aid_ui.paths import frontend_dist
-from aid_ui.runtime import complete_chat, status_payload, try_agentos
+from aid_ui.runtime import complete_chat, cursor_models_payload, status_payload, try_agentos
 
 
 class HireBody(BaseModel):
@@ -108,6 +108,10 @@ def create_base_app() -> FastAPI:
         payload["kinds"] = list(VMODEL_KINDS)
         payload["version"] = PLUGIN_VERSION
         return payload
+
+    @app.get("/api/models")
+    def models() -> dict[str, Any]:
+        return cursor_models_payload()
 
     @app.get("/api/engineers")
     def engineers() -> dict[str, Any]:

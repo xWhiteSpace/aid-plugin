@@ -4,6 +4,7 @@ import os
 from typing import Any
 
 from aid_ui.catalog import joined_instructions, list_engineers
+from aid_ui.paths import local_repo_root
 
 
 def engineer_instructions(engineer: dict[str, Any]) -> str:
@@ -18,6 +19,10 @@ def cursor_sdk_url() -> str:
     return (os.environ.get("AID_CURSOR_SDK_URL") or os.environ.get("CURSOR_SDK_URL") or "").strip()
 
 
+def cursor_api_key() -> str:
+    return (os.environ.get("CURSOR_API_KEY") or "").strip()
+
+
 def agno_available() -> bool:
     try:
         from agno.agent import Agent  # noqa: F401
@@ -28,10 +33,8 @@ def agno_available() -> bool:
 
 
 def chat_adapter() -> str:
-    if cursor_sdk_url():
+    if cursor_sdk_url() or cursor_api_key():
         return "cursor-sdk"
-    if agno_available() and model_spec():
-        return "agno"
     return "stub"
 
 
@@ -41,8 +44,9 @@ def status_payload(github_live: bool) -> dict[str, Any]:
         "agno": "live" if agno_available() else "stub",
         "a2a": "live",
         "chat": chat_adapter(),
-        "model": model_spec() or None,
-        "cursorSdk": bool(cursor_sdk_url()),
+        "model": None,
+        "cursorSdk": bool(cursor_sdk_url() or cursor_api_key()),
+        "cursorSignedIn": bool(cursor_api_key()),
         "controlPlanePro": False,
         "jointjsPlus": False,
     }
@@ -70,41 +74,27 @@ def build_prompt(message: str, mode: str, refs: list[dict[str, Any]], engineer: 
 def stub_reply(message: str, mode: str, refs: list[dict[str, Any]], engineer: dict[str, Any]) -> str:
     who = engineer.get("name") or engineer.get("id") or "A.I.D"
     cited = ", ".join("#%s" % r.get("number") for r in refs if r.get("number")) or "no issue refs"
+    need_key = "Chat needs a Cursor API key from the same account."
     if mode == "plan":
         steps = [
             "Read %s and the visible GitHub issues (%s)." % (who, cited),
             "Name the issues in scope.",
             "List the smallest honest next edit on GitHub Issues/Projects.",
-            "Stop. Set AID_MODEL or AID_CURSOR_SDK_URL for a live model.",
+            "Stop. %s" % need_key,
         ]
         return "Plan (%s)\n%s" % (who, "\n".join("%d. %s" % (i + 1, s) for i, s in enumerate(steps)))
     return (
         "%s received: %s\n\nCited: %s.\n"
-        "Set AID_CURSOR_SDK_URL for Cursor SDK, or AID_MODEL plus Agno for AgentOS runs."
-        % (who, message.strip() or "(empty)", cited)
+        "%s"
+        % (who, message.strip() or "(empty)", cited, need_key)
     )
 
 
-def run_agno(engineer: dict[str, Any], prompt: str) -> str | None:
-    spec = model_spec()
-    if not spec or not agno_available():
+def resolve_chat_model(model: str | None, engineer: dict[str, Any]) -> str | None:
+    chosen = (model or str(engineer.get("model") or "")).strip()
+    if not chosen or chosen in ("default", "inherit-parent"):
         return None
-    try:
-        from agno.agent import Agent
-        agent = Agent(
-            id=engineer["id"],
-            name=engineer.get("name") or engineer["id"],
-            description=engineer.get("description") or "",
-            instructions=engineer_instructions(engineer),
-            model=spec,
-        )
-        result = agent.run(prompt)
-        content = getattr(result, "content", None)
-        if content is None:
-            return str(result)
-        return str(content)
-    except Exception as exc:
-        return "Agno run failed: %s" % exc
+    return chosen
 
 
 def run_cursor_sdk(prompt: str, model: str | None) -> str | None:
@@ -125,6 +115,49 @@ def run_cursor_sdk(prompt: str, model: str | None) -> str | None:
         return "Cursor SDK request failed: %s" % exc
 
 
+def run_cursor_agent(prompt: str, model: str | None) -> str:
+    if not cursor_api_key():
+        return "Chat needs a Cursor API key from the same account."
+    try:
+        from cursor_sdk import Agent, AgentOptions, LocalAgentOptions
+        result = Agent.prompt(
+            prompt,
+            AgentOptions(
+                model=model,
+                api_key=cursor_api_key(),
+                tools=[],
+                local=LocalAgentOptions(cwd=str(local_repo_root())),
+            ),
+        )
+        text = str(getattr(result, "result", "") or "").strip()
+        if text:
+            return text
+        status = getattr(result, "status", None) or "unknown"
+        error = getattr(result, "error_message", None)
+        if error:
+            return "Cursor chat failed: %s" % error
+        return "Cursor chat finished with no text (%s)." % status
+    except Exception as exc:
+        return "Cursor chat failed: %s" % exc
+
+
+def cursor_models_payload() -> dict[str, Any]:
+    if not cursor_api_key():
+        return {"signedIn": False, "models": []}
+    try:
+        from cursor_sdk import Cursor
+        rows = []
+        for item in Cursor.models.list(api_key=cursor_api_key()):
+            model_id = str(getattr(item, "id", "") or "").strip()
+            if not model_id:
+                continue
+            name = str(getattr(item, "display_name", "") or model_id).strip() or model_id
+            rows.append({"id": model_id, "name": name})
+        return {"signedIn": True, "models": rows}
+    except Exception as exc:
+        return {"signedIn": True, "models": [], "error": str(exc)}
+
+
 def complete_chat(
     message: str,
     mode: str,
@@ -134,14 +167,15 @@ def complete_chat(
 ) -> dict[str, Any]:
     prompt = build_prompt(message, mode, refs, engineer)
     adapter = chat_adapter()
+    chosen = resolve_chat_model(model, engineer)
     text = None
-    chosen = model or str(engineer.get("model") or "").strip() or None
-    if chosen == "inherit-parent":
-        chosen = model_spec() or None
     if adapter == "cursor-sdk":
-        text = run_cursor_sdk(prompt, chosen)
-    elif adapter == "agno":
-        text = run_agno(engineer, prompt)
+        if cursor_sdk_url():
+            text = run_cursor_sdk(prompt, chosen)
+        else:
+            text = run_cursor_agent(prompt, chosen)
+        if not text:
+            text = "Cursor chat returned an empty reply."
     if not text:
         adapter = "stub"
         text = stub_reply(message, mode, refs, engineer)

@@ -1,4 +1,5 @@
 import type {
+  CursorModelsPayload,
   Engineer,
   GitHubUser,
   Issue,
@@ -36,6 +37,7 @@ export function parseIssueRefs(text: string): number[] {
 
 export const api = {
   status: () => fetch("/api/status").then((r) => readJson<StatusPayload>(r)),
+  models: () => fetch("/api/models").then((r) => readJson<CursorModelsPayload>(r)),
   engineers: () =>
     fetch("/api/engineers").then((r) => readJson<{ engineers: Engineer[] }>(r)),
   hire: (body: Partial<Engineer> & { name: string }) =>

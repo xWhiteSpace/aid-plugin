@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEven
 import { api } from "../api";
 import { getFileDrag, getIssueDrag } from "../drag";
 import { icons } from "../icons";
-import type { ChatMessage, ChatMode, ChatTag, Engineer, Issue } from "../types";
+import type { ChatMessage, ChatMode, ChatTag, CursorModel, Engineer, Issue } from "../types";
 
 type Recog = {
   lang: string;
@@ -85,6 +85,8 @@ export function ChatRail({
   const [error, setError] = useState<string | null>(null);
   const [drop, setDrop] = useState(false);
   const [listening, setListening] = useState(false);
+  const [models, setModels] = useState<CursorModel[]>([]);
+  const [cursorSignedIn, setCursorSignedIn] = useState(true);
   const live = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const dock = useRef<HTMLDivElement>(null);
@@ -129,6 +131,22 @@ export function ChatRail({
     const chosen = engineers.find((item) => item.id === agentId);
     if (chosen?.model) setModel(chosen.model);
   }, [agentId, engineers]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void api.models().then((payload) => {
+      if (cancelled) return;
+      setCursorSignedIn(payload.signedIn);
+      setModels(payload.models || []);
+    }).catch(() => {
+      if (cancelled) return;
+      setCursorSignedIn(false);
+      setModels([]);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!focusTick) return;
@@ -189,7 +207,7 @@ export function ChatRail({
         message,
         mode,
         agentId,
-        model: model === "default" ? undefined : model,
+        model: model === "default" || model === "inherit-parent" ? undefined : model,
         issueRefs: refs,
       });
       const speaker = speakers.find((item) => item.id === agentId)?.name || "A.I.D";
@@ -306,6 +324,11 @@ export function ChatRail({
           </button>
         </div>
       ) : null}
+      {!cursorSignedIn ? (
+        <p className="chat-key-status" role="status">
+          Chat needs a Cursor API key from the same account.
+        </p>
+      ) : null}
       <form
         className={`composer${drop ? " drop" : ""}`}
         onSubmit={onSubmit}
@@ -366,10 +389,15 @@ export function ChatRail({
             <span className="sr-only">Model</span>
             <select id="model" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Model">
               <option value="default">Default</option>
-              <option value="inherit-parent">inherit-parent</option>
-              <option value="grok-4.6-fast">grok-4.6-fast</option>
-              <option value="openai:gpt-4o-mini">openai:gpt-4o-mini</option>
-              <option value="ollama:llama3">ollama:llama3</option>
+              {model === "inherit-parent" ? <option value="inherit-parent">inherit-parent</option> : null}
+              {model !== "default" && model !== "inherit-parent" && !models.some((item) => item.id === model) ? (
+                <option value={model}>{model}</option>
+              ) : null}
+              {models.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
             </select>
           </label>
           <label className="composer-pick" title="Agent">

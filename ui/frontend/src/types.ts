@@ -144,14 +144,26 @@ export type StatusPayload = {
   github: "live" | "stub";
   agno: "live" | "stub";
   a2a: "live" | "stub";
-  chat: "cursor-sdk" | "agno" | "stub";
+  chat: "cursor-sdk" | "stub";
   model?: string | null;
   cursorSdk: boolean;
+  cursorSignedIn?: boolean;
   controlPlanePro: boolean;
   jointjsPlus: boolean;
   repo: { owner: string; name: string };
   kinds: VKind[];
   version: string;
+};
+
+export type CursorModel = {
+  id: string;
+  name: string;
+};
+
+export type CursorModelsPayload = {
+  signedIn: boolean;
+  models: CursorModel[];
+  error?: string;
 };
 
 export type ChatTag = {

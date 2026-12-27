@@ -2,6 +2,7 @@
 
 ## 0.15.0 — 2026-12-22
 
+- Chat uses Cursor account models through `CURSOR_API_KEY`. The model menu lists the account catalog. A missing key asks for a Cursor API key.
 - AI Agent nodes are character ID cards with picture, name, ID number, class, kind, source, and model. The selected card also shows created by, last updated, description, skills, confirmed project tools, Org, Org custom, Project, Team, and Known expertise. Stage and Duty nodes stay simpler and name their class.
 - Agent cards animate while idle, working, and selected. Text stays readable.
 - Chat is a bottom-center dialogue. A.I.D speaks first, one line shows at a time, and node tags or dropped files still attach.
