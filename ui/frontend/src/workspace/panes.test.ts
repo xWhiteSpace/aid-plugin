@@ -21,13 +21,22 @@ describe("workspace panes", () => {
       "tabset-center",
       "tabset-chat",
     ]);
+    expect(tabsetIdForPane(model, "workspace")).toBe("tabset-center");
     expect(tabsetIdForPane(model, "projects")).toBe("tabset-center");
     expect(tabsetIdForPane(model, "chat")).toBe("tabset-chat");
     expect(tabsetIdForPane(model, "github")).toBe("tabset-github");
     const ids: string[] = [];
     eachTabset(model, (tabset) => tabset.tabs.forEach((tab) => ids.push(tab.id)));
+    expect(ids).toContain("workspace");
     expect(ids).not.toContain("team");
     expect(ids).not.toContain("hierarchy");
+    expect(ids).not.toContain("ai");
+    expect(ids).not.toContain("responsibility");
+    expect(ids).not.toContain("stage");
+    if (model.root.type === "split") {
+      const center = model.root.children[1];
+      if (center.type === "tabset") expect(center.selectedId).toBe("workspace");
+    }
   });
 
   it("stacks the same blocks on a narrow viewport", () => {
@@ -48,11 +57,12 @@ describe("workspace panes", () => {
     eachTabset(loaded, (tabset) => tabset.tabs.forEach((tab) => ids.push(tab.id)));
     expect(ids).toContain("issues");
     expect(ids).not.toContain("obsolete");
-    expect(WORKSPACE_STORAGE_KEY).toBe("aid-ui-workspace-v1");
+    expect(WORKSPACE_STORAGE_KEY).toBe("aid-ui-workspace-v2");
   });
 
   it("ignores a corrupt save and uses the default", () => {
     const loaded = loadWorkspaceModel("{", false);
+    expect(tabsetIdForPane(loaded, "workspace")).toBe("tabset-center");
     expect(tabsetIdForPane(loaded, "projects")).toBe("tabset-center");
     expect(tabsetIdForPane(loaded, "preview")).toBe("tabset-center");
     expect(paneTab("chat").title).toBe("Chat");

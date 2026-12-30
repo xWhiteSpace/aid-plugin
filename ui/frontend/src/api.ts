@@ -8,6 +8,9 @@ import type {
   Project,
   Repo,
   StatusPayload,
+  WorkspaceGraph,
+  WorkspaceNode,
+  WorkspacePayload,
 } from "./types";
 
 async function readJson<T>(res: Response): Promise<T> {
@@ -87,12 +90,29 @@ export const api = {
     agentId?: string;
     model?: string;
     issueRefs: Array<{ number: number; title: string; kind?: string | null }>;
+    workspaceView?: string;
   }) =>
     fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-    }).then((r) => readJson<{ content: string; adapter: string; engineerId: string }>(r)),
+    }).then((r) =>
+      readJson<{
+        content: string;
+        adapter: string;
+        engineerId: string;
+        workspace?: { view: string; graph: WorkspaceGraph; graphs: Record<string, WorkspaceGraph> };
+      }>(r),
+    ),
+  workspace: () => fetch("/api/workspace").then((r) => readJson<WorkspacePayload>(r)),
+  workspaceGraph: (view: string) =>
+    fetch(`/api/workspace/${encodeURIComponent(view)}`).then((r) => readJson<WorkspaceGraph>(r)),
+  saveWorkspacePositions: (view: string, nodes: WorkspaceNode[]) =>
+    fetch(`/api/workspace/${encodeURIComponent(view)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nodes }),
+    }).then((r) => readJson<WorkspaceGraph>(r)),
   agentCard: (id: string) =>
     fetch(`/a2a/agents/${encodeURIComponent(id)}/.well-known/agent-card.json`).then((r) =>
       readJson<Record<string, unknown>>(r),

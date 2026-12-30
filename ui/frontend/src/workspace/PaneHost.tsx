@@ -1,3 +1,4 @@
+import { DevWorkspace } from "../center/DevWorkspace";
 import { PreviewPane } from "../center/PreviewPane";
 import { ProjectsBoard } from "../center/ProjectsBoard";
 import { IssuesView, RepoView } from "../center/RepoIssues";
@@ -15,7 +16,7 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github" | "chat"> }) {
       <div className="pane-head">
         <h1 className="center-title">{title}</h1>
       </div>
-      {shell.loading ? (
+      {shell.loading && pane !== "workspace" ? (
         <div className="pane-loading">
           <div className="skeleton" />
           <div className="skeleton" />
@@ -34,6 +35,15 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github" | "chat"> }) {
         <ProjectsBoard project={shell.currentProject} onOpenIssue={shell.onOpenIssue} />
       ) : null}
       {!shell.loading && pane === "preview" ? <PreviewPane issue={shell.currentIssue} /> : null}
+      {pane === "workspace" ? (
+        <DevWorkspace
+          view={shell.workspaceView}
+          graphs={shell.graphs}
+          saving={shell.savingGraph}
+          onView={shell.onWorkspaceView}
+          onMove={shell.onMoveGraph}
+        />
+      ) : null}
     </section>
   );
 }
@@ -69,6 +79,8 @@ export function PaneHost({ pane }: { pane: PaneId }) {
         selectedIssue={shell.selectedIssue}
         pendingRef={shell.pendingRef}
         onPendingRefUsed={shell.onPendingRefUsed}
+        workspaceView={shell.workspaceView}
+        onGraphs={shell.onGraphs}
       />
     );
   }

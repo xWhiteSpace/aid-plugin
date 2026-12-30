@@ -4,6 +4,7 @@ import { Ribbon } from "./layout/Ribbon";
 import { api } from "./api";
 import { LeaderSettings } from "./settings/LeaderSettings";
 import { leaderSettingsView, type LeaderSettingsView } from "./settings/leaderSettings";
+import { ISSUE_REFRESH_MS, sameIssuePayload } from "./org/chartRefresh";
 import type {
   ChatMode,
   Engineer,
@@ -16,10 +17,13 @@ import type {
   RibbonCommand,
   StatusPayload,
   VKind,
+  WorkspaceGraph,
+  WorkspaceNode,
 } from "./types";
 import { AidWorkspace, type WorkspaceHandle } from "./workspace/AidWorkspace";
 import type { PaneId } from "./workspace/panes";
 import { ShellProvider, type ShellState } from "./workspace/shell";
+import { DEFAULT_WORKSPACE_VIEW, type WorkspaceViewId } from "./workspace/views";
 
 function paneForCommand(id: RibbonCommand): PaneId | null {
   if (id === "chat" || id === "plan") return "chat";
@@ -51,12 +55,15 @@ export function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savingOrg, setSavingOrg] = useState(false);
+  const [workspaceView, setWorkspaceView] = useState<WorkspaceViewId>(DEFAULT_WORKSPACE_VIEW);
+  const [graphs, setGraphs] = useState<Record<string, WorkspaceGraph>>({});
+  const [savingGraph, setSavingGraph] = useState(false);
 
   const loadAll = useCallback(async (nextOwner: string, nextRepo: string) => {
     setLoading(true);
     setError(null);
     try {
-      const [st, eng, profileList, tree, repoList, issueList, projectList, orgList] = await Promise.all([
+      const [st, eng, profileList, tree, repoList, issueList, projectList, orgList, workspace] = await Promise.all([
         api.status(),
         api.engineers(),
         api.profiles(),
@@ -65,6 +72,7 @@ export function App() {
         api.issues(nextOwner, nextRepo),
         api.projects(nextOwner, nextRepo),
         api.org(nextOwner, nextRepo),
+        api.workspace(),
       ]);
       setStatus(st);
       setEngineers(eng.engineers);
@@ -74,6 +82,7 @@ export function App() {
       setIssues(issueList.issues);
       setProjects(projectList.projects);
       setOrg(orgList.nodes);
+      setGraphs(workspace.graphs);
       setProjectId(projectList.projects[0]?.id || null);
       if (!repoList.repos.some((r) => r.owner === nextOwner && r.name === nextRepo) && repoList.repos[0]) {
         setOwner(repoList.repos[0].owner);
@@ -97,6 +106,18 @@ export function App() {
       setLoading(false);
     });
   }, [loadAll]);
+
+  useEffect(() => {
+    if (loading) return;
+    const timer = window.setInterval(() => {
+      void api.issues(owner, repo).then((list) => {
+        setIssues((current) => (sameIssuePayload(current, list.issues) ? current : list.issues));
+      }).catch(() => {
+        // Keep the last issue list. A failed poll must not rebuild the chart.
+      });
+    }, ISSUE_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [loading, owner, repo]);
 
   const currentRepo = repos.find((r) => r.owner === owner && r.name === repo) || repos[0];
   const currentProject = projects.find((p) => p.id === projectId) || projects[0];
@@ -144,6 +165,20 @@ export function App() {
     setProfiles(profileList.profiles);
     setHierarchy(tree);
   }
+
+  const persistGraphMove = useCallback(async (view: WorkspaceViewId, nodes: WorkspaceNode[]) => {
+    setSavingGraph(true);
+    try {
+      const saved = await api.saveWorkspacePositions(view, nodes);
+      setGraphs((current) => ({ ...current, [view]: saved }));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not save graph positions";
+      setError(message);
+      throw new Error(message);
+    } finally {
+      setSavingGraph(false);
+    }
+  }, []);
 
   const persistOrg = useCallback(async (next: OrgNode[]) => {
     setSavingOrg(true);
@@ -211,6 +246,9 @@ export function App() {
     mode,
     pendingRef,
     savingOrg,
+    workspaceView,
+    graphs,
+    savingGraph,
     onRetry: () => void loadAll(owner, repo),
     onSelectRepo: (nextOwner, nextRepo) => {
       setOwner(nextOwner);
@@ -257,10 +295,14 @@ export function App() {
     },
     onAttach: (issue, parentId) => void attachDeliverable(issue, parentId),
     onCommit: persistOrg,
+    onWorkspaceView: setWorkspaceView,
+    onMoveGraph: persistGraphMove,
+    onGraphs: setGraphs,
   }), [
     stub, loading, error, repos, issues, projects, engineers, org, owner, repo,
     currentRepo, currentProject, currentIssue, selectedIssue, selectedNode, selectedEngineer,
-    mode, pendingRef, savingOrg, loadAll, focus, attachDeliverable, persistOrg,
+    mode, pendingRef, savingOrg, workspaceView, graphs, savingGraph, loadAll, focus,
+    attachDeliverable, persistOrg, persistGraphMove,
   ]);
 
   return (

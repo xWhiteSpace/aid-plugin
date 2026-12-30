@@ -13,10 +13,11 @@ from aid_ui import PLUGIN_VERSION, VMODEL_KINDS
 from aid_ui.a2a import agent_card, completed_task, jsonrpc_error, message_text, team_card
 from aid_ui.catalog import delete_engineer, edit_engineer, get_engineer, hire_engineer, list_engineers
 from aid_ui.github import GitHubClient, default_repo
-from aid_ui.org import default_org, leader_rank_order, load_org_cache, save_org_cache, validate_org
+from aid_ui.org import default_org, leader_rank_order, load_org_cache, resolve_org, save_org_cache, validate_org
 from aid_ui.paths import frontend_dist
 from aid_ui.profiles import get_profile, list_profiles, save_project_profile
 from aid_ui.runtime import complete_chat, status_payload, try_agentos
+from aid_ui.workspace import apply_chat_graph, load_all_graphs, load_graph, save_positions
 
 
 class HireBody(BaseModel):
@@ -41,6 +42,11 @@ class ChatBody(BaseModel):
     model: str | None = None
     agentId: str | None = None
     issueRefs: list[dict[str, Any]] = Field(default_factory=list)
+    workspaceView: str | None = None
+
+
+class WorkspaceMoveBody(BaseModel):
+    nodes: list[dict[str, Any]]
 
 
 class OrgBody(BaseModel):
@@ -180,15 +186,11 @@ def create_base_app() -> FastAPI:
     def get_org(owner: str | None = None, repo: str | None = None) -> dict[str, Any]:
         client = gh()
         o, r = repo_pair(owner, repo)
-        if client.live:
-            remote = client.load_hierarchy_issue(o, r)
-            if remote:
-                save_org_cache(remote)
-                return {"live": True, **remote}
         cached = load_org_cache()
         if cached:
             return {"live": client.live, **cached}
-        data = default_org()
+        remote = client.load_hierarchy_issue(o, r) if client.live else None
+        data = resolve_org(remote)
         return {"live": client.live, **data}
 
     @app.put("/api/org")
@@ -202,8 +204,9 @@ def create_base_app() -> FastAPI:
         saved = save_org_cache(clean)
         if client.live:
             try:
-                saved = client.save_hierarchy_issue(o, r, saved)
-                save_org_cache(saved)
+                remote = client.save_hierarchy_issue(o, r, saved)
+                if remote.get("issueNumber") is not None:
+                    saved["issueNumber"] = remote.get("issueNumber")
             except Exception as exc:
                 saved["githubError"] = str(exc)
         return {"live": client.live, **saved}
@@ -230,7 +233,31 @@ def create_base_app() -> FastAPI:
                     "kinds": list(VMODEL_KINDS),
                 }
         mode = body.mode if body.mode in ("chat", "plan") else "chat"
-        return complete_chat(body.message, mode, body.issueRefs, engineer, body.model)
+        result = complete_chat(body.message, mode, body.issueRefs, engineer, body.model)
+        try:
+            written = apply_chat_graph(body.message, body.workspaceView, result.get("content"))
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        result["workspace"] = written
+        return result
+
+    @app.get("/api/workspace")
+    def get_workspace() -> dict[str, Any]:
+        return load_all_graphs()
+
+    @app.get("/api/workspace/{view}")
+    def get_workspace_graph(view: str) -> dict[str, Any]:
+        try:
+            return load_graph(view)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.put("/api/workspace/{view}")
+    def put_workspace_graph(view: str, body: WorkspaceMoveBody) -> dict[str, Any]:
+        try:
+            return save_positions(view, body.nodes)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
 
     @app.get("/.well-known/agent-card.json")
     def well_known(request: Request) -> dict[str, Any]:

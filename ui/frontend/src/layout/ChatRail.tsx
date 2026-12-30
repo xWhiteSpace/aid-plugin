@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type DragEvent, type FormEvent, type Keybo
 import { api, issueRef } from "../api";
 import { getIssueDrag } from "../drag";
 import { icons } from "../icons";
-import type { ChatMessage, ChatMode, Engineer, Issue } from "../types";
+import type { ChatMessage, ChatMode, Engineer, Issue, WorkspaceGraph } from "../types";
+import type { WorkspaceViewId } from "../workspace/views";
 
 type Recog = {
   lang: string;
@@ -28,6 +29,8 @@ type Props = {
   selectedIssue?: number | null;
   pendingRef?: Issue | null;
   onPendingRefUsed?: () => void;
+  workspaceView: WorkspaceViewId;
+  onGraphs?: (graphs: Record<string, WorkspaceGraph>) => void;
 };
 
 export function ChatRail({
@@ -38,8 +41,10 @@ export function ChatRail({
   selectedIssue,
   pendingRef,
   onPendingRefUsed,
+  workspaceView,
+  onGraphs,
 }: Props) {
-  const [agentId, setAgentId] = useState(engineers[0]?.id || "req-guardian");
+  const [agentId, setAgentId] = useState("aid");
   const [model, setModel] = useState("stub");
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -52,8 +57,9 @@ export function ChatRail({
   const Recog = speechEngine();
 
   useEffect(() => {
+    if (agentId === "aid") return;
     if (engineers.length && !engineers.some((e) => e.id === agentId)) {
-      setAgentId(engineers[0].id);
+      setAgentId("aid");
     }
   }, [engineers, agentId]);
 
@@ -95,7 +101,9 @@ export function ChatRail({
         agentId,
         model: model === "stub" ? undefined : model,
         issueRefs: refs.map((i) => ({ number: i.number, title: i.title, kind: i.kind })),
+        workspaceView,
       });
+      if (res.workspace?.graphs) onGraphs?.(res.workspace.graphs);
       setMessages((m) => [
         ...m,
         { id: `a-${Date.now()}`, role: "assistant", content: res.content, adapter: res.adapter },
@@ -175,6 +183,7 @@ export function ChatRail({
           Engineer
         </label>
         <select id="agent" value={agentId} onChange={(e) => setAgentId(e.target.value)} aria-label="Engineer">
+          <option value="aid">A.I.D</option>
           {engineers.map((eng) => (
             <option key={eng.id} value={eng.id}>
               {eng.name}
@@ -184,7 +193,7 @@ export function ChatRail({
       </div>
       <div className="thread" aria-live="polite" ref={live}>
         {messages.length === 0 ? (
-          <p className="pane-empty">Ask about a visible issue. Drop an issue here.</p>
+          <p className="pane-empty">Tell A.I.D the idea, the test, or the product. Drop an issue here.</p>
         ) : (
           messages.map((msg) => (
             <div key={msg.id} className={`bubble ${msg.role}`}>
