@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
+  ConnectionMode,
   Controls,
-  Handle,
   MiniMap,
-  Position,
   ReactFlow,
   ReactFlowProvider,
   applyNodeChanges,
@@ -25,6 +24,8 @@ import { liveWorkFromIssues, workForAgent, type LiveWork } from "../org/stages";
 import { rosterToFlow, teamRosterOrg, type TeamAgentData, type TeamDeptData, type TeamFlowNode } from "../org/teamLayout";
 import type { Engineer, Issue, OrgNode } from "../types";
 import { ChartActionsProvider, NodeTag, type FlowCommand } from "./chartActions";
+import { floatingEdgeTypes } from "./floatingEdge";
+import { NodePorts } from "./nodePorts";
 
 function workLine(work: LiveWork[]): string {
   const first = work[0];
@@ -65,8 +66,8 @@ function AgentPortrait({ data }: { data: Pick<AgentCardData, "name" | "engineerI
 function RootNode({ data, selected }: { data: { label: string }; selected?: boolean }) {
   return (
     <div className={`team-node team-root${selected ? " selected" : ""}`}>
+      <NodePorts />
       <NodeTag label={data.label} />
-      <Handle type="source" position={Position.Bottom} />
       {data.label}
     </div>
   );
@@ -75,10 +76,9 @@ function RootNode({ data, selected }: { data: { label: string }; selected?: bool
 function DeptNode({ data, selected }: { data: TeamDeptData; selected?: boolean }) {
   return (
     <div className={`team-node team-dept${selected ? " selected" : ""}`}>
+      <NodePorts />
       <NodeTag label={data.label} />
-      <Handle type="target" position={Position.Top} />
       {data.label}
-      <Handle type="source" position={Position.Bottom} />
     </div>
   );
 }
@@ -86,9 +86,9 @@ function DeptNode({ data, selected }: { data: TeamDeptData; selected?: boolean }
 function AgentNode({ data, selected }: { data: AgentCardData; selected?: boolean }) {
   return (
     <div className={`team-node team-agent${selected ? " selected" : ""}${data.working ? " working" : ""}`} aria-selected={selected}>
+      <NodePorts />
       <div className="id-card-motion">
         <NodeTag label={data.name} />
-        <Handle type="target" position={Position.Top} />
         <div className="id-card-head">
           <AgentPortrait data={data} />
           <div className="id-card-who">
@@ -106,7 +106,6 @@ function AgentNode({ data, selected }: { data: AgentCardData; selected?: boolean
           <span className="kind-pill">{data.model}</span>
         </div>
         {data.working ? <div className="team-agent-work">{workLine(data.work)}</div> : <div className="team-agent-idle">Idle</div>}
-        <Handle type="source" position={Position.Bottom} />
       </div>
     </div>
   );
@@ -222,6 +221,9 @@ function ChartCanvas({
       nodes={rfNodes}
       edges={rfEdges}
       nodeTypes={nodeTypes}
+      edgeTypes={floatingEdgeTypes}
+      connectionMode={ConnectionMode.Loose}
+      defaultEdgeOptions={{ type: "floating" }}
       onNodesChange={onNodesChange}
       onNodeDragStop={onNodeDragStop}
       onNodeClick={onNodeClick}

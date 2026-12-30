@@ -2,9 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
   BackgroundVariant,
+  ConnectionMode,
   Controls,
-  Handle,
-  Position,
   ReactFlow,
   ReactFlowProvider,
   applyNodeChanges,
@@ -18,6 +17,8 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type { WorkspaceGraph, WorkspaceNode } from "../types";
+import { floatingEdgeTypes } from "./floatingEdge";
+import { NodePorts } from "./nodePorts";
 
 type GraphNodeData = {
   label: string;
@@ -30,11 +31,10 @@ type GraphFlowNode = Node<GraphNodeData, "workspace">;
 function WorkspaceNodeView({ data, selected }: { data: GraphNodeData; selected?: boolean }) {
   return (
     <div className={`org-node workspace-node type-${data.nodeType}${selected ? " selected" : ""}`}>
-      <Handle type="target" position={Position.Left} />
+      <NodePorts />
       <span className="kind-pill">{data.nodeType}</span>
       <strong>{data.label}</strong>
       {data.detail && data.detail !== data.label ? <div className="org-meta">{data.detail}</div> : null}
-      <Handle type="source" position={Position.Right} />
     </div>
   );
 }
@@ -56,7 +56,7 @@ function toFlow(graph: WorkspaceGraph): { nodes: GraphFlowNode[]; edges: Edge[] 
     id: edge.id,
     source: edge.source,
     target: edge.target,
-    type: "smoothstep",
+    type: "floating",
     label: edge.label,
     style: { stroke: "#0a5ea8", strokeWidth: 1.5 },
   }));
@@ -91,6 +91,9 @@ function ChartCanvas({
       nodes={rfNodes}
       edges={rfEdges}
       nodeTypes={nodeTypes}
+      edgeTypes={floatingEdgeTypes}
+      connectionMode={ConnectionMode.Loose}
+      defaultEdgeOptions={{ type: "floating" }}
       onNodesChange={onNodesChange}
       onNodeDragStop={onNodeDragStop}
       fitView

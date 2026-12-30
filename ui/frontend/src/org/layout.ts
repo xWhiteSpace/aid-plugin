@@ -90,7 +90,7 @@ function edgeFor(node: OrgNode): Edge | null {
     id: `${node.parentId}-${node.id}`,
     source: node.parentId,
     target: node.id,
-    type: "smoothstep",
+    type: "floating",
     reconnectable: true,
     style: { stroke: "rgba(168, 206, 255, 0.62)", strokeWidth: 1 },
   };

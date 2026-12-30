@@ -743,6 +743,9 @@ input[type="file"]::file-selector-button {
   background: transparent;
   border: 0;
 }
+.team-agent .react-flow__handle {
+  z-index: 2;
+}
 .id-card-motion {
   width: 100%;
   height: 100%;
@@ -1194,12 +1197,17 @@ input[type="file"]::file-selector-button {
   padding: var(--s3) var(--s4);
   border-top: 1px solid var(--line);
 }
-.org-node .react-flow__handle {
+.org-node .react-flow__handle,
+.team-node .react-flow__handle {
   width: 8px;
   height: 8px;
   background: var(--ink);
   border: 1px solid var(--bg-chart-node);
 }
+.org-node .react-flow__handle-top,
+.team-node .react-flow__handle-top { top: 0; }
+.org-node .react-flow__handle-bottom,
+.team-node .react-flow__handle-bottom { bottom: 0; }
 .org-meta {
   color: var(--muted);
   overflow: hidden;

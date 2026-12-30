@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
+  ConnectionMode,
   Controls,
-  Handle,
   MiniMap,
-  Position,
   ReactFlow,
   ReactFlowProvider,
   addEdge,
@@ -34,6 +33,8 @@ import {
   type FlowOrgNode,
   type RankDir,
 } from "../org/layout";
+import { floatingEdgeTypes } from "./floatingEdge";
+import { NodePorts } from "./nodePorts";
 import {
   applyLiveWorkRefresh,
   keepDraggedPositions,
@@ -44,45 +45,35 @@ import { mergeSavedOrg } from "../org/teamLayout";
 import type { Engineer, Issue, OrgNode } from "../types";
 import { ChartActionsProvider, NodeTag, type FlowCommand } from "./chartActions";
 
-function handleEnds(direction: RankDir) {
-  if (direction === "TB") return { target: Position.Top, source: Position.Bottom };
-  return { target: Position.Left, source: Position.Right };
-}
-
 function DeptNode({ data, selected }: { data: FlowOrgData; selected?: boolean }) {
-  const ends = handleEnds(data.direction);
   return (
     <div className={`org-node department${selected ? " selected" : ""}`}>
-      <Handle type="target" position={ends.target} />
+      <NodePorts />
       <NodeTag label={data.label} />
       {data.label}
-      <Handle type="source" position={ends.source} />
     </div>
   );
 }
 
 function RoleNode({ data, selected }: { data: FlowOrgData; selected?: boolean }) {
-  const ends = handleEnds(data.direction);
   return (
     <div className={`org-node role${selected ? " selected" : ""}`}>
-      <Handle type="target" position={ends.target} />
+      <NodePorts />
       <NodeTag label={data.label} />
       <strong>{data.label}</strong>
       <div className="org-meta">{data.description || data.engineerId}</div>
       {data.workBadge ? (
         <span className={`work-badge work-${data.workState || "open"}`}>{data.workBadge}</span>
       ) : null}
-      <Handle type="source" position={ends.source} />
     </div>
   );
 }
 
 function LeafNode({ data, selected }: { data: FlowOrgData; selected?: boolean }) {
-  const ends = handleEnds(data.direction);
   const kindClass = data.orgType === "deliverable" && data.kind ? ` kind-${data.kind}` : "";
   return (
     <div className={`org-node ${data.orgType}${kindClass}${selected ? " selected" : ""}`}>
-      <Handle type="target" position={ends.target} />
+      <NodePorts />
       <NodeTag label={data.label} />
       {data.kind ? <span className="kind-pill">{data.kind}</span> : null}
       <div>
@@ -92,7 +83,6 @@ function LeafNode({ data, selected }: { data: FlowOrgData; selected?: boolean })
       {data.workBadge ? (
         <span className={`work-badge work-${data.workState || "open"}`}>{data.workBadge}</span>
       ) : null}
-      <Handle type="source" position={ends.source} />
     </div>
   );
 }
@@ -196,6 +186,9 @@ function ChartCanvas({
       nodes={rfNodes}
       edges={rfEdges}
       nodeTypes={nodeTypes}
+      edgeTypes={floatingEdgeTypes}
+      connectionMode={ConnectionMode.Loose}
+      defaultEdgeOptions={{ type: "floating" }}
       onNodesChange={onNodesChange}
       onEdgesChange={onEdgesChange}
       onConnect={onConnect}
@@ -403,7 +396,7 @@ export function OrgChart({
         {
           ...connection,
           id: `${connection.source}-${connection.target}`,
-          type: "smoothstep",
+          type: "floating",
           reconnectable: true,
           style: { stroke: "rgba(168, 206, 255, 0.62)", strokeWidth: 1 },
         },

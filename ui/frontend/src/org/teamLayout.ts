@@ -163,7 +163,7 @@ export function rosterToFlow(
       id: `${node.parentId}-${node.id}`,
       source: node.parentId,
       target: node.id,
-      type: "smoothstep",
+      type: "floating",
       style: { stroke: "rgba(168, 206, 255, 0.62)", strokeWidth: 1 },
     }];
   });
