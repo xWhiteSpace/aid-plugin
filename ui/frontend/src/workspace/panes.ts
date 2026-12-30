@@ -25,6 +25,7 @@ type ModelLike = {
 /** One block in the Panels layout. The tab id is the pane id, so each block exists once. */
 export const PANE_TITLES = {
   github: "GitHub",
+  workspace: "Development",
   repository: "Repository",
   issues: "Issues",
   projects: "Projects",
@@ -36,9 +37,9 @@ export type PaneId = keyof typeof PANE_TITLES;
 
 export type PaneTabData = { pane: PaneId };
 
-const CENTER_PANES: PaneId[] = ["projects", "issues", "repository", "preview"];
+const CENTER_PANES: PaneId[] = ["workspace", "projects", "issues", "repository", "preview"];
 
-export const WORKSPACE_STORAGE_KEY = "aid-ui-workspace-v1";
+export const WORKSPACE_STORAGE_KEY = "aid-ui-workspace-v2";
 
 export function isPaneId(value: string): value is PaneId {
   return Object.prototype.hasOwnProperty.call(PANE_TITLES, value);
@@ -72,7 +73,7 @@ export function defaultWorkspaceModel(narrow: boolean): WorkspaceModelInput<Pane
           minWidth: "280px",
           minHeight: "200px",
           collapsible: true,
-          selectedId: "projects",
+          selectedId: "workspace",
           tabs: CENTER_PANES.map(paneTab),
         },
         {

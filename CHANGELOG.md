@@ -5,6 +5,7 @@
 - Leader hierarchy is built from the twelve profile records. A.I.D is rank 1, Req Guardian is rank 2, and the other ten leaders are rank 3 reporting to A.I.D. Edges store `reports-to`, `owns-stage`, or `produces`.
 - AI Team and Hierarchy left the main workspace. The AI Team Manager ribbon opens leader profiles, the hierarchy, and the typed edges as settings.
 - Hierarchy chart autosaves node moves and edge rewires to `.aid/org.json`. Profile edits autosave to `.aid/agents/<id>.json`. Those paths can be committed. `GET /api/org` returns the local save when it exists and does not let a GitHub reload replace it. Issue polls run every 30 seconds, skip the chart when the payload is unchanged, and update live-work badges without resetting dragged positions.
+- Conceptual, Prototype, and Digital Twin are the development workspace above the chart. The workspace opens Digital Twin. A.I.D writes the three React Flow graphs from chat to `.aid/workspace/`. Node moves autosave. Prototype harness nodes stay in the prototype file.
 
 ## 0.14.0 — 2026-12-16
 

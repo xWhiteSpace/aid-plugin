@@ -49,5 +49,13 @@ def org_cache_path() -> Path:
     return aid_home() / "org.json"
 
 
+def workspace_dir() -> Path:
+    return aid_home() / "workspace"
+
+
+def workspace_graph_path(view: str) -> Path:
+    return workspace_dir() / ("%s.json" % view)
+
+
 def frontend_dist() -> Path:
     return Path(__file__).resolve().parents[2] / "frontend" / "dist"

@@ -6,12 +6,12 @@ Confirmed stack (user-locked, all-free): TypeScript, React, Vite, `@xyflow/react
 
 ## Layout
 
-Ribbon on top, status on the bottom, and Panels between them. Panels are `react-resizable-panels`' `Workspace`: tabsets are blocks. Drag a tab onto an edge of another block to split, onto its tab list to stack, and drag the separator to resize. Collapse and Full sit on each block's toolbar. Full covers the other blocks; Restore puts them back. Ctrl+M (keyboard move) moves the focused tab. The arrangement is saved in `localStorage` key `aid-ui-workspace-v1`. Reset layout restores the default. No overlapping chrome except modal dialogs and floating blocks the user tears out.
+Ribbon on top, status on the bottom, and Panels between them. Panels are `react-resizable-panels`' `Workspace`: tabsets are blocks. Drag a tab onto an edge of another block to split, onto its tab list to stack, and drag the separator to resize. Collapse and Full sit on each block's toolbar. Full covers the other blocks; Restore puts them back. Ctrl+M (keyboard move) moves the focused tab. The arrangement is saved in `localStorage` key `aid-ui-workspace-v2`. Reset layout restores the default. No overlapping chrome except modal dialogs and floating blocks the user tears out.
 
 | Region | Position | Role |
 |---|---|---|
 | Ribbon | Top, full width, 152px | Office ribbon: tab strip 32px, then that tab's groups only. Tabs are the softwares (GitHub, Cursor, AI Team Manager), separated the way File and Home are. A tab shows its sections (group label under the cluster, 1px separator). It does not show the other softwares. 32px icon, 11px name under the icon. A command focuses that block, or adds the tab back if it was closed. |
-| Panels | Between ribbon and status, fills the rest | Blocks, not a fixed 3-column grid. Default (wide): GitHub 240px · center tabs · Chat 320px. Default (under 900px, only when nothing is saved): the same three blocks stacked. Center tabs: Projects (selected), Issues, Repository, Preview. GitHub and Chat start collapsible. AI Team and Hierarchy are settings, not center tabs. |
+| Panels | Between ribbon and status, fills the rest | Blocks, not a fixed 3-column grid. Default (wide): GitHub 240px · center tabs · Chat 320px. Default (under 900px, only when nothing is saved): the same three blocks stacked. Center tabs: Development (selected), Projects, Issues, Repository, Preview. Development opens Digital Twin. The Conceptual / Prototype / Digital Twin switch sits above the chart. GitHub and Chat start collapsible. AI Team and Hierarchy are settings, not center tabs. AI, Responsibility, and Stage are not views. |
 | Status | Bottom, 28px | Live vs stub: GitHub, Agno, A2A, chat adapter. Reset layout. |
 
 Hidden until needed: Hire / Edit / Delete dialogs; Leader settings; confirm-delete; Preview file picker. A closed block comes back from its ribbon command. Side blocks collapse to their tab strip when the window is too narrow.
@@ -77,7 +77,7 @@ Selected software tab: `--bg-ribbon` fill joined to the command band, `--accent`
 
 | State | What the user sees and can do |
 |---|---|
-| empty | Left nav: “No issues in this repository” + how to set token. Center Projects: empty columns with “No cards”. Chat: “Ask about a visible issue. Drop an issue here.” Preview: “Open a chart, image, PDF, or HTML.” Leader settings lists the twelve profiles even when the board is empty. |
+| empty | Left nav: “No issues in this repository” + how to set token. Center Projects: empty columns with “No cards”. Development: empty Conceptual, Prototype, or Digital Twin graph until A.I.D writes it from chat. Chat: “Tell A.I.D the idea, the test, or the product. Drop an issue here.” Preview: “Open a chart, image, PDF, or HTML.” Leader settings lists the twelve profiles even when the board is empty. |
 | loading | Pane skeleton stripes; ribbon stays clickable; Send disabled with “Sending”. Status shows “Loading GitHub…”. |
 | error | Banner in the pane: message + Retry. Chat shows a failed bubble with Retry. Dialogs keep the form. |
 | hover | Ribbon/list rows `#EBEBEB`. Org nodes get a 1px `--accent` outline. |
@@ -120,6 +120,16 @@ Composer, thread, Plan/Chat toggle, model select, mic (Web Speech API, free), sp
 ## Org / hierarchy
 
 The leader hierarchy is built from `agents/profiles/<id>.json`. A.I.D is rank 1. Req Guardian is rank 2. The other ten leaders are rank 3 and report to A.I.D. Each edge stores `reports-to`, `owns-stage`, or `produces`. The AI Team Manager ribbon opens Leader profiles, Hierarchy, and Typed edges as settings. GitHub Issues/Projects remain the work board. Local `.aid/org.json` is the saved hierarchy. React Flow + Dagre on an infinite dotted grid. Dragged positions stay on the node and autosave with the tree to version-controlled `.aid/org.json`. `GET /api/org` returns that local save when it exists. A GitHub hierarchy reload does not replace a newer local save. Live-work issue polls run less often than 8 seconds, skip the chart when the payload is unchanged, and update badges only. Profile edits autosave to `.aid/agents/<id>.json`.
+
+## Development workspace
+
+The main chart is a development workspace, not the AI team. The view switch sits above the center of the chart: Conceptual, Prototype, Digital Twin. The workspace opens Digital Twin.
+
+- Conceptual: an ever-growing React Flow graph of ideas, branches, and paths, stored in `.aid/workspace/conceptual.json`.
+- Prototype: test harnesses for a chosen Conceptual path, stored in `.aid/workspace/prototype.json`. Harness nodes stay in that file and do not change product code.
+- Digital Twin: the real product the user wants, stored in `.aid/workspace/digital-twin.json`. Prototype mirrors this product view and stays a separate graph.
+
+The user tells A.I.D the idea, the test, or the product in chat. A.I.D turns that chat into React Flow nodes and edges and writes the graph file. The user does not place nodes or draw edges. After A.I.D creates the graph, the user can move nodes, and those moves autosave.
 
 ## AI Team (settings)
 

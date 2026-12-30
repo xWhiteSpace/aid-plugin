@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react";
-import type { ChatMode, Engineer, Issue, OrgNode, Project, Repo } from "../types";
+import type { ChatMode, Engineer, Issue, OrgNode, Project, Repo, WorkspaceGraph, WorkspaceNode } from "../types";
+import type { WorkspaceViewId } from "./views";
 
 export type ShellState = {
   stub: boolean;
@@ -21,6 +22,9 @@ export type ShellState = {
   mode: ChatMode;
   pendingRef: Issue | null;
   savingOrg: boolean;
+  workspaceView: WorkspaceViewId;
+  graphs: Record<string, WorkspaceGraph>;
+  savingGraph: boolean;
   onRetry: () => void;
   onSelectRepo: (owner: string, name: string) => void;
   onSelectIssue: (issue: Issue) => void;
@@ -36,6 +40,9 @@ export type ShellState = {
   onDelete: (id: string) => void;
   onAttach: (issue: Issue, parentId: string) => void;
   onCommit: (nodes: OrgNode[]) => Promise<void>;
+  onWorkspaceView: (view: WorkspaceViewId) => void;
+  onMoveGraph: (view: WorkspaceViewId, nodes: WorkspaceNode[]) => Promise<void>;
+  onGraphs: (graphs: Record<string, WorkspaceGraph>) => void;
 };
 
 const ShellContext = createContext<ShellState | null>(null);

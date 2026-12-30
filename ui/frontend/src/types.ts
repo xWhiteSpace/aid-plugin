@@ -2,6 +2,7 @@ export const VMODEL_KINDS = ["USR", "REQ", "FNC", "CMP", "UNT", "TST"] as const;
 export type VKind = (typeof VMODEL_KINDS)[number];
 
 export type CenterView =
+  | "workspace"
   | "repository"
   | "issues"
   | "projects"
@@ -156,4 +157,36 @@ export type ChatMessage = {
   role: "user" | "assistant";
   content: string;
   adapter?: string;
+};
+
+export type WorkspaceNode = {
+  id: string;
+  type: string;
+  label: string;
+  detail?: string;
+  conceptualPath?: string;
+  changesProductCode?: boolean;
+  x?: number | null;
+  y?: number | null;
+};
+
+export type WorkspaceEdge = {
+  id: string;
+  source: string;
+  target: string;
+  label?: string;
+};
+
+export type WorkspaceGraph = {
+  view: string;
+  nodes: WorkspaceNode[];
+  edges: WorkspaceEdge[];
+  source?: string;
+  savedAt?: string;
+};
+
+export type WorkspacePayload = {
+  defaultView: string;
+  views: string[];
+  graphs: Record<string, WorkspaceGraph>;
 };

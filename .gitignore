@@ -10,3 +10,5 @@ ui/frontend/dist/
 !.aid/agents/**
 !.aid/engineers/
 !.aid/engineers/**
+!.aid/workspace/
+!.aid/workspace/**

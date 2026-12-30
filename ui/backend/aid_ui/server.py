@@ -17,6 +17,7 @@ from aid_ui.org import default_org, leader_rank_order, load_org_cache, resolve_o
 from aid_ui.paths import frontend_dist
 from aid_ui.profiles import get_profile, list_profiles, save_project_profile
 from aid_ui.runtime import complete_chat, status_payload, try_agentos
+from aid_ui.workspace import apply_chat_graph, load_all_graphs, load_graph, save_positions
 
 
 class HireBody(BaseModel):
@@ -41,6 +42,11 @@ class ChatBody(BaseModel):
     model: str | None = None
     agentId: str | None = None
     issueRefs: list[dict[str, Any]] = Field(default_factory=list)
+    workspaceView: str | None = None
+
+
+class WorkspaceMoveBody(BaseModel):
+    nodes: list[dict[str, Any]]
 
 
 class OrgBody(BaseModel):
@@ -227,7 +233,31 @@ def create_base_app() -> FastAPI:
                     "kinds": list(VMODEL_KINDS),
                 }
         mode = body.mode if body.mode in ("chat", "plan") else "chat"
-        return complete_chat(body.message, mode, body.issueRefs, engineer, body.model)
+        result = complete_chat(body.message, mode, body.issueRefs, engineer, body.model)
+        try:
+            written = apply_chat_graph(body.message, body.workspaceView, result.get("content"))
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        result["workspace"] = written
+        return result
+
+    @app.get("/api/workspace")
+    def get_workspace() -> dict[str, Any]:
+        return load_all_graphs()
+
+    @app.get("/api/workspace/{view}")
+    def get_workspace_graph(view: str) -> dict[str, Any]:
+        try:
+            return load_graph(view)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.put("/api/workspace/{view}")
+    def put_workspace_graph(view: str, body: WorkspaceMoveBody) -> dict[str, Any]:
+        try:
+            return save_positions(view, body.nodes)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
 
     @app.get("/.well-known/agent-card.json")
     def well_known(request: Request) -> dict[str, Any]:
