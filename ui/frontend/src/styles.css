@@ -292,14 +292,14 @@ input[type="file"]::file-selector-button {
   flex-shrink: 0;
 }
 
-.nav, .center, .rail {
+.nav, section.center, .rail {
   background: var(--bg-pane);
   min-width: 0;
   min-height: 0;
   overflow: auto;
 }
 .nav, .rail { background: var(--bg-raised); }
-.center { overflow: hidden; }
+section.center { overflow: hidden; }
 .nav, .rail { border: 0; }
 .nav { overflow: auto; }
 .rail { display: flex; flex-direction: column; overflow: hidden; }
@@ -320,7 +320,7 @@ input[type="file"]::file-selector-button {
   letter-spacing: 0.04em;
 }
 .rail .composer-row .primary { margin-left: auto; }
-.center { display: flex; flex-direction: column; }
+section.center { display: flex; flex-direction: column; }
 
 .pane-head {
   display: flex;
@@ -1151,15 +1151,15 @@ input[type="file"]::file-selector-button {
 }
 .status b { font-weight: var(--bold); color: var(--ink); }
 
-.center > .pane-body,
-.center > .issues-split,
-.center > .team-host {
+section.center > .pane-body,
+section.center > .issues-split,
+section.center > .team-host {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
-.center > .issues-split { flex-direction: row; }
+section.center > .issues-split { flex-direction: row; }
 .hierarchy-pane { gap: 0; }
 .chart {
   position: relative;
@@ -1386,7 +1386,7 @@ fieldset.field input[type="checkbox"] {
   overflow: hidden;
 }
 .aid-workspace [data-tab-panels] .nav,
-.aid-workspace [data-tab-panels] .center,
+.aid-workspace [data-tab-panels] section.center,
 .aid-workspace [data-tab-panels] .rail {
   flex: 1 1 auto;
   min-height: 0;
@@ -1598,8 +1598,8 @@ fieldset.field input[type="checkbox"] {
 
 @media (max-width: 899px) {
   .status { flex-wrap: wrap; height: auto; min-height: var(--status-h); }
-  .center { overflow: auto; }
-  .center > .issues-split,
+  section.center { overflow: auto; }
+  section.center > .issues-split,
   .issues-split {
     flex-direction: column;
     overflow: auto;
@@ -1740,41 +1740,91 @@ fieldset.field input[type="checkbox"] {
   bottom: 16px;
 }
 .chart-pov { bottom: 16px; }
-.chart-chrome-panel {
+.chart-tools-panel {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
   gap: var(--s2);
-  max-width: min(720px, calc(100% - 24px));
+  margin: 0 0 0 48px;
+  background: transparent;
+  width: max-content;
+  height: max-content;
+  max-height: none;
+  overflow: visible;
+}
+.chart-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: var(--s1);
+  background: var(--bg-chart-raised);
+  border: 1px solid var(--chart-line);
+}
+.chart-tool {
+  width: var(--s6);
+  height: var(--s6);
+  min-width: var(--s6);
+  min-height: var(--s6);
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+}
+.chart-tool svg {
+  width: 16px;
+  height: 16px;
+}
+.chart-tool:hover { background: var(--hover); }
+.chart-tool[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--accent-soft);
+}
+.chart-tool:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 1px;
+}
+.chart-tool:disabled {
+  color: var(--disabled);
+  cursor: default;
+}
+.chart-find-pop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  width: min(240px, calc(100vw - 48px));
   padding: var(--s2);
   background: var(--bg-chart-raised);
   border: 1px solid var(--chart-line);
   color: var(--ink);
 }
-.chart-find {
-  display: flex;
-  gap: var(--s2);
-  align-items: center;
-}
-.chart-find label {
-  font-size: var(--micro);
-  letter-spacing: var(--track);
-  text-transform: uppercase;
-}
-.chart-find input,
-.chart-shape select {
-  min-height: 28px;
+.chart-find-pop input {
+  min-height: var(--s6);
   background: var(--bg-chart);
   color: var(--ink);
   border: 1px solid var(--chart-line);
 }
-.chart-chrome-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2);
-  align-items: center;
+.chart-find-pop input:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 1px;
 }
-.chart-chrome-row button,
-.chart-find button,
+.chart-more-menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 168px;
+  padding: var(--s1);
+  background: var(--bg-chart-raised);
+  border: 1px solid var(--chart-line);
+}
+.chart-more-shapes {
+  display: flex;
+  flex-direction: column;
+}
+.chart-more-menu button,
+.chart-find-hits button,
 .chart-node-toolbar button,
 .chart-context button,
 .chart-edge-delete {
@@ -1784,14 +1834,38 @@ fieldset.field input[type="checkbox"] {
   background: var(--bg-chart);
   color: var(--ink);
 }
-.chart-zoom-readout {
-  min-width: 40px;
-  font-size: var(--caption);
+.chart-more-menu button {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  border-color: transparent;
+  background: transparent;
+  text-align: left;
+}
+.chart-more-menu button svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.chart-more-menu button:hover,
+.chart-more-menu button[aria-checked="true"],
+.chart-more-menu button[aria-pressed="true"] {
+  background: var(--hover);
+}
+.chart-more-menu button:focus-visible,
+.chart-find-hits button:focus-visible,
+.chart-context button:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 1px;
 }
 .chart-find-hits {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+.chart-find-hits button {
+  width: 100%;
+  text-align: left;
 }
 .chart-shortcuts ul {
   list-style: none;
@@ -1891,7 +1965,8 @@ fieldset.field input[type="checkbox"] {
   .org-node .react-flow__handle,
   .team-node .react-flow__handle,
   .chart-rotate,
-  .chart-chrome-row button,
+  .chart-tool,
+  .chart-more-menu button,
   .node-tag {
     min-width: 28px;
     min-height: 28px;

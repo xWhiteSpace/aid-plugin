@@ -182,6 +182,18 @@ export function App() {
   }, []);
 
   function onCommand(id: RibbonCommand) {
+    if (id === "zoomIn" || id === "zoomOut" || id === "fitView" || id === "lock") {
+      if (id === "lock") setInteractive((current) => !current);
+      else {
+        setFlowCommand(id);
+        setFlowTick((tick) => tick + 1);
+      }
+      if (command !== "hierarchy" && command !== "team") {
+        setCommand("team");
+        focus("team");
+      }
+      return;
+    }
     setCommand(id);
     if (id === "chat" || id === "plan") {
       setMode(id);
@@ -196,18 +208,6 @@ export function App() {
     const settings = leaderSettingsView(id);
     if (settings) {
       setSettingsView(settings);
-      return;
-    }
-    if (id === "zoomIn" || id === "zoomOut" || id === "fitView" || id === "lock") {
-      if (id === "lock") setInteractive((current) => !current);
-      else {
-        setFlowCommand(id);
-        setFlowTick((tick) => tick + 1);
-      }
-      if (command !== "hierarchy" && command !== "team") {
-        setCommand("team");
-        focus("team");
-      }
       return;
     }
     const pane = paneForCommand(id);

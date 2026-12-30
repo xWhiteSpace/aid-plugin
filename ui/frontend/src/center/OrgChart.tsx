@@ -754,7 +754,8 @@ export function OrgChart({
   }
 
   useChartKeys({
-    onFind: () => document.getElementById("hierarchy-find")?.focus(),
+    enabled: () => Boolean(shellRef.current && shellRef.current.getBoundingClientRect().width > 0),
+    onFind: () => window.dispatchEvent(new CustomEvent("aid-chart-find", { detail: "hierarchy" })),
     onSelectAll: () => setRfNodes((current) => current.map((node) => ({ ...node, selected: true }))),
     onUndo: undo,
     onRedo: redo,
@@ -767,7 +768,7 @@ export function OrgChart({
     onFitSelection: () => fitSelection(),
     onShortcuts: () => session.setShortcutsOpen(!session.shortcutsOpen),
     onEscape: () => {
-      if (session.menu || session.shortcutsOpen) {
+      if (session.menu || session.shortcutsOpen || document.querySelector(".chart-find-pop, .chart-more-menu")) {
         session.setMenu(null);
         session.setShortcutsOpen(false);
         return;

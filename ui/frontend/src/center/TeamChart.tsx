@@ -284,7 +284,8 @@ function ChartCanvas({
   }
 
   useChartKeys({
-    onFind: () => document.getElementById(`team-${defaultPov}-find`)?.focus(),
+    enabled: () => Boolean(shellRef.current && shellRef.current.getBoundingClientRect().width > 0),
+    onFind: () => window.dispatchEvent(new CustomEvent("aid-chart-find", { detail: `team-${defaultPov}` })),
     onSelectAll: () => setNodes((current) => current.map((node) => ({ ...node, selected: true }))),
     onUndo: () => {
       setHistory((current) => {
@@ -346,8 +347,11 @@ function ChartCanvas({
     },
     onShortcuts: () => session.setShortcutsOpen(!session.shortcutsOpen),
     onEscape: () => {
-      session.setMenu(null);
-      session.setShortcutsOpen(false);
+      if (session.menu || session.shortcutsOpen || document.querySelector(".chart-find-pop, .chart-more-menu")) {
+        session.setMenu(null);
+        session.setShortcutsOpen(false);
+        return;
+      }
       setPicked(null);
       setDrawerOpen(false);
     },

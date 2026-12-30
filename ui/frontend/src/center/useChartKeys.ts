@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 
 type Handlers = {
+  enabled?: () => boolean;
   onFind?: () => void;
   onSelectAll?: () => void;
   onUndo?: () => void;
@@ -22,6 +23,7 @@ function typingTarget(target: EventTarget | null): boolean {
 export function useChartKeys(handlers: Handlers) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (handlers.enabled && !handlers.enabled()) return;
       if (event.key === "Escape") {
         handlers.onEscape?.();
         return;

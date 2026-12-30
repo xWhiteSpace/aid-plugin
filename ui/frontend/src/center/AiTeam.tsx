@@ -742,7 +742,8 @@ export function AiTeam({
   }
 
   useChartKeys({
-    onFind: () => document.getElementById("ai-team-find")?.focus(),
+    enabled: () => Boolean(shellRef.current && shellRef.current.getBoundingClientRect().width > 0),
+    onFind: () => window.dispatchEvent(new CustomEvent("aid-chart-find", { detail: "ai-team" })),
     onSelectAll: () => setRfNodes((current) => current.map((node) => ({ ...node, selected: true }))),
     onUndo: undo,
     onRedo: redo,
@@ -759,7 +760,7 @@ export function AiTeam({
     },
     onShortcuts: () => session.setShortcutsOpen(!session.shortcutsOpen),
     onEscape: () => {
-      if (session.menu || session.shortcutsOpen) {
+      if (session.menu || session.shortcutsOpen || document.querySelector(".chart-find-pop, .chart-more-menu")) {
         session.setMenu(null);
         session.setShortcutsOpen(false);
         return;
