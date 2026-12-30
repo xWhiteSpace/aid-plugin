@@ -26,7 +26,7 @@ import { rosterToFlow, teamRosterOrg, type TeamAgentData, type TeamDeptData, typ
 import type { Engineer, Issue, OrgNode } from "../types";
 import { ChartActionsProvider, NodeTag, type FlowCommand } from "./chartActions";
 import { centerSelection, type ChartFlow } from "./chartViewport";
-import { floatingEdgeTypes } from "./floatingEdge";
+import { floatingEdgeTypes, withFlowingEdges } from "./floatingEdge";
 import { NodePorts } from "./nodePorts";
 import { PropertyDrawer } from "./PropertyDrawer";
 
@@ -170,7 +170,7 @@ type Props = {
   issues: Issue[];
   org: OrgNode[];
   selectedId?: string | null;
-  onSelect: (engineerId: string) => void;
+  onSelect: (engineerId: string | null) => void;
   onHire: () => void;
   onEdit: (engineerId: string) => void;
   onTag: (label: string) => void;
@@ -296,6 +296,7 @@ export function AiTeam({
   const [fitGeneration, setFitGeneration] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [picked, setPicked] = useState<{ kind: "node" | "edge"; id: string } | null>(null);
+  const pickedRef = useRef(picked);
   const shellRef = useRef<HTMLDivElement>(null);
   const [rfNodes, setRfNodes] = useNodesState<TeamFlowNode>([]);
   const [rfEdges, setRfEdges] = useEdgesState<Edge>([]);
@@ -306,6 +307,7 @@ export function AiTeam({
   const engineersRef = useRef(engineers);
   const issuesRef = useRef(issues);
   onCommitRef.current = onCommit;
+  pickedRef.current = picked;
   engineersRef.current = engineers;
   issuesRef.current = issues;
 
@@ -339,7 +341,7 @@ export function AiTeam({
       });
       return decorateNodes(next, engineersRef.current, issuesRef.current, selectedId);
     });
-    setRfEdges(flow.edges);
+    setRfEdges(withFlowingEdges(flow.edges, pickedRef.current));
   }, [structureKey, selectedId, setRfNodes, setRfEdges]);
 
   useEffect(() => {
@@ -355,6 +357,10 @@ export function AiTeam({
       ),
     );
   }, [issueKey, issues, engineers, selectedId, setRfNodes]);
+
+  useEffect(() => {
+    setRfEdges((current) => withFlowingEdges(current, picked));
+  }, [picked, setRfEdges]);
 
   useEffect(() => {
     if (!roster.length) return;
@@ -418,6 +424,25 @@ export function AiTeam({
   const selectedNode = rfNodes.find((node) => node.id === picked?.id);
   const selectedEdge = rfEdges.find((edge) => edge.id === picked?.id);
 
+  function clearSelection() {
+    setPicked(null);
+    setDrawerOpen(false);
+    onSelect(null);
+  }
+
+  useEffect(() => {
+    if (!picked) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (document.querySelector(".side-drawer")) return;
+      setPicked(null);
+      setDrawerOpen(false);
+      onSelect(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [picked, onSelect]);
+
   if (!engineers.length) {
     return (
       <div className="pane-body">
@@ -454,10 +479,7 @@ export function AiTeam({
               onNodeDragStop={queueSave}
               onNodeClick={onNodeClick}
               onEdgeClick={onEdgeClick}
-              onPaneClick={() => {
-                setPicked(null);
-                setDrawerOpen(false);
-              }}
+              onPaneClick={clearSelection}
               fitGeneration={fitGeneration}
               flowCommand={flowCommand}
               flowTick={flowTick}

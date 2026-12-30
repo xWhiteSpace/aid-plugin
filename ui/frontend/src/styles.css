@@ -1555,9 +1555,8 @@ fieldset.field input[type="checkbox"] {
   white-space: nowrap;
 }
 .react-flow__edge.animated .react-flow__edge-path {
-  stroke: #00e5ff;
+  stroke: #22c55e;
   stroke-width: 2;
-  filter: drop-shadow(0 0 4px #00e5ff);
 }
 .node-tag {
   position: absolute;

@@ -35,7 +35,7 @@ import {
   type FlowOrgNode,
   type RankDir,
 } from "../org/layout";
-import { floatingEdgeTypes } from "./floatingEdge";
+import { floatingEdgeTypes, withFlowingEdges } from "./floatingEdge";
 import { NodePorts } from "./nodePorts";
 import {
   applyLiveWorkRefresh,
@@ -123,7 +123,7 @@ type Props = {
   engineers?: Engineer[];
   issues: Issue[];
   selectedId?: string | null;
-  onSelect: (id: string) => void;
+  onSelect: (id: string | null) => void;
   onAttach?: (issue: Issue, parentId: string) => void;
   onCommit: (nodes: OrgNode[]) => Promise<void>;
   onTag: (label: string) => void;
@@ -282,12 +282,14 @@ export function OrgChart({
   const dirtyLayout = useRef(false);
   const onCommitRef = useRef(onCommit);
   const selectedRef = useRef(selectedId);
+  const pickedRef = useRef(picked);
   const saveTimer = useRef<number | null>(null);
   const descriptionsRef = useRef<Record<string, string>>({});
   const issuesRef = useRef(issues);
   const nodesRef = useRef(liveNodes);
   onCommitRef.current = onCommit;
   selectedRef.current = selectedId;
+  pickedRef.current = picked;
   descriptionsRef.current = Object.fromEntries(engineers.map((eng) => [eng.id, eng.description]));
   issuesRef.current = issues;
   nodesRef.current = liveNodes;
@@ -322,7 +324,7 @@ export function OrgChart({
     for (const node of merged) nextPositions.set(node.id, node.position);
     positions.current = nextPositions;
     setRfNodes(merged.map((node) => withWorkBadge(node, source, issuesRef.current, node.id === selectedRef.current || node.data.engineerId === selectedRef.current)));
-    setRfEdges(flow.edges);
+    setRfEdges(withFlowingEdges(flow.edges, pickedRef.current));
     if (laidOutDir.current !== direction) {
       laidOutDir.current = direction;
       setFitGeneration((current) => current + 1);
@@ -355,6 +357,10 @@ export function OrgChart({
       })),
     );
   }, [selectedId, setRfNodes]);
+
+  useEffect(() => {
+    setRfEdges((current) => withFlowingEdges(current, picked));
+  }, [picked, setRfEdges]);
 
   useEffect(() => {
     if (!liveNodes.length) return;
@@ -417,6 +423,25 @@ export function OrgChart({
 
   const selectedNode = rfNodes.find((node) => node.id === picked?.id);
   const selectedEdge = rfEdges.find((edge) => edge.id === picked?.id);
+
+  function clearSelection() {
+    setPicked(null);
+    setDrawerOpen(false);
+    onSelect(null);
+  }
+
+  useEffect(() => {
+    if (!picked) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (document.querySelector(".side-drawer")) return;
+      setPicked(null);
+      setDrawerOpen(false);
+      onSelect(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [picked, onSelect]);
 
   function rememberConnection(parentId: string, childId: string) {
     const reason = connectionError(draftRef.current, parentId, childId);
@@ -517,10 +542,7 @@ export function OrgChart({
               onNodeDragStop={queueSave}
               onNodeClick={onNodeClick}
               onEdgeClick={onEdgeClick}
-              onPaneClick={() => {
-                setPicked(null);
-                setDrawerOpen(false);
-              }}
+              onPaneClick={clearSelection}
               fitGeneration={fitGeneration}
               flowCommand={flowCommand}
               flowTick={flowTick}

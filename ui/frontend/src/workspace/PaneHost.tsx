@@ -109,7 +109,7 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github"> }) {
           engineers={shell.engineers}
           issues={shell.issues}
           selectedId={shell.selectedEngineer}
-          onSelect={(id) => shell.onSelectEngineer(id || null)}
+          onSelect={shell.onSelectEngineer}
           onAttach={shell.onAttach}
           onCommit={shell.onCommit}
           onTag={shell.onTagCite}

@@ -4,12 +4,29 @@ import {
   Position,
   getBezierPath,
   useInternalNode,
+  type Edge,
   type EdgeProps,
   type InternalNode,
   type Node,
 } from "@xyflow/react";
 
 type Point = { x: number; y: number };
+
+const IDLE_EDGE = { stroke: "rgba(168, 206, 255, 0.62)", strokeWidth: 1 };
+const FLOW_EDGE = { stroke: "#22c55e", strokeWidth: 2 };
+
+export function withFlowingEdges(
+  edges: Edge[],
+  picked: { kind: "node" | "edge"; id: string } | null,
+): Edge[] {
+  return edges.map((edge) => {
+    const hot =
+      picked?.kind === "node"
+        ? edge.source === picked.id || edge.target === picked.id
+        : picked?.kind === "edge" && edge.id === picked.id;
+    return { ...edge, animated: Boolean(hot), style: hot ? FLOW_EDGE : IDLE_EDGE };
+  });
+}
 
 function nodeBox(node: InternalNode<Node>) {
   const width = node.measured.width ?? node.width ?? 160;

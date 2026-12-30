@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Position, type InternalNode, type Node } from "@xyflow/react";
-import { getEdgeParams, getEdgePosition, getNodeIntersection } from "./floatingEdge";
+import { getEdgeParams, getEdgePosition, getNodeIntersection, withFlowingEdges } from "./floatingEdge";
 
 function fakeNode(id: string, x: number, y: number, width = 160, height = 56): InternalNode<Node> {
   return {
@@ -30,5 +30,42 @@ describe("floating edges", () => {
     expect(params.sy).toBeGreaterThan(28);
     expect(params.tx).toBeLessThan(300);
     expect(params.ty).toBeLessThan(208);
+  });
+
+  it("animates the edges attached to the clicked node", () => {
+    const edges = withFlowingEdges(
+      [
+        { id: "a-b", source: "a", target: "b" },
+        { id: "b-c", source: "b", target: "c" },
+        { id: "c-d", source: "c", target: "d" },
+      ],
+      { kind: "node", id: "b" },
+    );
+    expect(edges.filter((edge) => edge.animated).map((edge) => edge.id)).toEqual(["a-b", "b-c"]);
+    expect(edges.find((edge) => edge.id === "c-d")?.animated).toBe(false);
+  });
+
+  it("puts the solid lines back when the selection is cleared", () => {
+    const selected = withFlowingEdges(
+      [
+        { id: "a-b", source: "a", target: "b" },
+        { id: "b-c", source: "b", target: "c" },
+      ],
+      { kind: "node", id: "b" },
+    );
+    const cleared = withFlowingEdges(selected, null);
+    expect(cleared.every((edge) => !edge.animated)).toBe(true);
+  });
+
+  it("moves the flowing dashes when another node is clicked", () => {
+    const first = withFlowingEdges(
+      [
+        { id: "a-b", source: "a", target: "b" },
+        { id: "b-c", source: "b", target: "c" },
+      ],
+      { kind: "node", id: "a" },
+    );
+    const next = withFlowingEdges(first, { kind: "node", id: "c" });
+    expect(next.filter((edge) => edge.animated).map((edge) => edge.id)).toEqual(["b-c"]);
   });
 });
