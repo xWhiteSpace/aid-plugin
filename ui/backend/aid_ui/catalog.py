@@ -262,6 +262,7 @@ def hire_engineer(payload: dict[str, Any]) -> dict[str, Any]:
         "source": "hired",
         "readonly": False,
         "cloneOf": payload.get("cloneOf") or None,
+        "reportsTo": payload.get("reportsTo") or payload.get("cloneOf") or None,
         "model": str(payload.get("model") or "inherit-parent").strip() or "inherit-parent",
         "picture": str(payload.get("picture") or "").strip(),
         "createdBy": str(payload.get("createdBy") or "person").strip() or "person",
@@ -275,7 +276,10 @@ def hire_engineer(payload: dict[str, Any]) -> dict[str, Any]:
     path = root / ("%s.json" % agent_id)
     rec["file"] = str(path)
     path.write_text(json.dumps(rec, indent=2) + "\n", encoding="utf-8")
-    return enrich_engineer(rec)
+    hired = enrich_engineer(rec)
+    from aid_ui.org import add_engineer_to_saved_org
+    add_engineer_to_saved_org(hired)
+    return hired
 
 
 def edit_engineer(agent_id: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -328,3 +332,5 @@ def delete_engineer(agent_id: str) -> None:
     path = Path(current["file"])
     if path.is_file():
         path.unlink()
+    from aid_ui.org import remove_engineer_from_saved_org
+    remove_engineer_from_saved_org(agent_id)

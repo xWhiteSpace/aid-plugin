@@ -20,7 +20,7 @@ from aid_ui.github import (
     poll_device_login,
     start_device_login,
 )
-from aid_ui.org import default_org, leader_rank_order, load_org_cache, resolve_org, save_org_cache, validate_org
+from aid_ui.org import load_current_org, load_org_cache, save_org_cache, saved_hierarchy, validate_org
 from aid_ui.paths import frontend_dist
 from aid_ui.profiles import get_profile, list_profiles, save_project_profile
 from aid_ui.runtime import complete_chat, cursor_models_payload, status_payload, try_agentos
@@ -39,6 +39,7 @@ class HireBody(BaseModel):
     instructionsExpertise: str = ""
     kinds: list[str] = Field(default_factory=list)
     cloneOf: str | None = None
+    reportsTo: str | None = None
     model: str = "inherit-parent"
     picture: str = ""
     createdBy: str = ""
@@ -279,19 +280,16 @@ def create_base_app() -> FastAPI:
 
     @app.get("/api/hierarchy")
     def get_hierarchy() -> dict[str, Any]:
-        data = default_org()
-        data["rankOrder"] = leader_rank_order(data)
-        return data
+        return saved_hierarchy()
 
     @app.get("/api/org")
     def get_org(owner: str | None = None, repo: str | None = None) -> dict[str, Any]:
         client = gh()
         o, r = repo_pair(owner, repo)
-        cached = load_org_cache()
-        if cached:
-            return {"live": client.live, **cached}
-        remote = client.load_hierarchy_issue(o, r) if client.live else None
-        data = resolve_org(remote)
+        remote = None
+        if load_org_cache() is None and client.live:
+            remote = client.load_hierarchy_issue(o, r)
+        data = load_current_org(remote)
         return {"live": client.live, **data}
 
     @app.put("/api/org")

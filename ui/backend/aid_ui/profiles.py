@@ -257,8 +257,11 @@ def save_project_profile(agent_id: str, payload: dict[str, Any]) -> dict[str, An
     overlay = load_project_overlay(agent_id) or {}
     patch: dict[str, Any] = {}
     for key in CUSTOM_KEYS:
-        if key in payload and payload[key] is not None:
-            patch[key] = payload[key]
+        if key not in payload:
+            continue
+        if payload[key] is None and key != "reportsTo":
+            continue
+        patch[key] = payload[key]
     if "instructions" in patch and not isinstance(patch["instructions"], dict):
         raise ValueError("instructions must be an object")
     if "lifetime" in patch and not isinstance(patch["lifetime"], dict):
@@ -290,4 +293,6 @@ def save_project_profile(agent_id: str, payload: dict[str, Any]) -> dict[str, An
     saved = get_profile(agent_id)
     if saved is None:
         raise KeyError(agent_id)
+    from aid_ui.org import sync_profile_to_saved_org
+    sync_profile_to_saved_org(saved)
     return saved
