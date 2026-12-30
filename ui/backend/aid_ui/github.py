@@ -22,6 +22,10 @@ SKIP_NAMES = {".git", "node_modules", "__pycache__", "dist", ".venv", "venv", ".
 MAX_FILE_BYTES = 256 * 1024
 
 
+class IsAFileError(Exception):
+    pass
+
+
 def stored_github_token() -> str:
     path = github_token_path()
     if not path.is_file():
@@ -352,7 +356,7 @@ class GitHubClient:
                     "name": item.get("name") or item.get("login"),
                     "avatar": item.get("avatar_url"),
                 }
-        return {"login": "GitHub", "name": "GitHub", "avatar": ""}
+        return None
 
     def _repo_row(self, item: dict[str, Any]) -> dict[str, Any]:
         return {
@@ -433,30 +437,33 @@ class GitHubClient:
     def issues(self, owner: str, repo: str) -> list[dict[str, Any]]:
         if not self.live:
             return demo_issues()
-        with _client(self.token) as client:
-            res = client.get(
-                "/repos/%s/%s/issues" % (owner, repo),
-                params={"state": "all", "per_page": 50},
-            )
-            res.raise_for_status()
-            rows = []
-            for item in res.json():
-                if item.get("pull_request"):
-                    continue
-                labels = [lab.get("name") if isinstance(lab, dict) else str(lab) for lab in item.get("labels") or []]
-                kind = next((k for k in ("USR", "REQ", "FNC", "CMP", "UNT", "TST") if k in labels or k in (item.get("title") or "")), None)
-                rows.append({
-                    "id": item.get("id"),
-                    "number": item.get("number"),
-                    "title": item.get("title"),
-                    "state": item.get("state"),
-                    "body": item.get("body") or "",
-                    "labels": labels,
-                    "kind": kind,
-                    "url": item.get("html_url"),
-                    "stub": False,
-                })
-            return rows
+        try:
+            with _client(self.token) as client:
+                res = client.get(
+                    "/repos/%s/%s/issues" % (owner, repo),
+                    params={"state": "all", "per_page": 50},
+                )
+                res.raise_for_status()
+                rows = []
+                for item in res.json():
+                    if item.get("pull_request"):
+                        continue
+                    labels = [lab.get("name") if isinstance(lab, dict) else str(lab) for lab in item.get("labels") or []]
+                    kind = next((k for k in ("USR", "REQ", "FNC", "CMP", "UNT", "TST") if k in labels or k in (item.get("title") or "")), None)
+                    rows.append({
+                        "id": item.get("id"),
+                        "number": item.get("number"),
+                        "title": item.get("title"),
+                        "state": item.get("state"),
+                        "body": item.get("body") or "",
+                        "labels": labels,
+                        "kind": kind,
+                        "url": item.get("html_url"),
+                        "stub": False,
+                    })
+                return rows
+        except (httpx.HTTPError, ValueError, TypeError, OSError):
+            return demo_issues()
 
     def issue_comments(self, owner: str, repo: str, number: int) -> list[dict[str, Any]]:
         if not self.live:
@@ -587,13 +594,16 @@ class GitHubClient:
         }
         """ % (item_fields, item_fields)
         found: dict[str, dict[str, Any]] = {}
-        with _client(self.token) as client:
-            for project in self._project_nodes(client, repo_query, {"owner": owner, "name": repo}, ("repository", "projectsV2")):
-                if project.get("id"):
-                    found[str(project["id"])] = project
-            for project in self._project_nodes(client, owner_query, {"owner": owner}, ("repositoryOwner", "projectsV2")):
-                if project.get("id"):
-                    found[str(project["id"])] = project
+        try:
+            with _client(self.token) as client:
+                for project in self._project_nodes(client, repo_query, {"owner": owner, "name": repo}, ("repository", "projectsV2")):
+                    if project.get("id"):
+                        found[str(project["id"])] = project
+                for project in self._project_nodes(client, owner_query, {"owner": owner}, ("repositoryOwner", "projectsV2")):
+                    if project.get("id"):
+                        found[str(project["id"])] = project
+        except (httpx.HTTPError, ValueError, TypeError, OSError):
+            return demo_projects()
         rows = [self._project_row(project) for project in found.values()]
         rows.sort(key=lambda row: str(row.get("title") or "").lower())
         return rows
@@ -603,27 +613,32 @@ class GitHubClient:
         if not self.live:
             return local_contents(clean)
         suffix = "/%s" % quote(clean, safe="/") if clean else ""
-        with _client(self.token) as client:
-            res = client.get("/repos/%s/%s/contents%s" % (owner, repo, suffix))
-            if res.status_code == 404:
-                raise FileNotFoundError(clean)
-            res.raise_for_status()
-            payload = res.json()
-            if isinstance(payload, dict):
-                raise IsAFileError(clean or path)
-            rows = []
-            for item in payload:
-                kind = "dir" if item.get("type") == "dir" else "file"
-                name = item.get("name") or ""
-                if name in SKIP_NAMES:
-                    continue
-                rows.append({
-                    "name": name,
-                    "path": item.get("path") or name,
-                    "type": kind,
-                    "size": item.get("size") or 0,
-                })
-            return sort_entries(rows)
+        try:
+            with _client(self.token) as client:
+                res = client.get("/repos/%s/%s/contents%s" % (owner, repo, suffix))
+                if res.status_code == 404:
+                    raise FileNotFoundError(clean)
+                res.raise_for_status()
+                payload = res.json()
+                if isinstance(payload, dict):
+                    raise IsAFileError(clean or path)
+                rows = []
+                for item in payload:
+                    kind = "dir" if item.get("type") == "dir" else "file"
+                    name = item.get("name") or ""
+                    if name in SKIP_NAMES:
+                        continue
+                    rows.append({
+                        "name": name,
+                        "path": item.get("path") or name,
+                        "type": kind,
+                        "size": item.get("size") or 0,
+                    })
+                return sort_entries(rows)
+        except (FileNotFoundError, IsAFileError, ValueError):
+            raise
+        except (httpx.HTTPError, TypeError, OSError):
+            return local_contents(clean)
 
     def file(self, owner: str, repo: str, path: str) -> dict[str, Any]:
         clean = clean_repo_path(path)
@@ -631,15 +646,20 @@ class GitHubClient:
             raise IsADirectoryError(path)
         if not self.live:
             return local_file(clean)
-        with _client(self.token) as client:
-            res = client.get("/repos/%s/%s/contents/%s" % (owner, repo, quote(clean, safe="/")))
-            if res.status_code == 404:
-                raise FileNotFoundError(clean)
-            res.raise_for_status()
-            payload = res.json()
-            if isinstance(payload, list) or payload.get("type") == "dir":
-                raise IsADirectoryError(clean)
-            return decode_github_file(payload, clean)
+        try:
+            with _client(self.token) as client:
+                res = client.get("/repos/%s/%s/contents/%s" % (owner, repo, quote(clean, safe="/")))
+                if res.status_code == 404:
+                    raise FileNotFoundError(clean)
+                res.raise_for_status()
+                payload = res.json()
+                if isinstance(payload, list) or payload.get("type") == "dir":
+                    raise IsADirectoryError(clean)
+                return decode_github_file(payload, clean)
+        except (FileNotFoundError, IsADirectoryError, ValueError):
+            raise
+        except (httpx.HTTPError, TypeError, OSError):
+            return local_file(clean)
 
     def raw_file(self, owner: str, repo: str, path: str) -> tuple[bytes, str]:
         clean = clean_repo_path(path)
@@ -652,15 +672,25 @@ class GitHubClient:
             if target.is_dir():
                 raise IsADirectoryError(clean)
             return target.read_bytes()[:MAX_FILE_BYTES], content_type_for(clean)
-        with _client(self.token) as client:
-            res = client.get("/repos/%s/%s/contents/%s" % (owner, repo, quote(clean, safe="/")))
-            if res.status_code == 404:
+        try:
+            with _client(self.token) as client:
+                res = client.get("/repos/%s/%s/contents/%s" % (owner, repo, quote(clean, safe="/")))
+                if res.status_code == 404:
+                    raise FileNotFoundError(clean)
+                res.raise_for_status()
+                payload = res.json()
+                if isinstance(payload, list) or payload.get("type") == "dir":
+                    raise IsADirectoryError(clean)
+                return decode_github_bytes(payload)[:MAX_FILE_BYTES], content_type_for(clean)
+        except (FileNotFoundError, IsADirectoryError, ValueError):
+            raise
+        except (httpx.HTTPError, TypeError, OSError):
+            target = _safe_local_path(clean)
+            if not target.exists():
                 raise FileNotFoundError(clean)
-            res.raise_for_status()
-            payload = res.json()
-            if isinstance(payload, list) or payload.get("type") == "dir":
+            if target.is_dir():
                 raise IsADirectoryError(clean)
-            return decode_github_bytes(payload)[:MAX_FILE_BYTES], content_type_for(clean)
+            return target.read_bytes()[:MAX_FILE_BYTES], content_type_for(clean)
 
     def load_hierarchy_issue(self, owner: str, repo: str) -> dict[str, Any] | None:
         if not self.live:

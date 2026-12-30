@@ -14,6 +14,7 @@ from aid_ui.a2a import agent_card, completed_task, jsonrpc_error, message_text, 
 from aid_ui.catalog import delete_engineer, edit_engineer, get_engineer, hire_engineer, list_engineers
 from aid_ui.github import (
     GitHubClient,
+    IsAFileError,
     clear_github_token,
     default_repo,
     poll_device_login,
