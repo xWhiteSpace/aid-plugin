@@ -596,6 +596,18 @@ button { cursor: pointer; }
 .org-node.deliverable { min-height: 56px; border-left-width: 4px; }
 .org-node.selected { outline: 2px solid var(--accent); }
 .org-node:hover { border-color: var(--accent); }
+.work-badge {
+  display: inline-block;
+  margin-top: var(--s1);
+  padding: 0 var(--s1);
+  border: 1px solid var(--line);
+  font-size: var(--caption);
+  line-height: 16px;
+  color: var(--muted);
+}
+.work-badge.work-open { color: var(--accent); border-color: var(--accent); }
+.work-badge.work-closed { color: var(--success); border-color: var(--success); }
+.work-badge.work-missing { color: var(--danger); border-color: var(--danger); }
 
 .modal-back {
   position: fixed;

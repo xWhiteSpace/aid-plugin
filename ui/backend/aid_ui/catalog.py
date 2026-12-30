@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from aid_ui import VMODEL_KINDS
-from aid_ui.paths import agents_dir, engineers_dir
+from aid_ui.paths import agents_dir, engineers_dir, project_agents_dir
 
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n?(.*)\Z", re.S)
 KIND_HINTS = {
@@ -112,6 +112,32 @@ def load_overlays(directory: Path | None = None) -> dict[str, dict[str, Any]]:
     return out
 
 
+def load_project_profiles(directory: Path | None = None) -> dict[str, dict[str, Any]]:
+    root = directory or project_agents_dir()
+    out: dict[str, dict[str, Any]] = {}
+    if not root.is_dir():
+        return out
+    for path in sorted(root.glob("*.json")):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            continue
+        agent_id = str(data.get("id") or path.stem)
+        data["id"] = agent_id
+        data["file"] = str(path)
+        out[agent_id] = data
+    return out
+
+
+def _merge_profile_fields(row: dict[str, Any], overlay: dict[str, Any]) -> dict[str, Any]:
+    merged = dict(row)
+    for key in ("name", "description", "instructions", "kinds"):
+        if key in overlay and overlay[key] is not None:
+            merged[key] = overlay[key]
+    if merged.get("kinds"):
+        merged["kinds"] = [k for k in merged["kinds"] if k in VMODEL_KINDS]
+    return merged
+
+
 def list_engineers(
     plugin_dir: Path | None = None,
     hired_dir: Path | None = None,
@@ -122,15 +148,12 @@ def list_engineers(
     by_id = {row["id"]: row for row in rows}
     for agent_id, overlay in overlays.items():
         if agent_id in by_id:
-            merged = dict(by_id[agent_id])
-            for key in ("name", "description", "instructions", "kinds"):
-                if key in overlay and overlay[key] is not None:
-                    merged[key] = overlay[key]
-            if merged.get("kinds"):
-                merged["kinds"] = [k for k in merged["kinds"] if k in VMODEL_KINDS]
-            by_id[agent_id] = merged
+            by_id[agent_id] = _merge_profile_fields(by_id[agent_id], overlay)
     for hired in load_hired_engineers(hired_root):
         by_id[hired["id"]] = hired
+    for agent_id, overlay in load_project_profiles().items():
+        if agent_id in by_id:
+            by_id[agent_id] = _merge_profile_fields(by_id[agent_id], overlay)
     return sorted(by_id.values(), key=lambda r: r["id"])
 
 
@@ -186,22 +209,20 @@ def edit_engineer(agent_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         "instructions": payload.get("instructions", current.get("instructions")),
         "kinds": kinds if kinds is not None else current.get("kinds") or [],
     }
-    root = engineers_dir()
+    root = project_agents_dir()
     root.mkdir(parents=True, exist_ok=True)
-    if current.get("source") == "hired":
-        merged = dict(current)
-        merged.update(patch)
-        merged["id"] = agent_id
-        merged["source"] = "hired"
-        merged["readonly"] = False
-        path = Path(current.get("file") or (root / ("%s.json" % agent_id)))
-        merged["file"] = str(path)
-        path.write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
-        return merged
-    path = root / ("%s.overlay.json" % agent_id)
-    path.write_text(json.dumps(patch, indent=2) + "\n", encoding="utf-8")
+    path = root / ("%s.json" % agent_id)
+    stored = {
+        "id": agent_id,
+        "name": patch["name"],
+        "description": patch["description"],
+        "instructions": patch["instructions"],
+        "kinds": patch["kinds"],
+    }
+    path.write_text(json.dumps(stored, indent=2) + "\n", encoding="utf-8")
     updated = dict(current)
     updated.update(patch)
+    updated["customFile"] = str(path)
     return updated
 
 
@@ -214,3 +235,6 @@ def delete_engineer(agent_id: str) -> None:
     path = Path(current["file"])
     if path.is_file():
         path.unlink()
+    custom = project_agents_dir() / ("%s.json" % agent_id)
+    if custom.is_file():
+        custom.unlink()

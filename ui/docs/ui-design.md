@@ -119,7 +119,7 @@ Composer, thread, Plan/Chat toggle, model select, mic (Web Speech API, free), sp
 
 ## Org / hierarchy
 
-The leader hierarchy is built from `agents/profiles/<id>.json`. A.I.D is rank 1. Req Guardian is rank 2. The other ten leaders are rank 3 and report to A.I.D. Each edge stores `reports-to`, `owns-stage`, or `produces`. The AI Team Manager ribbon opens Leader profiles, Hierarchy, and Typed edges as settings. GitHub Issues/Projects remain the work board. Local `.aid/org.json` is the offline cache.
+The leader hierarchy is built from `agents/profiles/<id>.json`. A.I.D is rank 1. Req Guardian is rank 2. The other ten leaders are rank 3 and report to A.I.D. Each edge stores `reports-to`, `owns-stage`, or `produces`. The AI Team Manager ribbon opens Leader profiles, Hierarchy, and Typed edges as settings. GitHub Issues/Projects remain the work board. Local `.aid/org.json` is the saved hierarchy. React Flow + Dagre on an infinite dotted grid. Dragged positions stay on the node and autosave with the tree to version-controlled `.aid/org.json`. `GET /api/org` returns that local save when it exists. A GitHub hierarchy reload does not replace a newer local save. Live-work issue polls run less often than 8 seconds, skip the chart when the payload is unchanged, and update badges only. Profile edits autosave to `.aid/agents/<id>.json`.
 
 ## AI Team (settings)
 

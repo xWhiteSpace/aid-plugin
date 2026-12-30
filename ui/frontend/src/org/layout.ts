@@ -17,6 +17,8 @@ export type FlowOrgData = {
   engineerId?: string | null;
   description?: string;
   direction: RankDir;
+  workBadge?: string;
+  workState?: string;
 };
 
 export type FlowOrgNode = Node<FlowOrgData, "department" | "role" | "deliverable">;

@@ -1,12 +1,17 @@
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 import unittest
+from pathlib import Path
+
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
 from aid_ui.github import GitHubClient, demo_issues
+from aid_ui.org import load_org_cache, resolve_org, save_org_cache
 from aid_ui.runtime import stub_reply
 from aid_ui.server import create_base_app
 
@@ -94,6 +99,66 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(saved.status_code, 200)
         self.assertEqual(saved.json()["nodes"][1]["kind"], "USR")
         self.assertTrue(any(edge["relationship"] == "produces" for edge in saved.json()["edges"]))
+        loaded = self.client.get("/api/org").json()
+        self.assertEqual(loaded["nodes"][1]["id"], "del-1")
+
+    def test_local_hierarchy_wins_over_stale_github(self):
+        local = {
+            "nodes": [
+                {"id": "org-aid", "type": "department", "label": "A.I.D", "x": 40, "y": 16},
+                {
+                    "id": "role-adept",
+                    "type": "role",
+                    "label": "Adept",
+                    "parentId": "org-aid",
+                    "engineerId": "adept",
+                    "x": 180,
+                    "y": 220,
+                },
+            ],
+            "source": "local",
+        }
+        save_org_cache(local)
+        stale = {
+            "nodes": [
+                {"id": "org-aid", "type": "department", "label": "A.I.D", "x": 0, "y": 0},
+                {
+                    "id": "role-adept",
+                    "type": "role",
+                    "label": "Adept",
+                    "parentId": "org-aid",
+                    "engineerId": "adept",
+                    "x": 8,
+                    "y": 8,
+                },
+            ],
+            "source": "github",
+        }
+
+        class LiveGitHub:
+            live = True
+
+            def load_hierarchy_issue(self, owner, repo):
+                raise AssertionError("GitHub reload must not run when a local save exists")
+
+            def save_hierarchy_issue(self, owner, repo, org):
+                return org
+
+        with patch("aid_ui.server.GitHubClient", return_value=LiveGitHub()):
+            client = TestClient(create_base_app())
+            body = client.get("/api/org").json()
+        adept = next(node for node in body["nodes"] if node["id"] == "role-adept")
+        self.assertEqual(adept["x"], 180.0)
+        self.assertEqual(adept["y"], 220.0)
+        cached = load_org_cache()
+        self.assertIsNotNone(cached)
+        kept = next(node for node in cached["nodes"] if node["id"] == "role-adept")
+        self.assertEqual(kept["x"], 180.0)
+        self.assertEqual(kept["y"], 220.0)
+        resolved = resolve_org(stale)
+        resolved_adept = next(node for node in resolved["nodes"] if node["id"] == "role-adept")
+        self.assertEqual(resolved_adept["x"], 180.0)
+        self.assertEqual(resolved_adept["y"], 220.0)
 
     def test_hire_and_chat_and_a2a_rpc(self):
         hired = self.client.post("/api/engineers", json={
@@ -121,6 +186,12 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(rpc.json()["result"]["status"]["state"], "completed")
         blocked = self.client.delete("/api/engineers/adept")
         self.assertEqual(blocked.status_code, 403)
+        edited = self.client.patch("/api/engineers/adept", json={"description": "Autosaved Adept"})
+        self.assertEqual(edited.status_code, 200)
+        custom = Path(self.tmp.name) / "agents" / "adept.json"
+        self.assertTrue(custom.is_file())
+        self.assertEqual(json.loads(custom.read_text(encoding="utf-8"))["description"], "Autosaved Adept")
+        self.assertFalse((Path(self.tmp.name) / "engineers" / "adept.overlay.json").exists())
         gone = self.client.delete("/api/engineers/slice-bot")
         self.assertEqual(gone.status_code, 200)
 
