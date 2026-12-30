@@ -141,6 +141,7 @@ export const api = {
         adapter: string;
         engineerId: string;
         workspace?: { view: string; graph: WorkspaceGraph; graphs: Record<string, WorkspaceGraph> };
+        org?: { nodes: OrgNode[]; edges?: OrgEdge[]; source?: string };
       }>(r),
     ),
   workspace: () => fetch("/api/workspace").then((r) => readJson<WorkspacePayload>(r)),

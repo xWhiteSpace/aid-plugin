@@ -471,6 +471,7 @@ export function App() {
         focusTick={chatTick}
         workspaceView={workspaceView}
         onGraphs={setGraphs}
+        onOrg={(next) => setOrg(next.nodes)}
       />
       <footer className="status" role="status">
         <span>

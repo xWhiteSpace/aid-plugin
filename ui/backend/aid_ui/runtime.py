@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 from typing import Any
 
@@ -52,7 +53,13 @@ def status_payload(github_live: bool) -> dict[str, Any]:
     }
 
 
-def build_prompt(message: str, mode: str, refs: list[dict[str, Any]], engineer: dict[str, Any]) -> str:
+def build_prompt(
+    message: str,
+    mode: str,
+    refs: list[dict[str, Any]],
+    engineer: dict[str, Any],
+    org: dict[str, Any] | None = None,
+) -> str:
     lines = [joined_instructions(engineer), ""]
     if mode == "plan":
         lines.append("Mode: plan. Produce a numbered plan. Do not claim work is done.")
@@ -66,6 +73,14 @@ def build_prompt(message: str, mode: str, refs: list[dict[str, Any]], engineer: 
                 ref.get("title") or "",
                 ref.get("kind") or "issue",
             ))
+    if org:
+        lines.append("The user is editing the saved hierarchy or AI team.")
+        lines.append(
+            "If you change the org, include the full org JSON with nodes and edges. "
+            "Keep existing x and y on nodes you do not move."
+        )
+        lines.append("Current org:")
+        lines.append(json.dumps({"nodes": org.get("nodes") or [], "edges": org.get("edges") or []}))
     lines.append("")
     lines.append(message)
     return "\n".join(lines).strip()
@@ -164,8 +179,9 @@ def complete_chat(
     refs: list[dict[str, Any]],
     engineer: dict[str, Any],
     model: str | None = None,
+    org: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    prompt = build_prompt(message, mode, refs, engineer)
+    prompt = build_prompt(message, mode, refs, engineer, org)
     adapter = chat_adapter()
     chosen = resolve_chat_model(model, engineer)
     text = None

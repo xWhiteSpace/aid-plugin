@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEven
 import { api } from "../api";
 import { getFileDrag, getIssueDrag } from "../drag";
 import { icons } from "../icons";
-import type { ChatMessage, ChatMode, ChatTag, CursorModel, Engineer, Issue, WorkspaceGraph } from "../types";
+import type { ChatMessage, ChatMode, ChatTag, CursorModel, Engineer, Issue, OrgEdge, OrgNode, WorkspaceGraph } from "../types";
 import type { WorkspaceViewId } from "../workspace/views";
 
 type Recog = {
@@ -58,6 +58,7 @@ type Props = {
   focusTick?: number;
   workspaceView?: WorkspaceViewId;
   onGraphs?: (graphs: Record<string, WorkspaceGraph>) => void;
+  onOrg?: (org: { nodes: OrgNode[]; edges?: OrgEdge[]; source?: string }) => void;
 };
 
 const OPENING: ChatMessage = {
@@ -79,6 +80,7 @@ export function ChatRail({
   focusTick = 0,
   workspaceView,
   onGraphs,
+  onOrg,
 }: Props) {
   const [agentId, setAgentId] = useState("aid");
   const [model, setModel] = useState("default");
@@ -217,6 +219,7 @@ export function ChatRail({
         workspaceView,
       });
       if (res.workspace?.graphs) onGraphs?.(res.workspace.graphs);
+      if (res.org?.nodes) onOrg?.(res.org);
       const speaker = speakers.find((item) => item.id === agentId)?.name || "A.I.D";
       setMessages((m) => [
         ...m,

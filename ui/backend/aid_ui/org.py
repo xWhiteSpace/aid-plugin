@@ -192,12 +192,21 @@ def validate_org(data: dict[str, Any]) -> dict[str, Any]:
         ids.append(node["id"])
         clean.append(node)
     idset = set(ids)
+    by_id = {node["id"]: node for node in clean}
     for node in clean:
         parent = node.get("parentId")
         if parent and parent not in idset:
             raise ValueError("missing parent %s" % parent)
         if parent == node["id"]:
             raise ValueError("node cannot parent itself")
+        seen: set[str] = set()
+        cursor = node["id"]
+        while cursor:
+            if cursor in seen:
+                raise ValueError("org parent links cannot form a loop")
+            seen.add(cursor)
+            nxt = by_id.get(cursor, {}).get("parentId")
+            cursor = str(nxt) if nxt else ""
     raw_edges = data.get("edges")
     if raw_edges is None:
         edges = _edges_from_parents(clean)
@@ -212,6 +221,18 @@ def validate_org(data: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError("duplicate edge id")
             seen.add(edge["id"])
             edges.append(edge)
+    reports: dict[str, str] = {}
+    for edge in edges:
+        if edge["relationship"] == "reports-to":
+            reports[edge["source"]] = edge["target"]
+    for start in reports:
+        seen_nodes: set[str] = set()
+        cursor = start
+        while cursor:
+            if cursor in seen_nodes:
+                raise ValueError("org parent links cannot form a loop")
+            seen_nodes.add(cursor)
+            cursor = reports.get(cursor) or ""
     out: dict[str, Any] = {"nodes": clean, "edges": edges, "source": data.get("source") or "local"}
     saved_at = data.get("savedAt")
     if isinstance(saved_at, str) and saved_at.strip():

@@ -8,6 +8,7 @@
 - The AI Team Manager ribbon opens leader profiles and typed edges as settings. AI Team and Hierarchy stay as center charts in the 0.15.0 shell.
 - Hierarchy chart autosaves node moves and edge rewires to `.aid/org.json`. Profile edits autosave to `.aid/agents/<id>.json`. Those paths can be committed. `GET /api/org` returns the local save when it exists and does not let a GitHub reload replace it. Issue polls run every 30 seconds, skip the chart when the payload is unchanged, and update live-work badges without resetting dragged positions.
 - Conceptual, Prototype, and Digital Twin are the Development workspace. A.I.D writes the three React Flow graphs from chat to `.aid/workspace/`. Node moves autosave. Prototype harness nodes stay in the prototype file.
+- Chat can change the saved hierarchy or AI team when the message is an org edit. A valid org JSON reply or a small command such as “Req Guardian reports to A.I.D” is validated, written to `.aid/org.json`, and returned so the charts reload without dropping saved positions. Ordinary questions leave the team unchanged.
 
 
 - Chat uses Cursor account models through `CURSOR_API_KEY`. The model menu lists the account catalog. A missing key asks for a Cursor API key.

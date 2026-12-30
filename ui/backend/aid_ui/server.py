@@ -21,6 +21,7 @@ from aid_ui.github import (
     start_device_login,
 )
 from aid_ui.org import default_org, leader_rank_order, load_org_cache, resolve_org, save_org_cache, validate_org
+from aid_ui.org_chat import apply_chat_org, current_org, is_org_chat
 from aid_ui.paths import frontend_dist
 from aid_ui.profiles import get_profile, list_profiles, save_project_profile
 from aid_ui.runtime import complete_chat, cursor_models_payload, status_payload, try_agentos
@@ -334,7 +335,24 @@ def create_base_app() -> FastAPI:
                     "kinds": list(VMODEL_KINDS),
                 }
         mode = body.mode if body.mode in ("chat", "plan") else "chat"
-        result = complete_chat(body.message, mode, body.issueRefs, engineer, body.model)
+        org_now = current_org()
+        org_intent = is_org_chat(body.message, org_now)
+        result = complete_chat(
+            body.message,
+            mode,
+            body.issueRefs,
+            engineer,
+            body.model,
+            org_now if org_intent else None,
+        )
+        if org_intent:
+            try:
+                patched = apply_chat_org(body.message, result.get("content"), body.issueRefs)
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from exc
+            if patched:
+                result["org"] = patched
+            return result
         try:
             written = apply_chat_graph(body.message, body.workspaceView, result.get("content"))
         except ValueError as exc:
