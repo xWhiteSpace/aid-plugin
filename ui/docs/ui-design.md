@@ -11,10 +11,10 @@ Ribbon on top, status on the bottom, and Panels between them. Panels are `react-
 | Region | Position | Role |
 |---|---|---|
 | Ribbon | Top, full width, 152px | Office ribbon: tab strip 32px, then that tab's groups only. Tabs are the softwares (GitHub, Cursor, AI Team Manager), separated the way File and Home are. A tab shows its sections (group label under the cluster, 1px separator). It does not show the other softwares. 32px icon, 11px name under the icon. A command focuses that block, or adds the tab back if it was closed. |
-| Panels | Between ribbon and status, fills the rest | Blocks, not a fixed 3-column grid. Default (wide): GitHub 240px · center tabs · Chat 320px. Default (under 900px, only when nothing is saved): the same three blocks stacked. Center tabs: Projects (selected), Issues, Repository, Preview, Hierarchy, AI Team. GitHub and Chat start collapsible. |
+| Panels | Between ribbon and status, fills the rest | Blocks, not a fixed 3-column grid. Default (wide): GitHub 240px · center tabs · Chat 320px. Default (under 900px, only when nothing is saved): the same three blocks stacked. Center tabs: Projects (selected), Issues, Repository, Preview. GitHub and Chat start collapsible. AI Team and Hierarchy are settings, not center tabs. |
 | Status | Bottom, 28px | Live vs stub: GitHub, Agno, A2A, chat adapter. Reset layout. |
 
-Hidden until needed: Hire / Edit / Delete dialogs; confirm-delete; Preview file picker. A closed block comes back from its ribbon command. Side blocks collapse to their tab strip when the window is too narrow.
+Hidden until needed: Hire / Edit / Delete dialogs; Leader settings; confirm-delete; Preview file picker. A closed block comes back from its ribbon command. Side blocks collapse to their tab strip when the window is too narrow.
 
 Primary vs supporting: the open blocks are the work. Ribbon focuses a block (and engineer CRUD). GitHub supplies source-of-truth context. Chat may cite visible issues. Any block can be resized, stacked, split, collapsed, or expanded to fill the panels.
 
@@ -27,7 +27,7 @@ Alignment: ribbon tabs left-aligned on the window chrome. The open tab's section
 3. Selected GitHub issue in the left nav and issue chips in chat.
 4. Status text and muted group labels.
 
-One primary action per view: Projects → open issue; Hierarchy → rewire or place a node; AI Team → Hire Engineer (graph); Chat → Send; Preview → Open file.
+One primary action per view: Projects → open issue; Leader settings → Save profile; Chat → Send; Preview → Open file.
 
 Size, weight, position: ribbon icons 32px, command labels 11px/400, group labels 11px/600. Center title 20px/600. Body 13px/400. Status 11px.
 
@@ -77,7 +77,7 @@ Selected software tab: `--bg-ribbon` fill joined to the command band, `--accent`
 
 | State | What the user sees and can do |
 |---|---|
-| empty | Left nav: “No issues in this repository” + how to set token. Center Projects: empty columns with “No cards”. Hierarchy: “Hire an engineer or load GitHub issues”. Chat: “Ask about a visible issue. Drop an issue here.” Preview: “Open a chart, image, PDF, or HTML.” |
+| empty | Left nav: “No issues in this repository” + how to set token. Center Projects: empty columns with “No cards”. Chat: “Ask about a visible issue. Drop an issue here.” Preview: “Open a chart, image, PDF, or HTML.” Leader settings lists the twelve profiles even when the board is empty. |
 | loading | Pane skeleton stripes; ribbon stays clickable; Send disabled with “Sending”. Status shows “Loading GitHub…”. |
 | error | Banner in the pane: message + Retry. Chat shows a failed bubble with Retry. Dialogs keep the form. |
 | hover | Ribbon/list rows `#EBEBEB`. Org nodes get a 1px `--accent` outline. |
@@ -119,17 +119,11 @@ Composer, thread, Plan/Chat toggle, model select, mic (Web Speech API, free), sp
 
 ## Org / hierarchy
 
-React Flow + Dagre on an infinite dotted grid. The view toggle lays the same tree top to bottom or left to right. Department = group node; role = engineer node (plugin `agents/*.md` or hired); reporting = one parent edge, rewired live by dragging a handle or dragging the edge onto a new node; Delete on a selected edge disconnects it. A deliverable hangs off a role and is tagged with a GitHub issue number + V-model kind (USR, REQ, FNC, CMP, UNT, TST). Dragged positions are saved with the tree. GitHub Issues/Projects remain source of truth; local `.aid/org.json` is the offline cache.
+The leader hierarchy is built from `agents/profiles/<id>.json`. A.I.D is rank 1. Req Guardian is rank 2. The other ten leaders are rank 3 and report to A.I.D. Each edge stores `reports-to`, `owns-stage`, or `produces`. The AI Team Manager ribbon opens Leader profiles, Hierarchy, and Typed edges as settings. GitHub Issues/Projects remain the work board. Local `.aid/org.json` is the offline cache.
 
-## AI Team (center)
+## AI Team (settings)
 
-Not a card grid and not A2A JSON. A React Flow graph (same MIT stack, no JointJS+):
-
-- Agent node (240×112): **name** (subtitle 16/600), **role** (engineer id, caption), **department** (caption muted), **deliverable kinds** as USR/REQ/FNC/CMP/UNT/TST pills (letters + colour bar, not colour-only). Hire/Edit/Delete use `engineerId`, not the displayed role string.
-- Department and root nodes (caption/subtitle) with hierarchy **edges** (root → department → agent).
-- Layout is a row-major cluster grid (3 department columns, agents stacked only under their department). Nodes do not overlap. Initial viewport is zoom 0.85 pinned to the A.I.D root so names stay ≥13px; pan down for later rows.
-- Hire: toolbar + empty state. Edit: double-click agent or node Edit. Delete: node Delete on hired agents only (plugin agents disabled with reason). Ribbon Hire/Edit/Delete still open the same dialogs. Selected agent is `aria-selected` plus accent outline.
-- Empty: “No engineers. Hire one to extend the plugin team.” Loading: skeleton in the pane. Error: banner + Retry.
+The AI team is a setting, not a center chart. Leader settings show each profile, the rank tree, owned stages, deliverables, and the typed edges. Hire / Edit / Delete stay on the AI Team Manager ribbon and still open the engineer dialogs.
 
 ## Safari
 

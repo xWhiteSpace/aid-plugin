@@ -24,6 +24,10 @@ describe("workspace panes", () => {
     expect(tabsetIdForPane(model, "projects")).toBe("tabset-center");
     expect(tabsetIdForPane(model, "chat")).toBe("tabset-chat");
     expect(tabsetIdForPane(model, "github")).toBe("tabset-github");
+    const ids: string[] = [];
+    eachTabset(model, (tabset) => tabset.tabs.forEach((tab) => ids.push(tab.id)));
+    expect(ids).not.toContain("team");
+    expect(ids).not.toContain("hierarchy");
   });
 
   it("stacks the same blocks on a narrow viewport", () => {
@@ -49,7 +53,8 @@ describe("workspace panes", () => {
 
   it("ignores a corrupt save and uses the default", () => {
     const loaded = loadWorkspaceModel("{", false);
-    expect(tabsetIdForPane(loaded, "hierarchy")).toBe("tabset-center");
+    expect(tabsetIdForPane(loaded, "projects")).toBe("tabset-center");
+    expect(tabsetIdForPane(loaded, "preview")).toBe("tabset-center");
     expect(paneTab("chat").title).toBe("Chat");
   });
 });

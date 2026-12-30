@@ -1,5 +1,3 @@
-import { AiTeam } from "../center/AiTeam";
-import { OrgChart } from "../center/OrgChart";
 import { PreviewPane } from "../center/PreviewPane";
 import { ProjectsBoard } from "../center/ProjectsBoard";
 import { IssuesView, RepoView } from "../center/RepoIssues";
@@ -36,29 +34,6 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github" | "chat"> }) {
         <ProjectsBoard project={shell.currentProject} onOpenIssue={shell.onOpenIssue} />
       ) : null}
       {!shell.loading && pane === "preview" ? <PreviewPane issue={shell.currentIssue} /> : null}
-      {!shell.loading && pane === "team" ? (
-        <AiTeam
-          engineers={shell.engineers}
-          org={shell.org}
-          selectedId={shell.selectedEngineer}
-          onSelect={shell.onSelectEngineer}
-          onHire={shell.onHire}
-          onEdit={shell.onEdit}
-          onDelete={shell.onDelete}
-        />
-      ) : null}
-      {!shell.loading && pane === "hierarchy" ? (
-        <OrgChart
-          nodes={shell.org}
-          engineers={shell.engineers}
-          issues={shell.issues}
-          selectedId={shell.selectedNode}
-          onSelect={(id) => shell.onSelectNode(id)}
-          onAttach={shell.onAttach}
-          onCommit={shell.onCommit}
-          saving={shell.savingOrg}
-        />
-      ) : null}
     </section>
   );
 }

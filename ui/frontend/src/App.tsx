@@ -2,10 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EngineerDialog } from "./dialogs/EngineerDialog";
 import { Ribbon } from "./layout/Ribbon";
 import { api } from "./api";
+import { LeaderSettings } from "./settings/LeaderSettings";
+import { leaderSettingsView, type LeaderSettingsView } from "./settings/leaderSettings";
 import type {
   ChatMode,
   Engineer,
+  HierarchyPayload,
   Issue,
+  LeaderProfile,
   OrgNode,
   Project,
   Repo,
@@ -19,8 +23,8 @@ import { ShellProvider, type ShellState } from "./workspace/shell";
 
 function paneForCommand(id: RibbonCommand): PaneId | null {
   if (id === "chat" || id === "plan") return "chat";
-  if (id === "hire" || id === "edit" || id === "delete") return "team";
-  return id;
+  if (id === "repository" || id === "issues" || id === "projects" || id === "preview") return id;
+  return null;
 }
 
 export function App() {
@@ -33,6 +37,9 @@ export function App() {
   const [issues, setIssues] = useState<Issue[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [engineers, setEngineers] = useState<Engineer[]>([]);
+  const [profiles, setProfiles] = useState<LeaderProfile[]>([]);
+  const [hierarchy, setHierarchy] = useState<HierarchyPayload | null>(null);
+  const [settingsView, setSettingsView] = useState<LeaderSettingsView | null>(null);
   const [org, setOrg] = useState<OrgNode[]>([]);
   const [owner, setOwner] = useState("demo");
   const [repo, setRepo] = useState("aid-plugin");
@@ -49,9 +56,11 @@ export function App() {
     setLoading(true);
     setError(null);
     try {
-      const [st, eng, repoList, issueList, projectList, orgList] = await Promise.all([
+      const [st, eng, profileList, tree, repoList, issueList, projectList, orgList] = await Promise.all([
         api.status(),
         api.engineers(),
+        api.profiles(),
+        api.hierarchy(),
         api.repos(),
         api.issues(nextOwner, nextRepo),
         api.projects(nextOwner, nextRepo),
@@ -59,6 +68,8 @@ export function App() {
       ]);
       setStatus(st);
       setEngineers(eng.engineers);
+      setProfiles(profileList.profiles);
+      setHierarchy(tree);
       setRepos(repoList.repos);
       setIssues(issueList.issues);
       setProjects(projectList.projects);
@@ -101,6 +112,11 @@ export function App() {
     if (id === "chat") setMode("chat");
     if (id === "plan") setMode("plan");
     if (id === "hire" || id === "edit" || id === "delete") setDialog(id);
+    const settings = leaderSettingsView(id);
+    if (settings) {
+      setSettingsView(settings);
+      return;
+    }
     const pane = paneForCommand(id);
     if (pane) focus(pane);
   }
@@ -111,7 +127,7 @@ export function App() {
       setCommand((current) => (current === "plan" ? "plan" : "chat"));
       return;
     }
-    setCommand(pane);
+    setCommand(pane as RibbonCommand);
   }
 
   async function refreshEngineers() {
@@ -119,6 +135,14 @@ export function App() {
     setEngineers(eng.engineers);
     const orgList = await api.org(owner, repo);
     setOrg(orgList.nodes);
+    const tree = await api.hierarchy();
+    setHierarchy(tree);
+  }
+
+  async function refreshLeaders() {
+    const [profileList, tree] = await Promise.all([api.profiles(), api.hierarchy()]);
+    setProfiles(profileList.profiles);
+    setHierarchy(tree);
   }
 
   const persistOrg = useCallback(async (next: OrgNode[]) => {
@@ -255,6 +279,18 @@ export function App() {
           Reset layout
         </button>
       </footer>
+      <LeaderSettings
+        open={settingsView !== null}
+        view={settingsView || "profiles"}
+        profiles={profiles}
+        hierarchy={hierarchy}
+        onView={setSettingsView}
+        onClose={() => setSettingsView(null)}
+        onSave={async (id, patch) => {
+          await api.saveProfile(id, patch);
+          await refreshLeaders();
+        }}
+      />
       <EngineerDialog
         mode={dialog}
         engineers={engineers}

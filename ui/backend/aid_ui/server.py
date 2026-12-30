@@ -13,7 +13,7 @@ from aid_ui import PLUGIN_VERSION, VMODEL_KINDS
 from aid_ui.a2a import agent_card, completed_task, jsonrpc_error, message_text, team_card
 from aid_ui.catalog import delete_engineer, edit_engineer, get_engineer, hire_engineer, list_engineers
 from aid_ui.github import GitHubClient, default_repo
-from aid_ui.org import default_org, load_org_cache, save_org_cache, validate_org
+from aid_ui.org import default_org, leader_rank_order, load_org_cache, save_org_cache, validate_org
 from aid_ui.paths import frontend_dist
 from aid_ui.profiles import get_profile, list_profiles, save_project_profile
 from aid_ui.runtime import complete_chat, status_payload, try_agentos
@@ -45,6 +45,7 @@ class ChatBody(BaseModel):
 
 class OrgBody(BaseModel):
     nodes: list[dict[str, Any]]
+    edges: list[dict[str, Any]] | None = None
     source: str | None = None
 
 
@@ -168,6 +169,12 @@ def create_base_app() -> FastAPI:
         client = gh()
         o, r = repo_pair(owner, repo)
         return {"live": client.live, "owner": o, "repo": r, "projects": client.projects(o, r)}
+
+    @app.get("/api/hierarchy")
+    def get_hierarchy() -> dict[str, Any]:
+        data = default_org()
+        data["rankOrder"] = leader_rank_order(data)
+        return data
 
     @app.get("/api/org")
     def get_org(owner: str | None = None, repo: str | None = None) -> dict[str, Any]:

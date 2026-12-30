@@ -19,7 +19,7 @@ export type FlowOrgData = {
   direction: RankDir;
 };
 
-export type FlowOrgNode = Node<FlowOrgData, OrgNode["type"]>;
+export type FlowOrgNode = Node<FlowOrgData, "department" | "role" | "deliverable">;
 
 export function hasPosition(node: OrgNode): boolean {
   return typeof node.x === "number" && Number.isFinite(node.x) && typeof node.y === "number" && Number.isFinite(node.y);
@@ -42,10 +42,15 @@ export function inferDirection(orgNodes: OrgNode[]): RankDir | null {
   return Math.abs(dx) > Math.abs(dy) ? "LR" : "TB";
 }
 
+function chartType(node: OrgNode): FlowOrgNode["type"] {
+  if (node.type === "department" || node.type === "role" || node.type === "deliverable") return node.type;
+  return "role";
+}
+
 function flowNode(node: OrgNode, direction: RankDir, descriptions?: Record<string, string>): FlowOrgNode {
   return {
     id: node.id,
-    type: node.type,
+    type: chartType(node),
     deletable: false,
     position: { x: node.x ?? 0, y: node.y ?? 0 },
     sourcePosition: direction === "TB" ? Position.Bottom : Position.Right,

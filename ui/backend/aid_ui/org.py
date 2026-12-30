@@ -1,68 +1,146 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from aid_ui import VMODEL_KINDS
 from aid_ui.catalog import list_engineers
 from aid_ui.paths import aid_home, org_cache_path
+from aid_ui.profiles import LEADER_IDS, list_profiles
 
-DEPT_MAP = (
-    ("dept-requirements", "Requirements", ("req-guardian",)),
-    ("dept-design", "Design", ("functional-specs", "system-designer", "unit-designer")),
-    ("dept-build", "Build", ("adept", "tools-manager")),
-    ("dept-verify", "Verify", ("test-master", "last-boss")),
-    ("dept-knowledge", "Knowledge", ("researcher", "ssot-gate")),
-    ("dept-board", "Board", ("issue-manager",)),
-)
+EDGE_RELATIONSHIPS = ("reports-to", "owns-stage", "produces")
+NODE_TYPES = ("department", "role", "deliverable", "stage", "artifact")
+SLUG_RE = re.compile(r"[^a-z0-9]+")
+
+
+def _slug(value: str) -> str:
+    cleaned = SLUG_RE.sub("-", (value or "").strip().lower()).strip("-")
+    return cleaned or "item"
+
+
+def _role_id(agent_id: str) -> str:
+    return "org-aid" if agent_id == "aid" else "role-%s" % agent_id
+
+
+def _stage_id(agent_id: str, stage: str) -> str:
+    return "stage-%s-%s" % (agent_id, _slug(stage))
+
+
+def _artifact_id(agent_id: str, name: str) -> str:
+    return "artifact-%s-%s" % (agent_id, _slug(name))
+
+
+def _edge(relationship: str, source: str, target: str) -> dict[str, str]:
+    return {
+        "id": "%s:%s:%s" % (relationship, source, target),
+        "source": source,
+        "target": target,
+        "relationship": relationship,
+    }
 
 
 def default_org(engineers: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """Build one leader tree from the profile records, plus hired members."""
+    profiles = list_profiles()
     roster = engineers if engineers is not None else list_engineers()
-    by_id = {row["id"]: row for row in roster}
-    nodes: list[dict[str, Any]] = [{
-        "id": "org-aid",
-        "type": "department",
-        "label": "A.I.D",
-        "parentId": None,
-    }]
-    placed = set()
-    for dept_id, label, member_ids in DEPT_MAP:
-        members = [mid for mid in member_ids if mid in by_id]
-        if not members:
-            continue
+    nodes: list[dict[str, Any]] = []
+    edges: list[dict[str, str]] = []
+    leader_ids = {row["id"] for row in profiles}
+
+    for profile in profiles:
+        agent_id = profile["id"]
+        node_id = _role_id(agent_id)
+        reports_to = profile.get("reportsTo")
+        parent_id = _role_id(reports_to) if reports_to else None
         nodes.append({
-            "id": dept_id,
-            "type": "department",
-            "label": label,
-            "parentId": "org-aid",
+            "id": node_id,
+            "type": "role",
+            "label": profile.get("name") or agent_id,
+            "engineerId": agent_id,
+            "parentId": parent_id,
+            "rank": int(profile.get("rank") or 99),
+            "kinds": [],
         })
-        for mid in members:
-            row = by_id[mid]
-            nodes.append(_role_node(row, dept_id))
-            placed.add(mid)
-    hired = [row for row in roster if row["id"] not in placed]
-    if hired:
+        if reports_to:
+            edges.append(_edge("reports-to", node_id, parent_id or _role_id(reports_to)))
+        for stage in profile.get("stages") or []:
+            stage_node = _stage_id(agent_id, stage)
+            nodes.append({
+                "id": stage_node,
+                "type": "stage",
+                "label": stage,
+                "parentId": node_id,
+                "engineerId": agent_id,
+            })
+            edges.append(_edge("owns-stage", node_id, stage_node))
+        for deliverable in profile.get("deliverables") or []:
+            artifact_node = _artifact_id(agent_id, deliverable)
+            nodes.append({
+                "id": artifact_node,
+                "type": "artifact",
+                "label": deliverable,
+                "parentId": node_id,
+                "engineerId": agent_id,
+            })
+            edges.append(_edge("produces", node_id, artifact_node))
+
+    hired = [row for row in roster if row.get("id") not in leader_ids and row.get("id") != "aid"]
+    for row in hired:
+        agent_id = row["id"]
+        node_id = _role_id(agent_id)
+        manager = row.get("cloneOf") if row.get("cloneOf") in leader_ids else "aid"
+        parent_id = _role_id(manager)
         nodes.append({
-            "id": "dept-hired",
-            "type": "department",
-            "label": "Hired",
-            "parentId": "org-aid",
+            "id": node_id,
+            "type": "role",
+            "label": row.get("name") or agent_id,
+            "engineerId": agent_id,
+            "parentId": parent_id,
+            "rank": 4,
+            "kinds": [k for k in (row.get("kinds") or []) if k in VMODEL_KINDS],
         })
-        for row in hired:
-            nodes.append(_role_node(row, "dept-hired"))
-    return {"nodes": nodes, "source": "default"}
+        edges.append(_edge("reports-to", node_id, parent_id))
+
+    return {"nodes": nodes, "edges": edges, "source": "profiles"}
 
 
-def _role_node(row: dict[str, Any], parent_id: str) -> dict[str, Any]:
+def _clean_edge(raw: Any, node_ids: set[str]) -> dict[str, str]:
+    if not isinstance(raw, dict):
+        raise ValueError("each edge must be an object")
+    relationship = raw.get("relationship")
+    if relationship not in EDGE_RELATIONSHIPS:
+        raise ValueError("edge relationship must be one of %s" % ",".join(EDGE_RELATIONSHIPS))
+    source = str(raw.get("source") or "")
+    target = str(raw.get("target") or "")
+    if not source or not target:
+        raise ValueError("each edge needs a source and a target")
+    if source not in node_ids or target not in node_ids:
+        raise ValueError("edge endpoints must be existing nodes")
+    if source == target:
+        raise ValueError("edge cannot point at itself")
+    edge_id = str(raw.get("id") or "%s:%s:%s" % (relationship, source, target))
     return {
-        "id": "role-%s" % row["id"],
-        "type": "role",
-        "label": row.get("name") or row["id"],
-        "engineerId": row["id"],
-        "parentId": parent_id,
-        "kinds": [k for k in (row.get("kinds") or []) if k in VMODEL_KINDS],
+        "id": edge_id,
+        "source": source,
+        "target": target,
+        "relationship": relationship,
     }
+
+
+def _edges_from_parents(nodes: list[dict[str, Any]]) -> list[dict[str, str]]:
+    edges = []
+    for node in nodes:
+        parent = node.get("parentId")
+        if not parent:
+            continue
+        if node["type"] == "stage":
+            edges.append(_edge("owns-stage", parent, node["id"]))
+        elif node["type"] in ("artifact", "deliverable"):
+            edges.append(_edge("produces", parent, node["id"]))
+        else:
+            edges.append(_edge("reports-to", node["id"], parent))
+    return edges
 
 
 def validate_org(data: dict[str, Any]) -> dict[str, Any]:
@@ -75,7 +153,7 @@ def validate_org(data: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(raw, dict) or not raw.get("id"):
             raise ValueError("each node needs an id")
         ntype = raw.get("type")
-        if ntype not in ("department", "role", "deliverable"):
+        if ntype not in NODE_TYPES:
             raise ValueError("unknown node type")
         node = {
             "id": str(raw["id"]),
@@ -86,6 +164,12 @@ def validate_org(data: dict[str, Any]) -> dict[str, Any]:
         if ntype == "role":
             node["engineerId"] = raw.get("engineerId") or None
             node["kinds"] = [k for k in (raw.get("kinds") or []) if k in VMODEL_KINDS]
+            rank = raw.get("rank")
+            if isinstance(rank, int) and not isinstance(rank, bool) and rank >= 1:
+                node["rank"] = rank
+        if ntype in ("stage", "artifact"):
+            if raw.get("engineerId"):
+                node["engineerId"] = raw.get("engineerId")
         if ntype == "deliverable":
             kind = raw.get("kind")
             if kind not in VMODEL_KINDS:
@@ -114,7 +198,21 @@ def validate_org(data: dict[str, Any]) -> dict[str, Any]:
             raise ValueError("missing parent %s" % parent)
         if parent == node["id"]:
             raise ValueError("node cannot parent itself")
-    return {"nodes": clean, "source": data.get("source") or "local"}
+    raw_edges = data.get("edges")
+    if raw_edges is None:
+        edges = _edges_from_parents(clean)
+    else:
+        if not isinstance(raw_edges, list):
+            raise ValueError("org.edges must be a list")
+        edges = []
+        seen = set()
+        for raw in raw_edges:
+            edge = _clean_edge(raw, idset)
+            if edge["id"] in seen:
+                raise ValueError("duplicate edge id")
+            seen.add(edge["id"])
+            edges.append(edge)
+    return {"nodes": clean, "edges": edges, "source": data.get("source") or "local"}
 
 
 def load_org_cache() -> dict[str, Any] | None:
@@ -130,3 +228,13 @@ def save_org_cache(data: dict[str, Any]) -> dict[str, Any]:
     aid_home().mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(clean, indent=2) + "\n", encoding="utf-8")
     return clean
+
+
+def leader_rank_order(org: dict[str, Any] | None = None) -> list[str]:
+    data = org or default_org()
+    roles = [
+        node for node in data.get("nodes") or []
+        if node.get("type") == "role" and node.get("engineerId") in LEADER_IDS
+    ]
+    roles.sort(key=lambda node: (int(node.get("rank") or 99), str(node.get("engineerId") or "")))
+    return [str(node["engineerId"]) for node in roles]

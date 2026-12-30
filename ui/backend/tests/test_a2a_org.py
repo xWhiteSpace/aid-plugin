@@ -38,11 +38,12 @@ class OrgTests(unittest.TestCase):
     def test_default_org_has_roles(self):
         data = default_org()
         types = {n["type"] for n in data["nodes"]}
-        self.assertIn("department", types)
         self.assertIn("role", types)
+        self.assertNotIn("department", types)
         ids = {n["id"] for n in data["nodes"]}
         self.assertIn("role-req-guardian", ids)
         self.assertIn("org-aid", ids)
+        self.assertTrue(data["edges"])
 
     def test_validate_deliverable(self):
         raw = {
