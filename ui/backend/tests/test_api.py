@@ -232,13 +232,16 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(options.model, "composer-2.5")
         self.assertEqual(list(options.tools), [])
 
-    def test_default_model_omits_cursor_model(self):
+    def test_default_model_uses_account_catalog(self):
         os.environ["CURSOR_API_KEY"] = "test-key"
         result = type("Run", (), {"result": "Default model reply", "status": "finished", "error_message": None})()
-        with patch("cursor_sdk.Agent.prompt", return_value=result) as prompt:
+        fake = type("Model", (), {"id": "composer-2.5", "display_name": "Composer 2.5"})()
+        with patch("cursor_sdk.Cursor.models.list", return_value=[fake]), patch(
+            "cursor_sdk.Agent.prompt", return_value=result
+        ) as prompt:
             reply = complete_chat("hi", "chat", [], {"id": "aid", "name": "A.I.D", "model": "inherit-parent"}, "default")
         self.assertEqual(reply["adapter"], "cursor-sdk")
-        self.assertIsNone(prompt.call_args.args[1].model)
+        self.assertEqual(prompt.call_args.args[1].model, "composer-2.5")
 
 
 if __name__ == "__main__":

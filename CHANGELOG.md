@@ -2,6 +2,7 @@
 
 ## 0.15.0 — 2026-12-22
 
+- Chat Default / inherit-parent now sends a real Cursor model id. The SDK rejects a missing model, so Default no longer fails after a Cursor API key is set.
 - GitHub Issues, Projects, and repository files no longer return Internal Server Error when the saved token is rejected. The UI falls back to local demo issues and the local file tree.
 - `/v-view --serve` keeps a localhost server in the terminal and prints a URL to paste into Safari. The page stays one offline file.
 - Leader hierarchy is built from the twelve profile records. A.I.D is rank 1, Req Guardian is rank 2, and the other ten leaders are rank 3 reporting to A.I.D. Edges store `reports-to`, `owns-stage`, or `produces`.
