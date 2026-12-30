@@ -5,9 +5,7 @@ export type CenterView =
   | "repository"
   | "issues"
   | "projects"
-  | "preview"
-  | "hierarchy"
-  | "team";
+  | "preview";
 
 export type RibbonCommand =
   | "repository"
@@ -16,11 +14,56 @@ export type RibbonCommand =
   | "preview"
   | "chat"
   | "plan"
-  | "team"
+  | "leaders"
   | "hire"
   | "edit"
   | "delete"
-  | "hierarchy";
+  | "hierarchy"
+  | "edges";
+
+export type EdgeRelationship = "reports-to" | "owns-stage" | "produces";
+
+export type OrgEdge = {
+  id: string;
+  source: string;
+  target: string;
+  relationship: EdgeRelationship;
+};
+
+export type LeaderProfile = {
+  id: string;
+  name: string;
+  picture: string;
+  roleProfile: string;
+  coreObjective: string;
+  instructions: {
+    org: string;
+    orgCustom: string;
+    project: string;
+    team: string;
+  };
+  lifetime: {
+    createdAt: string;
+    updatedAt: string;
+    active: boolean;
+  };
+  createdBy: string;
+  responsibilities: string[];
+  deliverables: string[];
+  rank: number;
+  reportsTo: string | null;
+  stages: string[];
+  promptFile?: string | null;
+  source?: string;
+  customized?: boolean;
+};
+
+export type HierarchyPayload = {
+  nodes: OrgNode[];
+  edges: OrgEdge[];
+  source?: string;
+  rankOrder?: string[];
+};
 
 export type ChatMode = "chat" | "plan";
 
@@ -81,12 +124,13 @@ export type Project = {
 
 export type OrgNode = {
   id: string;
-  type: "department" | "role" | "deliverable";
+  type: "department" | "role" | "deliverable" | "stage" | "artifact";
   label: string;
   parentId?: string | null;
   engineerId?: string | null;
   kinds?: VKind[];
   kind?: VKind;
+  rank?: number;
   issueNumber?: number | null;
   issueTitle?: string;
   x?: number | null;

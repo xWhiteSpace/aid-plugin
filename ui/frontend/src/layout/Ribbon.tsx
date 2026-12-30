@@ -16,11 +16,12 @@ const COMMANDS: Record<RibbonCommand, Cmd> = {
   preview: { id: "preview", label: "Preview", icon: icons.preview },
   chat: { id: "chat", label: "Chat", icon: icons.chat },
   plan: { id: "plan", label: "Plan", icon: icons.plan },
-  team: { id: "team", label: "AI Team", icon: icons.team },
+  leaders: { id: "leaders", label: "Leader profiles", icon: icons.team },
   hire: { id: "hire", label: "Hire Engineer", icon: icons.hire },
   edit: { id: "edit", label: "Edit Engineer", icon: icons.edit },
   delete: { id: "delete", label: "Delete Engineer", icon: icons.trash },
   hierarchy: { id: "hierarchy", label: "Hierarchy", icon: icons.hierarchy },
+  edges: { id: "edges", label: "Typed edges", icon: icons.hierarchy },
 };
 
 type Props = {

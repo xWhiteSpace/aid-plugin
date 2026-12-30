@@ -76,9 +76,10 @@ class ApiTests(unittest.TestCase):
         self.assertGreaterEqual(len(issues["issues"]), 1)
         org = self.client.get("/api/org").json()
         self.assertTrue(any(n["type"] == "role" for n in org["nodes"]))
+        self.assertTrue(org.get("edges"))
         payload = {
             "nodes": [
-                {"id": "org-aid", "type": "department", "label": "A.I.D"},
+                {"id": "org-aid", "type": "role", "label": "A.I.D", "engineerId": "aid", "rank": 1},
                 {
                     "id": "del-1",
                     "type": "deliverable",
@@ -92,6 +93,7 @@ class ApiTests(unittest.TestCase):
         saved = self.client.put("/api/org", json=payload)
         self.assertEqual(saved.status_code, 200)
         self.assertEqual(saved.json()["nodes"][1]["kind"], "USR")
+        self.assertTrue(any(edge["relationship"] == "produces" for edge in saved.json()["edges"]))
 
     def test_hire_and_chat_and_a2a_rpc(self):
         hired = self.client.post("/api/engineers", json={
