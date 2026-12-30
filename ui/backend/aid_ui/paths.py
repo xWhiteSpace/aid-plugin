@@ -16,6 +16,13 @@ def agents_dir() -> Path:
     return plugin_root() / "agents"
 
 
+def profiles_dir() -> Path:
+    override = os.environ.get("AID_PROFILES_DIR")
+    if override:
+        return Path(override)
+    return agents_dir() / "profiles"
+
+
 def workspace_root() -> Path:
     override = os.environ.get("AID_WORKSPACE")
     if override:
@@ -32,6 +39,10 @@ def aid_home() -> Path:
 
 def engineers_dir() -> Path:
     return aid_home() / "engineers"
+
+
+def project_agents_dir() -> Path:
+    return aid_home() / "agents"
 
 
 def org_cache_path() -> Path:
