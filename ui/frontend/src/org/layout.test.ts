@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseIssueRefs } from "../api";
-import { connectionError, inferDirection, mergePositions, orgToFlow } from "./layout";
+import { connectionError, inferDirection, mergePositions, orgToFlow, relationshipFor } from "./layout";
 import type { OrgNode } from "../types";
 
 describe("orgToFlow", () => {
@@ -20,6 +20,8 @@ describe("orgToFlow", () => {
     const { nodes, edges } = orgToFlow(org);
     expect(nodes).toHaveLength(3);
     expect(edges).toHaveLength(2);
+    expect(edges.find((edge) => edge.target === "role")?.label).toBe("reports-to");
+    expect(edges.find((edge) => edge.target === "del")?.label).toBe("produces");
     const xs = new Set(nodes.map((n) => n.position.x));
     const ys = new Set(nodes.map((n) => n.position.y));
     expect(xs.size + ys.size).toBeGreaterThan(2);
@@ -37,6 +39,9 @@ describe("orgToFlow", () => {
     const { nodes, edges } = orgToFlow(org);
     expect(nodes.map((node) => node.type).sort()).toEqual(["artifact", "role", "stage"]);
     expect(edges).toHaveLength(2);
+    expect(edges.find((edge) => edge.target === "stage-aid-sys-1")?.label).toBe("owns-stage");
+    expect(edges.find((edge) => edge.target === "artifact-aid-plan")?.label).toBe("produces");
+    expect(relationshipFor({ type: "role" })).toBe("reports-to");
   });
 
   it("lays a child to the right in left-to-right view", () => {

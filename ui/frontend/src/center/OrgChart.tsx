@@ -26,6 +26,7 @@ import {
   applyParent,
   clearParents,
   connectionError,
+  hierarchyEdge,
   inferDirection,
   mergePositions,
   orgToFlow,
@@ -437,16 +438,8 @@ export function OrgChart({
     }
     setRfEdges((edges) => {
       const withoutOld = edges.filter((edge) => edge.target !== connection.target);
-      return addEdge(
-        {
-          ...connection,
-          id: `${connection.source}-${connection.target}`,
-          type: "floating",
-          reconnectable: true,
-          style: { stroke: "rgba(168, 206, 255, 0.62)", strokeWidth: 1 },
-        },
-        withoutOld,
-      );
+      const child = draftRef.current.find((node) => node.id === connection.target);
+      return addEdge(hierarchyEdge(connection.source, child ?? { id: connection.target, type: "role" }), withoutOld);
     });
     rememberConnection(connection.source, connection.target);
   }
@@ -461,7 +454,14 @@ export function OrgChart({
       setRestoreTick((tick) => tick + 1);
       return;
     }
-    setRfEdges((edges) => reconnectEdge(oldEdge, connection, edges));
+    const child = base.find((node) => node.id === connection.target);
+    setRfEdges((edges) =>
+      reconnectEdge(oldEdge, connection, edges).map((edge) =>
+        edge.source === connection.source && edge.target === connection.target
+          ? { ...edge, ...hierarchyEdge(connection.source, child ?? { id: connection.target, type: "role" }), id: edge.id }
+          : edge,
+      ),
+    );
     const next = stampPositions(applyParent(base, connection.source, connection.target), positions.current);
     setNotice(null);
     void persist(next);
@@ -546,9 +546,12 @@ export function OrgChart({
               </>
             ) : null}
             {picked?.kind === "edge" && selectedEdge ? (
-              <p>
-                {selectedEdge.source} → {selectedEdge.target}
-              </p>
+              <>
+                <p>{String(selectedEdge.label || "reports-to")}</p>
+                <p>
+                  {selectedEdge.source} → {selectedEdge.target}
+                </p>
+              </>
             ) : null}
           </PropertyDrawer>
         </div>

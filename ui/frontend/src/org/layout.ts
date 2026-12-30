@@ -1,6 +1,6 @@
 import dagre from "@dagrejs/dagre";
 import { Position, type Edge, type Node } from "@xyflow/react";
-import type { OrgNode, VKind } from "../types";
+import type { EdgeRelationship, OrgNode, VKind } from "../types";
 
 const WIDTH = 160;
 const HEIGHT = 56;
@@ -84,16 +84,29 @@ function flowNode(node: OrgNode, direction: RankDir, descriptions?: Record<strin
   };
 }
 
-function edgeFor(node: OrgNode): Edge | null {
-  if (!node.parentId) return null;
+export function relationshipFor(child: Pick<OrgNode, "type">): EdgeRelationship {
+  if (child.type === "stage") return "owns-stage";
+  if (child.type === "artifact" || child.type === "deliverable") return "produces";
+  return "reports-to";
+}
+
+export function hierarchyEdge(parentId: string, child: Pick<OrgNode, "id" | "type">): Edge {
+  const relationship = relationshipFor(child);
   return {
-    id: `${node.parentId}-${node.id}`,
-    source: node.parentId,
-    target: node.id,
+    id: `${parentId}-${child.id}`,
+    source: parentId,
+    target: child.id,
     type: "floating",
     reconnectable: true,
+    label: relationship,
+    data: { relationship },
     style: { stroke: "rgba(168, 206, 255, 0.62)", strokeWidth: 1 },
   };
+}
+
+function edgeFor(node: OrgNode): Edge | null {
+  if (!node.parentId) return null;
+  return hierarchyEdge(node.parentId, node);
 }
 
 export function orgToFlow(

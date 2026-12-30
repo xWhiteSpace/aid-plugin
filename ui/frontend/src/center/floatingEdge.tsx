@@ -1,5 +1,6 @@
 import {
   BaseEdge,
+  EdgeLabelRenderer,
   Position,
   getBezierPath,
   useInternalNode,
@@ -57,12 +58,12 @@ export function getEdgeParams(source: InternalNode<Node>, target: InternalNode<N
   };
 }
 
-export function FloatingEdge({ id, source, target, markerEnd, style }: EdgeProps) {
+export function FloatingEdge({ id, source, target, markerEnd, style, label }: EdgeProps) {
   const sourceNode = useInternalNode(source);
   const targetNode = useInternalNode(target);
   if (!sourceNode || !targetNode) return null;
   const { sx, sy, tx, ty, sourcePos, targetPos } = getEdgeParams(sourceNode, targetNode);
-  const [path] = getBezierPath({
+  const [path, labelX, labelY] = getBezierPath({
     sourceX: sx,
     sourceY: sy,
     sourcePosition: sourcePos,
@@ -70,7 +71,21 @@ export function FloatingEdge({ id, source, target, markerEnd, style }: EdgeProps
     targetY: ty,
     targetPosition: targetPos,
   });
-  return <BaseEdge id={id} path={path} markerEnd={markerEnd} style={style} />;
+  return (
+    <>
+      <BaseEdge id={id} path={path} markerEnd={markerEnd} style={style} />
+      {label ? (
+        <EdgeLabelRenderer>
+          <div
+            className="chart-edge-label nodrag nopan"
+            style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
+          >
+            {label}
+          </div>
+        </EdgeLabelRenderer>
+      ) : null}
+    </>
+  );
 }
 
 export const floatingEdgeTypes = { floating: FloatingEdge };

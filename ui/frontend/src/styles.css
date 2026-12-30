@@ -1542,6 +1542,18 @@ fieldset.field input[type="checkbox"] {
   fill: var(--ink);
 }
 .react-flow__edge-path { stroke: rgba(168, 206, 255, 0.62); }
+.chart-edge-label {
+  position: absolute;
+  padding: 1px 5px;
+  border: 1px solid var(--chart-line);
+  background: var(--bg-chart-raised);
+  color: var(--ink);
+  font-size: 10px;
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+  pointer-events: all;
+  white-space: nowrap;
+}
 .react-flow__edge.animated .react-flow__edge-path {
   stroke: #00e5ff;
   stroke-width: 2;
