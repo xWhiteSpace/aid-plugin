@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Leader hierarchy is built from the twelve profile records. A.I.D is rank 1, Req Guardian is rank 2, and the other ten leaders are rank 3 reporting to A.I.D. Edges store `reports-to`, `owns-stage`, or `produces`.
+- AI Team and Hierarchy left the main workspace. The AI Team Manager ribbon opens leader profiles, the hierarchy, and the typed edges as settings.
+
 ## 0.14.0 — 2026-12-16
 
 - Local A.I.D web UI (`ui/`): Office ribbon, GitHub left nav, center views, Cursor chat rail. Command `/aid-ui`. Design record: `ui/docs/ui-design.md`.

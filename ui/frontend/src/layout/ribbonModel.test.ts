@@ -9,11 +9,12 @@ const ALL: RibbonCommand[] = [
   "preview",
   "chat",
   "plan",
-  "team",
+  "leaders",
   "hire",
   "edit",
   "delete",
   "hierarchy",
+  "edges",
 ];
 
 describe("ribbon tabs", () => {
@@ -43,7 +44,7 @@ describe("ribbon tabs", () => {
   it("keeps other software off the open tab", () => {
     expect(commandsOnTab("github")).toEqual(["repository", "issues", "projects", "preview"]);
     expect(commandsOnTab("cursor")).toEqual(["chat", "plan"]);
-    expect(commandsOnTab("team")).toEqual(["team", "hire", "edit", "delete", "hierarchy"]);
+    expect(commandsOnTab("team")).toEqual(["leaders", "hierarchy", "edges", "hire", "edit", "delete"]);
     expect(commandsOnTab("github").some((id) => commandsOnTab("cursor").includes(id))).toBe(false);
     expect(commandsOnTab("github").some((id) => commandsOnTab("team").includes(id))).toBe(false);
   });
@@ -51,10 +52,11 @@ describe("ribbon tabs", () => {
   it("splits AI Team Manager into sections", () => {
     const team = RIBBON_TABS.find((tab) => tab.id === "team");
     expect(team?.sections.map((section) => section.label)).toEqual([
-      "AI Team",
-      "Engineers",
+      "Leader profiles",
       "Hierarchy",
+      "Typed edges",
+      "Engineers",
     ]);
-    expect(team?.sections[1].commands).toEqual(["hire", "edit", "delete"]);
+    expect(team?.sections[3].commands).toEqual(["hire", "edit", "delete"]);
   });
 });

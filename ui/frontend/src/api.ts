@@ -1,6 +1,9 @@
 import type {
   Engineer,
+  HierarchyPayload,
   Issue,
+  LeaderProfile,
+  OrgEdge,
   OrgNode,
   Project,
   Repo,
@@ -34,6 +37,15 @@ export const api = {
   status: () => fetch("/api/status").then((r) => readJson<StatusPayload>(r)),
   engineers: () =>
     fetch("/api/engineers").then((r) => readJson<{ engineers: Engineer[] }>(r)),
+  profiles: () =>
+    fetch("/api/profiles").then((r) => readJson<{ profiles: LeaderProfile[] }>(r)),
+  saveProfile: (id: string, body: Partial<LeaderProfile>) =>
+    fetch(`/api/profiles/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => readJson<LeaderProfile>(r)),
+  hierarchy: () => fetch("/api/hierarchy").then((r) => readJson<HierarchyPayload>(r)),
   hire: (body: Partial<Engineer> & { name: string }) =>
     fetch("/api/engineers", {
       method: "POST",
@@ -61,14 +73,14 @@ export const api = {
     ),
   org: (owner: string, repo: string) =>
     fetch(`/api/org?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`).then((r) =>
-      readJson<{ live: boolean; nodes: OrgNode[]; source?: string }>(r),
+      readJson<{ live: boolean; nodes: OrgNode[]; edges?: OrgEdge[]; source?: string }>(r),
     ),
-  saveOrg: (owner: string, repo: string, nodes: OrgNode[]) =>
+  saveOrg: (owner: string, repo: string, nodes: OrgNode[], edges?: OrgEdge[]) =>
     fetch(`/api/org?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ nodes }),
-    }).then((r) => readJson<{ live: boolean; nodes: OrgNode[] }>(r)),
+      body: JSON.stringify({ nodes, edges }),
+    }).then((r) => readJson<{ live: boolean; nodes: OrgNode[]; edges?: OrgEdge[] }>(r)),
   chat: (body: {
     message: string;
     mode: "chat" | "plan";
