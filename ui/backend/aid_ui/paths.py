@@ -9,6 +9,16 @@ def plugin_root() -> Path:
     return here.parents[3]
 
 
+def local_repo_root() -> Path:
+    workspace = workspace_root().resolve()
+    if (workspace / ".git").exists():
+        return workspace
+    root = plugin_root().resolve()
+    if (root / ".git").exists():
+        return root
+    return workspace if workspace.exists() else root
+
+
 def agents_dir() -> Path:
     override = os.environ.get("AID_AGENTS_DIR")
     if override:
@@ -55,6 +65,14 @@ def workspace_dir() -> Path:
 
 def workspace_graph_path(view: str) -> Path:
     return workspace_dir() / ("%s.json" % view)
+
+
+def github_token_path() -> Path:
+    return aid_home() / "github-token"
+
+
+def github_signed_out_path() -> Path:
+    return aid_home() / "github-signed-out"
 
 
 def frontend_dist() -> Path:

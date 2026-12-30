@@ -3,18 +3,25 @@ import { RIBBON_TABS, commandsOnTab, tabForCommand } from "./ribbonModel";
 import type { RibbonCommand } from "../types";
 
 const ALL: RibbonCommand[] = [
+  "explorer",
+  "workspace",
   "repository",
   "issues",
   "projects",
   "preview",
   "chat",
   "plan",
+  "team",
   "leaders",
   "hire",
   "edit",
   "delete",
   "hierarchy",
   "edges",
+  "zoomIn",
+  "zoomOut",
+  "fitView",
+  "lock",
 ];
 
 describe("ribbon tabs", () => {
@@ -42,21 +49,28 @@ describe("ribbon tabs", () => {
   });
 
   it("keeps other software off the open tab", () => {
-    expect(commandsOnTab("github")).toEqual(["repository", "issues", "projects", "preview"]);
+    expect(commandsOnTab("github")).toEqual(["explorer", "workspace", "repository", "issues", "projects", "preview"]);
     expect(commandsOnTab("cursor")).toEqual(["chat", "plan"]);
-    expect(commandsOnTab("team")).toEqual(["leaders", "hierarchy", "edges", "hire", "edit", "delete"]);
+    expect(commandsOnTab("team")).toEqual(["team", "hierarchy", "leaders", "edges", "zoomIn", "zoomOut", "fitView", "lock", "hire", "edit", "delete"]);
     expect(commandsOnTab("github").some((id) => commandsOnTab("cursor").includes(id))).toBe(false);
     expect(commandsOnTab("github").some((id) => commandsOnTab("team").includes(id))).toBe(false);
   });
 
-  it("splits AI Team Manager into sections", () => {
-    const team = RIBBON_TABS.find((tab) => tab.id === "team");
-    expect(team?.sections.map((section) => section.label)).toEqual([
-      "Leader profiles",
-      "Hierarchy",
-      "Typed edges",
-      "Engineers",
+  it("clusters related commands into ribbon groups", () => {
+    expect(RIBBON_TABS.map((tab) => tab.sections.map((section) => [section.label, section.commands]))).toEqual([
+      [["Views", ["explorer", "workspace", "repository", "issues", "projects", "preview"]]],
+      [["Chat", ["chat", "plan"]]],
+      [
+        ["Team", ["team", "hierarchy"]],
+        ["Leaders", ["leaders", "edges"]],
+        ["Flow", ["zoomIn", "zoomOut", "fitView", "lock"]],
+        ["Engineers", ["hire", "edit", "delete"]],
+      ],
     ]);
-    expect(team?.sections[3].commands).toEqual(["hire", "edit", "delete"]);
+    for (const tab of RIBBON_TABS) {
+      for (const section of tab.sections) {
+        expect(section.commands.length).toBeGreaterThan(1);
+      }
+    }
   });
 });

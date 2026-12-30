@@ -56,7 +56,6 @@ Other commands: `/setup-aid` (labels, models, **stack-detect → TOL**), `/catch
 - Projects are isolated (no cross-project edges).
 - Ids: `USR|REQ|FNC|API|CMP|INT|UNT|TST|TOL|…-{PROJECT}-NNN`.
 - **No guessed stack.** `/issue`, adept and test-master will not write code or tests until the user has confirmed TOL entries (language, test runner, and the other slots). Adept follows that language's comment syntax for `@trace UNT-…` on product code and `@trace TST-…` on tests.
-- **UI is designed before it is coded.** Adept follows `ui-design`; Last Boss reviews the running screen against that record.
 - **Last Boss:** light slice check for stages the lane earned; full-graph at design-complete and Done when those gates apply. Flags over-built for its future. Nothing is Done until proven.
 - **Imagine first**, then Curiosity → Imagination → Intelligence (`aid-curiosity-imagination`). Effort must match the imagined use. Last Boss flags **over-built for its future**.
 - **Lean slice first.** Agents start from `vmodel_slice.py` for their REQ; they may ask `ssot-gate` for a wider slice or the full graph. Publish lint and `/v-view` stay whole-project.
@@ -98,7 +97,7 @@ Agents do not ingest the whole SSOT on every stage. That is what kept a single R
 .cursor-plugin/plugin.json   # Cursor Plugin manifest
 plugin.json                  # Agent Plugins companion
 agents/                      # req-guardian, ssot-gate, tools-manager, adept, last-boss, issue-manager, …
-skills/                      # aid-usr-flow, aid-setup, aid-ssot-slice, aid-board, aid-curiosity-imagination, stack-detect, ui-design, aid-v-view, reverse-engineer-*, …
+skills/                      # aid-usr-flow, aid-setup, aid-ssot-slice, aid-board, aid-curiosity-imagination, stack-detect, aid-v-view, reverse-engineer-*, …
 commands/                    # /issue /issue-manager /catchup /docs /setup-aid /v-view /aid-ui
 rules/                       # always-on V-model core
 scripts/                     # vmodel_docs.py, vmodel_lint.py, vmodel_vview.py, vmodel_slice.py, vmodel_board.py
@@ -116,17 +115,27 @@ pip install -r ui/backend/requirements.txt
 python3 ui/run.py
 ```
 
-Open http://127.0.0.1:7777/aid-ui or http://localhost:7777/aid-ui (Safari: either works; the server binds IPv4 and IPv6 loopback). Same app at `/`. Or `cd ui/frontend && npm run dev` on port 5173 while the API runs on 7777.
+Open http://127.0.0.1:7777/aid-ui or http://localhost:7777/aid-ui (Safari: either works; the server binds IPv4 and IPv6 loopback). Same app at `/`.
+
+For frontend hot reload, keep `python3 ui/run.py` running and start the Vite dev server:
+
+```bash
+cd ui/frontend && npm run dev
+```
+
+Open http://127.0.0.1:5173/ or http://localhost:5173/. Vite updates the open page when frontend source changes. The dev server proxies `/api` to port 7777.
 
 | Layer | Live when | Otherwise |
 |---|---|---|
 | GitHub Issues/Projects | `GITHUB_TOKEN` or `gh auth` | Demo stub repo/issues/board (`AID_GITHUB_STUB=1` forces stub) |
 | Hierarchy SoT | Local `.aid/org.json` when present; GitHub `[AID] Hierarchy` only seeds a missing local file | default tree from `agents/profiles/*.json` |
 | Agno AgentOS | `agno` installed | API + A2A still served by FastAPI |
-| Agent runs | `AID_MODEL` (and provider key) | Chat stub names the missing adapter |
-| Cursor SDK chat | `AID_CURSOR_SDK_URL` | Same chat panel, Agno then stub |
+| Chat | `CURSOR_API_KEY` from the same Cursor account | Chat asks for a Cursor API key |
+| Cursor SDK URL | `AID_CURSOR_SDK_URL` | Optional override for a custom chat URL |
 | Voice | Browser Speech Recognition / speechSynthesis | Mic disabled |
 
-Ribbon tabs, one software at a time (Office: tab, then sections): **GitHub** (Repository, Issues, Projects, Preview), **Cursor** (Chat, Plan), **AI Team Manager** (Leader profiles, Hierarchy, Typed edges, Engineers: Hire, Edit, Delete). The area under the ribbon is Panels (`react-resizable-panels`, MIT): GitHub, the center views, and chat are blocks you drag, split, resize, and expand. The center opens Development, with Conceptual, Prototype, and Digital Twin above the chart. The workspace opens Digital Twin. A.I.D writes those three React Flow graphs from chat into `.aid/workspace/`. After that, node moves autosave. AI Team and Hierarchy open as leader settings, not center tabs. Chat can cite visible issues (`#N`). Plugin identity is `agents/*.md`; leader profiles live in `agents/profiles/`; hired engineers live in `.aid/engineers/`. Deliverable kinds: USR, REQ, FNC, CMP, UNT, TST.
+Chat uses Cursor account models. Create a user API key on the Cursor dashboard API Keys page, set `CURSOR_API_KEY` in the environment that starts `python3 ui/run.py`, then restart the backend. The key stays on the server. Usage is billed to that Cursor account.
 
-UI design (before code): `ui/docs/ui-design.md`. Frontend tests/lint: `cd ui/frontend && npm test && npm run lint`. Backend: `PYTHONPATH=ui/backend python3 -m unittest discover -s ui/backend/tests`.
+Microsoft-style ribbon tabs, one software at a time (tab, then groups): **GitHub** (Views: Explorer, Development, Repository, Issues, Projects, Preview), **Cursor** (Chat: Chat, Plan), **AI Team Manager** (Team: AI Team, Hierarchy; Leaders: Leader profiles, Typed edges; Engineers: Hire, Edit, Delete). Each command is a 32px icon with the function name under it; the group name sits under the group. The area under the ribbon is Panels (`react-resizable-panels`, MIT): a repository file explorer on the left, the center views, and chat on the right. Blocks drag, split, resize, and expand. A 1px hairline sits between neighboring blocks. Development holds Conceptual, Prototype, and Digital Twin. A.I.D writes those three React Flow graphs from chat into `.aid/workspace/`. After that, node moves autosave. Chat can cite visible issues (`#N`). Plugin identity is `agents/*.md`; leader profiles live in `agents/profiles/`; hired engineers live in `.aid/engineers/`. Deliverable kinds: USR, REQ, FNC, CMP, UNT, TST.
+
+Frontend tests/lint: `cd ui/frontend && npm test && npm run lint`. Backend: `PYTHONPATH=ui/backend python3 -m unittest discover -s ui/backend/tests`.

@@ -2,7 +2,7 @@ import type { Edge, Node } from "@xyflow/react";
 import type { Engineer, OrgNode, VKind } from "../types";
 
 export const AGENT_W = 240;
-export const AGENT_H = 168;
+export const AGENT_H = 88;
 export const DEPT_W = 200;
 export const DEPT_H = 44;
 export const ROOT_W = 160;

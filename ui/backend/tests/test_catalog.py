@@ -43,6 +43,13 @@ class CatalogTests(unittest.TestCase):
         self.assertIn("last-boss", ids)
         last = next(row for row in rows if row["id"] == "last-boss")
         self.assertTrue(last["readonly"])
+        adept = next(row for row in rows if row["id"] == "adept")
+        self.assertEqual(adept["createdBy"], "A.I.D plugin")
+        self.assertEqual(adept["model"], "grok-4.6-fast")
+        self.assertEqual(adept["nodeClass"], "AI Agent")
+        self.assertIn("Write code from UNT", adept["skills"])
+        self.assertIn("instructionsOrgCustom", adept)
+        self.assertTrue(adept["updatedAt"])
 
     def test_hire_edit_delete(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -52,10 +59,17 @@ class CatalogTests(unittest.TestCase):
                 "name": "Heat Engineer",
                 "description": "Hired",
                 "instructions": "Keep water hot.",
+                "instructionsOrg": "Stay within org policy.",
                 "kinds": ["UNT", "NOPE"],
             })
             self.assertEqual(rec["id"], "heat-engineer")
             self.assertEqual(rec["kinds"], ["UNT"])
+            self.assertEqual(rec["instructionsOrg"], "Stay within org policy.")
+            self.assertEqual(rec["createdBy"], "person")
+            self.assertEqual(rec["model"], "inherit-parent")
+            self.assertEqual(rec["nodeClass"], "AI Agent")
+            self.assertTrue(rec["skills"])
+            self.assertIn("Stay within org policy.", rec["instructions"])
             path = Path(tmp) / "engineers" / "heat-engineer.json"
             self.assertTrue(path.is_file())
             edited = edit_engineer("heat-engineer", {"name": "Boil Engineer"})

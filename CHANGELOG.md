@@ -1,11 +1,38 @@
 # Changelog
 
-## Unreleased
+## 0.15.0 — 2026-12-22
 
 - Leader hierarchy is built from the twelve profile records. A.I.D is rank 1, Req Guardian is rank 2, and the other ten leaders are rank 3 reporting to A.I.D. Edges store `reports-to`, `owns-stage`, or `produces`.
-- AI Team and Hierarchy left the main workspace. The AI Team Manager ribbon opens leader profiles, the hierarchy, and the typed edges as settings.
+- The AI Team Manager ribbon opens leader profiles and typed edges as settings. AI Team and Hierarchy stay as center charts in the 0.15.0 shell.
 - Hierarchy chart autosaves node moves and edge rewires to `.aid/org.json`. Profile edits autosave to `.aid/agents/<id>.json`. Those paths can be committed. `GET /api/org` returns the local save when it exists and does not let a GitHub reload replace it. Issue polls run every 30 seconds, skip the chart when the payload is unchanged, and update live-work badges without resetting dragged positions.
-- Conceptual, Prototype, and Digital Twin are the development workspace above the chart. The workspace opens Digital Twin. A.I.D writes the three React Flow graphs from chat to `.aid/workspace/`. Node moves autosave. Prototype harness nodes stay in the prototype file.
+- Conceptual, Prototype, and Digital Twin are the Development workspace. A.I.D writes the three React Flow graphs from chat to `.aid/workspace/`. Node moves autosave. Prototype harness nodes stay in the prototype file.
+
+
+- Chat uses Cursor account models through `CURSOR_API_KEY`. The model menu lists the account catalog. A missing key asks for a Cursor API key.
+- AI Agent nodes are character ID cards with picture, name, ID number, class, kind, source, and model. The selected card also shows created by, last updated, description, skills, confirmed project tools, Org, Org custom, Project, Team, and Known expertise. Stage and Duty nodes stay simpler and name their class.
+- Agent cards animate while idle, working, and selected. Text stays readable.
+- Chat is a bottom-center dialogue. A.I.D speaks first, one line shows at a time, and node tags or dropped files still attach.
+
+- Repository signs in to GitHub and lists the account repositories. Issues open in the Issues view with body and comments. Preview shows the file selected in the explorer.
+- AI Team and Hierarchy use React Flow MiniMap, node and edge property drawers, animated edges on selection, and editable nodes and edges. Hire is an icon at the upper right. Engineer edit is a drawer on the AI Team pane, with Org, Proj, Team, and Known expertise instructions.
+- Chat, Plan, model, and agent sit under the composer.
+- Repository lists the account repositories so another repo can be selected. The explorer shows the selected repository files. Flow ribbon commands zoom, fit, and lock the chart. Nodes tag into chat, explorer files drag onto chat, selected edges animate in neon blue, and the property drawer hides when nothing is selected or the hide icon is pressed.
+- Projects lists the repository and owner GitHub Projects so a project can be selected.
+- Chat tags appear as removable chips for nodes, files, and issues.
+- Composer Chat, Plan, Speak, and Send are icon buttons. Model and Agent are dropdowns.
+- Selecting a chart node or edge centers it in the view left of the property drawer.
+- AI Team and Hierarchy charts use a dark blue canvas, lighter blue nodes, and a matching minimap.
+- AI Team and Hierarchy share one chart with AI, Responsibility, and Stage views. Agent nodes show duty, stages, kinds, and live issue work. View icons sit by the minimap and move with the property drawer.
+
+- Local A.I.D web UI follows the SpaceX visual system: black canvas, uppercase tracked labels, hairline separators, and white primary actions. Type is Barlow Condensed, a DIN-compatible condensed face with Thin, Light, Regular, and Bold.
+- The ribbon uses the Microsoft layout: 32px icon, function name under the icon, group name under the group. Related commands share a group: GitHub Views, Cursor Chat, AI Team Manager Team and Engineers.
+- Default Panels layout is explorer left (10%), main views center (80%), chat right (10%). Layout is stored in `aid-ui-workspace-v4`.
+- The left pane is a repository explorer: the selected repo's files and folders. Issues and Projects stay in the center views. The GitHub ribbon Views group includes Explorer.
+- Type uses Barlow Condensed Thin for small labels, Light for body, Regular for tabs, and Bold for titles, with a wider size scale. Pane Full is an icon button. The pane Collapse control is removed.
+- Ribbon and chat icons come from the Lucide SVG icon set.
+- Removed `ui/docs/ui-design.md` and `skills/ui-design/SKILL.md`.
+- Neighboring Panels blocks use a 1px hairline separator on a 9px hit track. `Workspace` renders a real `Separator`.
+- GitHub nav, Issues (list + detail), Repository, Projects cards, chat, Preview, dialogs, and graph nodes carry denser content. The pane tab is the title.
 
 ## 0.14.0 — 2026-12-16
 

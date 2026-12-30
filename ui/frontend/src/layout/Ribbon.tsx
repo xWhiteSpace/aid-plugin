@@ -10,18 +10,25 @@ type Cmd = {
 };
 
 const COMMANDS: Record<RibbonCommand, Cmd> = {
+  explorer: { id: "explorer", label: "Explorer", icon: icons.folder },
+  workspace: { id: "workspace", label: "Development", icon: icons.projects },
   repository: { id: "repository", label: "Repository", icon: icons.repo },
   issues: { id: "issues", label: "Issues", icon: icons.issues },
   projects: { id: "projects", label: "Projects", icon: icons.projects },
   preview: { id: "preview", label: "Preview", icon: icons.preview },
   chat: { id: "chat", label: "Chat", icon: icons.chat },
   plan: { id: "plan", label: "Plan", icon: icons.plan },
+  team: { id: "team", label: "AI Team", icon: icons.team },
   leaders: { id: "leaders", label: "Leader profiles", icon: icons.team },
   hire: { id: "hire", label: "Hire Engineer", icon: icons.hire },
   edit: { id: "edit", label: "Edit Engineer", icon: icons.edit },
   delete: { id: "delete", label: "Delete Engineer", icon: icons.trash },
   hierarchy: { id: "hierarchy", label: "Hierarchy", icon: icons.hierarchy },
   edges: { id: "edges", label: "Typed edges", icon: icons.hierarchy },
+  zoomIn: { id: "zoomIn", label: "Zoom In", icon: icons.zoomIn },
+  zoomOut: { id: "zoomOut", label: "Zoom Out", icon: icons.zoomOut },
+  fitView: { id: "fitView", label: "Fit View", icon: icons.fitView },
+  lock: { id: "lock", label: "Lock", icon: icons.lock },
 };
 
 type Props = {

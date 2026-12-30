@@ -1,6 +1,6 @@
 import type { RibbonCommand } from "../types";
 
-/** Office ribbon: one tab per software, groups (sections) only for that tab. */
+/** Microsoft-style ribbon: one tab per software, groups (sections) only for that tab. */
 export type RibbonTabId = "github" | "cursor" | "team";
 
 export type RibbonSection = {
@@ -20,27 +20,23 @@ export const RIBBON_TABS: RibbonTab[] = [
     id: "github",
     label: "GitHub",
     sections: [
-      { id: "repository", label: "Repository", commands: ["repository"] },
-      { id: "issues", label: "Issues", commands: ["issues"] },
-      { id: "projects", label: "Projects", commands: ["projects"] },
-      { id: "preview", label: "Preview", commands: ["preview"] },
+      { id: "views", label: "Views", commands: ["explorer", "workspace", "repository", "issues", "projects", "preview"] },
     ],
   },
   {
     id: "cursor",
     label: "Cursor",
     sections: [
-      { id: "chat", label: "Chat", commands: ["chat"] },
-      { id: "plan", label: "Plan", commands: ["plan"] },
+      { id: "chat", label: "Chat", commands: ["chat", "plan"] },
     ],
   },
   {
     id: "team",
     label: "AI Team Manager",
     sections: [
-      { id: "leaders", label: "Leader profiles", commands: ["leaders"] },
-      { id: "hierarchy", label: "Hierarchy", commands: ["hierarchy"] },
-      { id: "edges", label: "Typed edges", commands: ["edges"] },
+      { id: "team", label: "Team", commands: ["team", "hierarchy"] },
+      { id: "leaders", label: "Leaders", commands: ["leaders", "edges"] },
+      { id: "flow", label: "Flow", commands: ["zoomIn", "zoomOut", "fitView", "lock"] },
       { id: "engineers", label: "Engineers", commands: ["hire", "edit", "delete"] },
     ],
   },

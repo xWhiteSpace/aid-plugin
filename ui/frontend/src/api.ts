@@ -1,12 +1,17 @@
 import type {
+  CursorModelsPayload,
   Engineer,
+  GitHubUser,
   HierarchyPayload,
   Issue,
+  IssueComment,
   LeaderProfile,
   OrgEdge,
   OrgNode,
   Project,
   Repo,
+  RepoEntry,
+  RepoFile,
   StatusPayload,
   WorkspaceGraph,
   WorkspaceNode,
@@ -38,6 +43,7 @@ export function parseIssueRefs(text: string): number[] {
 
 export const api = {
   status: () => fetch("/api/status").then((r) => readJson<StatusPayload>(r)),
+  models: () => fetch("/api/models").then((r) => readJson<CursorModelsPayload>(r)),
   engineers: () =>
     fetch("/api/engineers").then((r) => readJson<{ engineers: Engineer[] }>(r)),
   profiles: () =>
@@ -65,15 +71,48 @@ export const api = {
     fetch(`/api/engineers/${encodeURIComponent(id)}`, { method: "DELETE" }).then((r) =>
       readJson<{ ok: boolean }>(r),
     ),
+  session: () => fetch("/api/github/session").then((r) => readJson<{ signedIn: boolean; user: GitHubUser | null }>(r)),
+  login: () =>
+    fetch("/api/github/login", { method: "POST" }).then((r) =>
+      readJson<{
+        signedIn: boolean;
+        user?: GitHubUser | null;
+        deviceCode?: string;
+        userCode?: string;
+        verificationUri?: string;
+        interval?: number;
+      }>(r),
+    ),
+  loginPoll: (deviceCode: string) =>
+    fetch("/api/github/login/poll", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deviceCode }),
+    }).then((r) => readJson<{ signedIn: boolean; pending?: boolean; user?: GitHubUser | null }>(r)),
+  logout: () => fetch("/api/github/logout", { method: "POST" }).then((r) => readJson<{ signedIn: boolean }>(r)),
   repos: () => fetch("/api/github/repos").then((r) => readJson<{ live: boolean; repos: Repo[] }>(r)),
   issues: (owner: string, repo: string) =>
     fetch(`/api/github/issues?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`).then(
       (r) => readJson<{ live: boolean; issues: Issue[] }>(r),
     ),
+  comments: (owner: string, repo: string, number: number) =>
+    fetch(
+      `/api/github/issues/${number}/comments?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`,
+    ).then((r) => readJson<{ comments: IssueComment[] }>(r)),
   projects: (owner: string, repo: string) =>
     fetch(`/api/github/projects?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`).then(
       (r) => readJson<{ live: boolean; projects: Project[] }>(r),
     ),
+  contents: (owner: string, repo: string, path = "") =>
+    fetch(
+      `/api/github/contents?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}&path=${encodeURIComponent(path)}`,
+    ).then((r) => readJson<{ live: boolean; entries: RepoEntry[] }>(r)),
+  file: (owner: string, repo: string, path: string) =>
+    fetch(
+      `/api/github/file?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}&path=${encodeURIComponent(path)}`,
+    ).then((r) => readJson<RepoFile>(r)),
+  rawUrl: (owner: string, repo: string, path: string) =>
+    `/api/github/raw?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}&path=${encodeURIComponent(path)}`,
   org: (owner: string, repo: string) =>
     fetch(`/api/org?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`).then((r) =>
       readJson<{ live: boolean; nodes: OrgNode[]; edges?: OrgEdge[]; source?: string }>(r),

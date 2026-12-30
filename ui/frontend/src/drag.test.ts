@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getIssueDrag, setIssueDrag } from "./drag";
+import { getFileDrag, getIssueDrag, setFileDrag, setIssueDrag } from "./drag";
 import type { DragEvent } from "react";
 
 class FakeTransfer {
@@ -35,5 +35,14 @@ describe("issue drag", () => {
       title: "Only plain",
       kind: undefined,
     });
+  });
+});
+
+describe("file drag", () => {
+  it("writes the path for chat drops", () => {
+    const transfer = new FakeTransfer();
+    setFileDrag(fakeEvent(transfer), "README.md");
+    expect(getFileDrag(fakeEvent(transfer))).toBe("README.md");
+    expect(getIssueDrag(fakeEvent(transfer))).toBeNull();
   });
 });

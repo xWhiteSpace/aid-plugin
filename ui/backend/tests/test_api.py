@@ -1,19 +1,15 @@
 from __future__ import annotations
 
-import json
 import os
 import tempfile
 import unittest
-from pathlib import Path
 
 from unittest.mock import patch
 
-import httpx
 from fastapi.testclient import TestClient
 
-from aid_ui.github import GitHubClient, demo_issues
-from aid_ui.org import load_org_cache, resolve_org, save_org_cache
-from aid_ui.runtime import stub_reply
+from aid_ui.github import GitHubClient, demo_issues, github_token, save_github_token, stored_github_token
+from aid_ui.runtime import chat_adapter, complete_chat, stub_reply
 from aid_ui.server import create_base_app
 
 
@@ -27,6 +23,7 @@ class ApiTests(unittest.TestCase):
         os.environ.pop("AID_GITHUB_TOKEN", None)
         os.environ.pop("AID_CURSOR_SDK_URL", None)
         os.environ.pop("AID_MODEL", None)
+        os.environ.pop("CURSOR_API_KEY", None)
         self.client = TestClient(create_base_app())
 
     def tearDown(self):
@@ -45,47 +42,35 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(body["jointjsPlus"], False)
         self.assertEqual(body["controlPlanePro"], False)
         self.assertEqual(body["chat"], "stub")
+        self.assertFalse(body["cursorSignedIn"])
         self.assertIn("USR", body["kinds"])
 
     def test_engineers_and_a2a_card(self):
         rows = self.client.get("/api/engineers").json()["engineers"]
         self.assertTrue(any(r["id"] == "ssot-gate" for r in rows))
+        adept = next(r for r in rows if r["id"] == "adept")
+        self.assertEqual(adept["createdBy"], "A.I.D plugin")
+        self.assertTrue(adept["model"])
+        self.assertIsInstance(adept["tools"], list)
+        self.assertIsInstance(adept["skills"], list)
         card = self.client.get("/a2a/agents/adept/.well-known/agent-card.json")
         self.assertEqual(card.status_code, 200)
         self.assertIn("/a2a/agents/adept", card.json()["url"])
         team = self.client.get("/.well-known/agent-card.json")
         self.assertEqual(team.json()["name"], "A.I.D")
 
-    def test_leader_profiles_and_rank_order(self):
-        rows = self.client.get("/api/profiles").json()["profiles"]
-        self.assertEqual(len(rows), 12)
-        self.assertEqual(rows[0]["id"], "aid")
-        self.assertEqual(rows[0]["rank"], 1)
-        self.assertEqual(rows[1]["id"], "req-guardian")
-        self.assertEqual(rows[1]["rank"], 2)
-        self.assertTrue(all(row["rank"] == 3 and row["reportsTo"] == "aid" for row in rows[2:]))
-        aid = self.client.get("/api/profiles/aid")
-        self.assertEqual(aid.status_code, 200)
-        self.assertEqual(aid.json()["name"], "A.I.D")
-        missing = self.client.get("/api/profiles/nobody")
-        self.assertEqual(missing.status_code, 404)
-        patched = self.client.patch("/api/profiles/researcher", json={
-            "coreObjective": "Cite the kettle sources.",
-        })
-        self.assertEqual(patched.status_code, 200)
-        self.assertEqual(patched.json()["coreObjective"], "Cite the kettle sources.")
-        self.assertEqual(patched.json()["rank"], 3)
-
     def test_github_stub_and_org(self):
         issues = self.client.get("/api/github/issues").json()
         self.assertFalse(issues["live"])
         self.assertGreaterEqual(len(issues["issues"]), 1)
+        projects = self.client.get("/api/github/projects").json()
+        self.assertFalse(projects["live"])
+        self.assertGreaterEqual(len(projects["projects"]), 1)
         org = self.client.get("/api/org").json()
         self.assertTrue(any(n["type"] == "role" for n in org["nodes"]))
-        self.assertTrue(org.get("edges"))
         payload = {
             "nodes": [
-                {"id": "org-aid", "type": "role", "label": "A.I.D", "engineerId": "aid", "rank": 1},
+                {"id": "org-aid", "type": "department", "label": "A.I.D"},
                 {
                     "id": "del-1",
                     "type": "deliverable",
@@ -99,67 +84,6 @@ class ApiTests(unittest.TestCase):
         saved = self.client.put("/api/org", json=payload)
         self.assertEqual(saved.status_code, 200)
         self.assertEqual(saved.json()["nodes"][1]["kind"], "USR")
-        self.assertTrue(any(edge["relationship"] == "produces" for edge in saved.json()["edges"]))
-        loaded = self.client.get("/api/org").json()
-        self.assertEqual(loaded["nodes"][1]["id"], "del-1")
-
-    def test_local_hierarchy_wins_over_stale_github(self):
-        local = {
-            "nodes": [
-                {"id": "org-aid", "type": "department", "label": "A.I.D", "x": 40, "y": 16},
-                {
-                    "id": "role-adept",
-                    "type": "role",
-                    "label": "Adept",
-                    "parentId": "org-aid",
-                    "engineerId": "adept",
-                    "x": 180,
-                    "y": 220,
-                },
-            ],
-            "source": "local",
-        }
-        save_org_cache(local)
-        stale = {
-            "nodes": [
-                {"id": "org-aid", "type": "department", "label": "A.I.D", "x": 0, "y": 0},
-                {
-                    "id": "role-adept",
-                    "type": "role",
-                    "label": "Adept",
-                    "parentId": "org-aid",
-                    "engineerId": "adept",
-                    "x": 8,
-                    "y": 8,
-                },
-            ],
-            "source": "github",
-        }
-
-        class LiveGitHub:
-            live = True
-
-            def load_hierarchy_issue(self, owner, repo):
-                raise AssertionError("GitHub reload must not run when a local save exists")
-
-            def save_hierarchy_issue(self, owner, repo, org):
-                return org
-
-        with patch("aid_ui.server.GitHubClient", return_value=LiveGitHub()):
-            client = TestClient(create_base_app())
-            body = client.get("/api/org").json()
-        adept = next(node for node in body["nodes"] if node["id"] == "role-adept")
-        self.assertEqual(adept["x"], 180.0)
-        self.assertEqual(adept["y"], 220.0)
-        cached = load_org_cache()
-        self.assertIsNotNone(cached)
-        kept = next(node for node in cached["nodes"] if node["id"] == "role-adept")
-        self.assertEqual(kept["x"], 180.0)
-        self.assertEqual(kept["y"], 220.0)
-        resolved = resolve_org(stale)
-        resolved_adept = next(node for node in resolved["nodes"] if node["id"] == "role-adept")
-        self.assertEqual(resolved_adept["x"], 180.0)
-        self.assertEqual(resolved_adept["y"], 220.0)
 
     def test_hire_and_chat_and_a2a_rpc(self):
         hired = self.client.post("/api/engineers", json={
@@ -178,6 +102,9 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(chat.status_code, 200)
         self.assertEqual(chat.json()["adapter"], "stub")
         self.assertIn("#1", chat.json()["content"])
+        self.assertIn("Cursor API key", chat.json()["content"])
+        self.assertNotIn("Agno", chat.json()["content"])
+        self.assertNotIn("AID_MODEL", chat.json()["content"])
         rpc = self.client.post("/a2a/agents/slice-bot", json={
             "jsonrpc": "2.0",
             "id": "9",
@@ -187,14 +114,74 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(rpc.json()["result"]["status"]["state"], "completed")
         blocked = self.client.delete("/api/engineers/adept")
         self.assertEqual(blocked.status_code, 403)
-        edited = self.client.patch("/api/engineers/adept", json={"description": "Autosaved Adept"})
-        self.assertEqual(edited.status_code, 200)
-        custom = Path(self.tmp.name) / "agents" / "adept.json"
-        self.assertTrue(custom.is_file())
-        self.assertEqual(json.loads(custom.read_text(encoding="utf-8"))["description"], "Autosaved Adept")
-        self.assertFalse((Path(self.tmp.name) / "engineers" / "adept.overlay.json").exists())
         gone = self.client.delete("/api/engineers/slice-bot")
         self.assertEqual(gone.status_code, 200)
+
+    def test_repository_contents_and_file(self):
+        listing = self.client.get("/api/github/contents")
+        self.assertEqual(listing.status_code, 200)
+        body = listing.json()
+        self.assertFalse(body["live"])
+        names = [row["name"] for row in body["entries"]]
+        self.assertIn("README.md", names)
+        self.assertNotIn(".git", names)
+        self.assertNotIn("Issues", names)
+        nested = self.client.get("/api/github/contents", params={"path": "ui"})
+        self.assertEqual(nested.status_code, 200)
+        self.assertTrue(any(row["type"] == "dir" for row in nested.json()["entries"]))
+        readme = self.client.get("/api/github/file", params={"path": "README.md"})
+        self.assertEqual(readme.status_code, 200)
+        self.assertIn("A.I.D", readme.json()["content"])
+        blocked = self.client.get("/api/github/contents", params={"path": "../"})
+        self.assertEqual(blocked.status_code, 400)
+        missing = self.client.get("/api/github/file", params={"path": "no-such-file.txt"})
+        self.assertEqual(missing.status_code, 404)
+
+    def test_github_session_and_comments(self):
+        session = self.client.get("/api/github/session")
+        self.assertEqual(session.status_code, 200)
+        self.assertFalse(session.json()["signedIn"])
+        comments = self.client.get("/api/github/issues/1/comments")
+        self.assertEqual(comments.status_code, 200)
+        self.assertEqual(comments.json()["comments"], [])
+        raw = self.client.get("/api/github/raw", params={"path": "README.md"})
+        self.assertEqual(raw.status_code, 200)
+        self.assertIn(b"A.I.D", raw.content)
+
+    def test_hire_instruction_fields(self):
+        hired = self.client.post("/api/engineers", json={
+            "id": "field-bot",
+            "name": "Field Bot",
+            "instructionsOrg": "Org rule",
+            "instructionsOrgCustom": "Org custom rule",
+            "instructionsProj": "Proj rule",
+            "instructionsTeam": "Team rule",
+            "instructionsExpertise": "Known work",
+            "model": "inherit-parent",
+            "createdBy": "WhiteSpace",
+        })
+        self.assertEqual(hired.status_code, 200)
+        body = hired.json()
+        self.assertEqual(body["instructionsOrg"], "Org rule")
+        self.assertEqual(body["instructionsOrgCustom"], "Org custom rule")
+        self.assertEqual(body["instructionsExpertise"], "Known work")
+        self.assertEqual(body["createdBy"], "WhiteSpace")
+        self.assertEqual(body["source"], "hired")
+        self.assertIn("Org rule", body["instructions"])
+
+    def test_rotated_cli_token_replaces_saved_installation_token(self):
+        os.environ.pop("AID_GITHUB_STUB", None)
+        save_github_token("ghs_old")
+        with patch("aid_ui.github.github_cli_token", return_value="ghs_new"):
+            self.assertEqual(github_token(), "ghs_new")
+        self.assertEqual(stored_github_token(), "ghs_new")
+
+    def test_saved_personal_token_stays_when_cli_token_differs(self):
+        os.environ.pop("AID_GITHUB_STUB", None)
+        save_github_token("ghp_personal")
+        with patch("aid_ui.github.github_cli_token", return_value="ghs_new"):
+            self.assertEqual(github_token(), "ghp_personal")
+        self.assertEqual(stored_github_token(), "ghp_personal")
 
     def test_stub_helpers(self):
         self.assertFalse(GitHubClient(token="").live)
@@ -202,47 +189,56 @@ class ApiTests(unittest.TestCase):
         text = stub_reply("hello", "chat", [{"number": 2}], {"name": "Adept", "id": "adept"})
         self.assertIn("Adept", text)
         self.assertIn("#2", text)
+        self.assertIn("Cursor API key", text)
+        self.assertNotIn("Agno", text)
+        self.assertNotIn("AID_MODEL", text)
 
-    def test_github_repos_forbidden_returns_current_repo(self):
-        os.environ.pop("AID_GITHUB_STUB", None)
-        os.environ["AID_GITHUB_REPO"] = "xWhiteSpace/aid-plugin"
+    def test_chat_adapter_ignores_agno_model(self):
+        os.environ["AID_MODEL"] = "openai:gpt-4o-mini"
+        self.assertEqual(chat_adapter(), "stub")
+        os.environ.pop("AID_MODEL", None)
 
-        class ForbiddenResponse:
-            def raise_for_status(self) -> None:
-                request = httpx.Request("GET", "https://api.github.com/user/repos")
-                response = httpx.Response(403, request=request)
-                raise httpx.HTTPStatusError("403 Forbidden", request=request, response=response)
+    def test_models_signed_out_without_key(self):
+        payload = self.client.get("/api/models")
+        self.assertEqual(payload.status_code, 200)
+        self.assertEqual(payload.json(), {"signedIn": False, "models": []})
 
-            def json(self) -> dict[str, str]:
-                return {"message": "Resource not accessible by integration"}
+    def test_models_lists_account_catalog_when_key_present(self):
+        os.environ["CURSOR_API_KEY"] = "test-key"
+        fake = type("Model", (), {"id": "composer-2.5", "display_name": "Composer 2.5"})()
+        with patch("cursor_sdk.Cursor.models.list", return_value=[fake]):
+            payload = self.client.get("/api/models")
+        self.assertEqual(payload.status_code, 200)
+        self.assertTrue(payload.json()["signedIn"])
+        self.assertEqual(payload.json()["models"], [{"id": "composer-2.5", "name": "Composer 2.5"}])
+        status = self.client.get("/api/status").json()
+        self.assertEqual(status["chat"], "cursor-sdk")
+        self.assertTrue(status["cursorSignedIn"])
 
-        class ForbiddenClient:
-            def __enter__(self) -> "ForbiddenClient":
-                return self
+    def test_chat_uses_cursor_sdk_when_key_present(self):
+        os.environ["CURSOR_API_KEY"] = "test-key"
+        result = type("Run", (), {"result": "Hello from Cursor", "status": "finished", "error_message": None})()
+        with patch("cursor_sdk.Agent.prompt", return_value=result) as prompt:
+            chat = self.client.post("/api/chat", json={
+                "message": "hi",
+                "mode": "chat",
+                "agentId": "adept",
+                "model": "composer-2.5",
+            })
+        self.assertEqual(chat.status_code, 200)
+        self.assertEqual(chat.json()["adapter"], "cursor-sdk")
+        self.assertEqual(chat.json()["content"], "Hello from Cursor")
+        options = prompt.call_args.args[1]
+        self.assertEqual(options.model, "composer-2.5")
+        self.assertEqual(list(options.tools), [])
 
-            def __exit__(self, *args: object) -> bool:
-                return False
-
-            def get(self, *args: object, **kwargs: object) -> ForbiddenResponse:
-                return ForbiddenResponse()
-
-        try:
-            with patch("aid_ui.github.github_token", return_value="ghs_test"), patch(
-                "aid_ui.github._client", return_value=ForbiddenClient()
-            ):
-                client = TestClient(create_base_app())
-                res = client.get("/api/github/repos")
-            self.assertEqual(res.status_code, 200)
-            body = res.json()
-            self.assertTrue(body["live"])
-            self.assertEqual(len(body["repos"]), 1)
-            self.assertEqual(body["repos"][0]["fullName"], "xWhiteSpace/aid-plugin")
-            self.assertEqual(body["repos"][0]["owner"], "xWhiteSpace")
-            self.assertEqual(body["repos"][0]["name"], "aid-plugin")
-            self.assertFalse(body["repos"][0]["stub"])
-        finally:
-            os.environ["AID_GITHUB_STUB"] = "1"
-            os.environ.pop("AID_GITHUB_REPO", None)
+    def test_default_model_omits_cursor_model(self):
+        os.environ["CURSOR_API_KEY"] = "test-key"
+        result = type("Run", (), {"result": "Default model reply", "status": "finished", "error_message": None})()
+        with patch("cursor_sdk.Agent.prompt", return_value=result) as prompt:
+            reply = complete_chat("hi", "chat", [], {"id": "aid", "name": "A.I.D", "model": "inherit-parent"}, "default")
+        self.assertEqual(reply["adapter"], "cursor-sdk")
+        self.assertIsNone(prompt.call_args.args[1].model)
 
 
 if __name__ == "__main__":

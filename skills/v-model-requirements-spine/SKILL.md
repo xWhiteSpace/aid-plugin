@@ -24,7 +24,7 @@ Format: `{KIND}-{PROJECT}-NNN`
 | `EVD` | last-boss | Accepted evidence | «verify» result |
 
 ## Design → Code → Prove
-req-guardian → last-boss (REQ) → functional-specs → last-boss (FNC) → system-designer → last-boss (CMP/INT) → unit-designer → last-boss (UNT) → adept (code, using TOL; `ui-design` before any screen) → last-boss (code) → test-master → last-boss (tests) → last-boss (Done). ssot-gate publishes between each step. Last Boss never marks passed.
+req-guardian → last-boss (REQ) → functional-specs → last-boss (FNC) → system-designer → last-boss (CMP/INT) → unit-designer → last-boss (UNT) → adept (code, using TOL) → last-boss (code) → test-master → last-boss (tests) → last-boss (Done). ssot-gate publishes between each step. Last Boss never marks passed.
 
 ## Researcher
 Beside every phase. Returns cited RSH briefs. Never mints USR/REQ, never publishes. A direction change needs the user's approval.
