@@ -10,6 +10,7 @@ import type {
   HierarchyPayload,
   Issue,
   LeaderProfile,
+  OrgEdge,
   OrgNode,
   Project,
   ChatTag,
@@ -27,6 +28,7 @@ import type { PaneId } from "./workspace/panes";
 import { ShellProvider, type ShellState } from "./workspace/shell";
 import type { FlowCommand } from "./center/chartActions";
 import { DEFAULT_WORKSPACE_VIEW, type WorkspaceViewId } from "./workspace/views";
+import { typedEdgesFromNodes } from "./org/layout";
 
 function paneForCommand(id: RibbonCommand): PaneId | null {
   if (id === "explorer") return "github";
@@ -53,6 +55,7 @@ export function App() {
   const [hierarchy, setHierarchy] = useState<HierarchyPayload | null>(null);
   const [settingsView, setSettingsView] = useState<LeaderSettingsView | null>(null);
   const [org, setOrg] = useState<OrgNode[]>([]);
+  const [orgEdges, setOrgEdges] = useState<OrgEdge[]>([]);
   const [owner, setOwner] = useState("demo");
   const [repo, setRepo] = useState("aid-plugin");
   const [projectId, setProjectId] = useState<string | null>(null);
@@ -106,6 +109,7 @@ export function App() {
       setIssues(issueList.issues);
       setProjects(projectList.projects);
       setOrg(orgList.nodes);
+      setOrgEdges(orgList.edges || typedEdgesFromNodes(orgList.nodes));
       setGraphs(workspace.graphs);
       setProjectId((current) => (
         projectList.projects.some((item) => item.id === current) ? current : (projectList.projects[0]?.id || null)
@@ -227,6 +231,7 @@ export function App() {
     setEngineers(eng.engineers);
     const orgList = await api.org(owner, repo);
     setOrg(orgList.nodes);
+    setOrgEdges(orgList.edges || typedEdgesFromNodes(orgList.nodes));
     const tree = await api.hierarchy();
     setHierarchy(tree);
   }, [owner, repo]);
@@ -254,8 +259,9 @@ export function App() {
   const persistOrg = useCallback(async (next: OrgNode[]) => {
     setSavingOrg(true);
     try {
-      const saved = await api.saveOrg(owner, repo, next);
+      const saved = await api.saveOrg(owner, repo, next, typedEdgesFromNodes(next));
       setOrg(saved.nodes);
+      setOrgEdges(saved.edges || typedEdgesFromNodes(saved.nodes));
     } catch (err) {
       const message = err instanceof Error ? err.message : "Could not save hierarchy";
       setError(message);
@@ -302,6 +308,7 @@ export function App() {
     projects,
     engineers,
     org,
+    orgEdges,
     owner,
     repo,
     currentRepo,
@@ -444,7 +451,7 @@ export function App() {
     onMoveGraph: persistGraphMove,
     onGraphs: setGraphs,
   }), [
-    loading, error, repos, issues, projects, engineers, org, owner, repo, signedIn, user, signingIn, signInCode,
+    loading, error, repos, issues, projects, engineers, org, orgEdges, owner, repo, signedIn, user, signingIn, signInCode,
     currentRepo, currentProject, currentIssue, selectedIssue, selectedPath, fileContent, fileError, fileLoading, selectedNode, selectedEngineer,
     mode, pendingRef, pendingCite, flowCommand, flowTick, interactive, savingOrg, dialog, workspaceView, graphs, savingGraph,
     loadAll, focus, attachDeliverable, persistOrg, persistGraphMove, refreshEngineers,

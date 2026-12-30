@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { FlowCommand } from "../center/chartActions";
-import type { ChatMode, ChatTag, Engineer, GitHubUser, Issue, OrgNode, Project, Repo, WorkspaceGraph, WorkspaceNode } from "../types";
+import type { ChatMode, ChatTag, Engineer, GitHubUser, Issue, OrgEdge, OrgNode, Project, Repo, WorkspaceGraph, WorkspaceNode } from "../types";
 import type { WorkspaceViewId } from "./views";
 
 export type ShellState = {
@@ -11,6 +11,7 @@ export type ShellState = {
   projects: Project[];
   engineers: Engineer[];
   org: OrgNode[];
+  orgEdges: OrgEdge[];
   owner: string;
   repo: string;
   currentRepo?: Repo;

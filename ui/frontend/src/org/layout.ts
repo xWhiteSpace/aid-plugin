@@ -1,16 +1,14 @@
 import dagre from "@dagrejs/dagre";
 import { Position, type Edge, type Node } from "@xyflow/react";
-import type { OrgNode, VKind } from "../types";
-
-const WIDTH = 160;
-const HEIGHT = 56;
-const DEPT_HEIGHT = 44;
+import type { OrgEdge, OrgNode, VKind } from "../types";
 
 export type RankDir = "TB" | "LR";
 
+export type OrgNodeType = OrgNode["type"];
+
 export type FlowOrgData = {
   label: string;
-  orgType: OrgNode["type"];
+  orgType: OrgNodeType;
   kinds?: VKind[];
   kind?: VKind;
   issueNumber?: number | null;
@@ -19,9 +17,40 @@ export type FlowOrgData = {
   direction: RankDir;
   workBadge?: string;
   workState?: string;
+  name?: string;
+  duty?: string;
+  picture?: string;
+  idNumber?: string;
+  nodeClass?: string;
+  source?: "plugin" | "hired";
+  model?: string;
+  working?: boolean;
+  work?: Array<{ issueNumber: number; title: string }>;
+  createdBy?: string;
+  updatedAt?: string;
+  skills?: string[];
+  tools?: string[];
+  instructionsOrg?: string;
+  instructionsOrgCustom?: string;
+  instructionsProj?: string;
+  instructionsTeam?: string;
+  instructionsExpertise?: string;
+  stages?: string[];
 };
 
-export type FlowOrgNode = Node<FlowOrgData, "department" | "role" | "deliverable">;
+export type FlowOrgNode = Node<FlowOrgData, OrgNodeType>;
+
+const NODE_SIZE: Record<OrgNodeType, { width: number; height: number }> = {
+  department: { width: 160, height: 44 },
+  role: { width: 292, height: 214 },
+  stage: { width: 228, height: 92 },
+  artifact: { width: 210, height: 78 },
+  deliverable: { width: 210, height: 78 },
+};
+
+export function nodeSize(type: OrgNodeType): { width: number; height: number } {
+  return NODE_SIZE[type] ?? NODE_SIZE.role;
+}
 
 export function hasPosition(node: OrgNode): boolean {
   return typeof node.x === "number" && Number.isFinite(node.x) && typeof node.y === "number" && Number.isFinite(node.y);
@@ -44,12 +73,15 @@ export function inferDirection(orgNodes: OrgNode[]): RankDir | null {
   return Math.abs(dx) > Math.abs(dy) ? "LR" : "TB";
 }
 
-function chartType(node: OrgNode): FlowOrgNode["type"] {
-  if (node.type === "department" || node.type === "role" || node.type === "deliverable") return node.type;
+function chartType(node: OrgNode): OrgNodeType {
+  if (node.type === "department" || node.type === "role" || node.type === "deliverable" || node.type === "stage" || node.type === "artifact") {
+    return node.type;
+  }
   return "role";
 }
 
 function flowNode(node: OrgNode, direction: RankDir, descriptions?: Record<string, string>): FlowOrgNode {
+  const size = nodeSize(chartType(node));
   return {
     id: node.id,
     type: chartType(node),
@@ -57,6 +89,7 @@ function flowNode(node: OrgNode, direction: RankDir, descriptions?: Record<strin
     position: { x: node.x ?? 0, y: node.y ?? 0 },
     sourcePosition: direction === "TB" ? Position.Bottom : Position.Right,
     targetPosition: direction === "TB" ? Position.Top : Position.Left,
+    style: { width: size.width, height: size.height },
     data: {
       label: node.label,
       orgType: node.type,
@@ -70,28 +103,82 @@ function flowNode(node: OrgNode, direction: RankDir, descriptions?: Record<strin
   };
 }
 
-function edgeFor(node: OrgNode): Edge | null {
-  if (!node.parentId) return null;
+function flowEdge(id: string, source: string, target: string): Edge {
   return {
-    id: `${node.parentId}-${node.id}`,
-    source: node.parentId,
-    target: node.id,
+    id,
+    source,
+    target,
     type: "smoothstep",
     reconnectable: true,
     style: { stroke: "rgba(168, 206, 255, 0.62)", strokeWidth: 1 },
   };
 }
 
+function edgeFor(node: OrgNode): Edge | null {
+  if (!node.parentId) return null;
+  return flowEdge(`${node.parentId}-${node.id}`, node.parentId, node.id);
+}
+
+export function visualOrgEdges(orgNodes: OrgNode[], typed?: OrgEdge[]): Edge[] {
+  const fromParents = orgNodes.flatMap((node) => {
+    const edge = edgeFor(node);
+    return edge ? [edge] : [];
+  });
+  if (!typed?.length) return fromParents;
+  const ids = new Set(orgNodes.map((node) => node.id));
+  const seen = new Set<string>();
+  const visual = typed.flatMap((edge) => {
+    const reports = edge.relationship === "reports-to";
+    const source = reports ? edge.target : edge.source;
+    const target = reports ? edge.source : edge.target;
+    if (!ids.has(source) || !ids.has(target)) return [];
+    seen.add(`${source}->${target}`);
+    return [flowEdge(edge.id, source, target)];
+  });
+  for (const edge of fromParents) {
+    if (!seen.has(`${edge.source}->${edge.target}`)) visual.push(edge);
+  }
+  return visual;
+}
+
+export function typedEdgesFromNodes(nodes: OrgNode[]): OrgEdge[] {
+  const edges: OrgEdge[] = [];
+  for (const node of nodes) {
+    if (!node.parentId) continue;
+    if (node.type === "stage") {
+      edges.push({
+        id: `owns-stage:${node.parentId}:${node.id}`,
+        source: node.parentId,
+        target: node.id,
+        relationship: "owns-stage",
+      });
+    } else if (node.type === "artifact" || node.type === "deliverable") {
+      edges.push({
+        id: `produces:${node.parentId}:${node.id}`,
+        source: node.parentId,
+        target: node.id,
+        relationship: "produces",
+      });
+    } else {
+      edges.push({
+        id: `reports-to:${node.id}:${node.parentId}`,
+        source: node.id,
+        target: node.parentId,
+        relationship: "reports-to",
+      });
+    }
+  }
+  return edges;
+}
+
 export function orgToFlow(
   orgNodes: OrgNode[],
   direction: RankDir = "TB",
   descriptions?: Record<string, string>,
+  typedEdges?: OrgEdge[],
 ): { nodes: FlowOrgNode[]; edges: Edge[] } {
   const nodes = orgNodes.map((node) => flowNode(node, direction, descriptions));
-  const edges = orgNodes.flatMap((node) => {
-    const edge = edgeFor(node);
-    return edge ? [edge] : [];
-  });
+  const edges = visualOrgEdges(orgNodes, typedEdges);
   return layoutGraph(nodes, edges, direction);
 }
 
@@ -104,22 +191,20 @@ export function layoutGraph(
   g.setDefaultEdgeLabel(() => ({}));
   g.setGraph({ rankdir: direction, nodesep: 28, ranksep: 72, marginx: 24, marginy: 24 });
   for (const node of nodes) {
-    g.setNode(node.id, {
-      width: WIDTH,
-      height: node.type === "department" ? DEPT_HEIGHT : HEIGHT,
-    });
+    const size = nodeSize((node.type as OrgNodeType) || "role");
+    g.setNode(node.id, { width: size.width, height: size.height });
   }
   for (const edge of edges) g.setEdge(edge.source, edge.target);
   dagre.layout(g);
   const laid = nodes.map((node) => {
     const pos = g.node(node.id);
-    const height = node.type === "department" ? DEPT_HEIGHT : HEIGHT;
+    const size = nodeSize((node.type as OrgNodeType) || "role");
     return {
       ...node,
       sourcePosition: direction === "TB" ? Position.Bottom : Position.Right,
       targetPosition: direction === "TB" ? Position.Top : Position.Left,
       data: { ...node.data, direction },
-      position: { x: pos.x - WIDTH / 2, y: pos.y - height / 2 },
+      position: { x: pos.x - size.width / 2, y: pos.y - size.height / 2 },
     };
   });
   return { nodes: laid, edges };
@@ -147,11 +232,14 @@ export function mergePositions(
       : undefined;
     if (!parentPos) return node;
     const siblings = orgNodes.filter((item) => item.parentId === parentId);
-    const offset = Math.max(0, siblings.findIndex((item) => item.id === node.id)) * 28;
+    const index = Math.max(0, siblings.findIndex((item) => item.id === node.id));
+    const childSize = nodeSize(src?.type ?? "role");
+    const parentSize = nodeSize(parent?.type ?? "role");
+    const gap = 28;
     const position =
       direction === "TB"
-        ? { x: parentPos.x + offset, y: parentPos.y + 110 }
-        : { x: parentPos.x + 200, y: parentPos.y + offset };
+        ? { x: parentPos.x + index * (childSize.width + gap), y: parentPos.y + parentSize.height + gap }
+        : { x: parentPos.x + parentSize.width + gap, y: parentPos.y + index * (childSize.height + gap) };
     return { ...node, position };
   });
 }
@@ -172,8 +260,15 @@ export function connectionError(nodes: OrgNode[], parentId: string, childId: str
     cursor = byId.get(cursor)?.parentId ?? null;
   }
   if (child.type === "deliverable" && parent.type !== "role") return "Connect a deliverable to a role.";
-  if (child.type === "role" && parent.type === "deliverable") return "Connect a role to a department or another role.";
+  if (child.type === "artifact" && parent.type !== "role") return "Connect an artifact to a role.";
+  if (child.type === "stage" && parent.type !== "role") return "Connect a stage to a role.";
+  if (child.type === "role" && (parent.type === "deliverable" || parent.type === "artifact" || parent.type === "stage")) {
+    return "Connect a role to a department or another role.";
+  }
   if (child.type === "department" && parent.type !== "department") return "Connect a department to another department.";
+  if (parent.type === "deliverable" || parent.type === "artifact" || parent.type === "stage") {
+    return "Connect from a department or a role.";
+  }
   return null;
 }
 

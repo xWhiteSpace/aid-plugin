@@ -104,14 +104,19 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github"> }) {
       ) : null}
       {!shell.loading && pane === "hierarchy" ? (
         <OrgChart
+          nodes={shell.org}
+          edges={shell.orgEdges}
           engineers={shell.engineers}
           issues={shell.issues}
-          owner={shell.owner}
-          repo={shell.repo}
-          selectedId={shell.selectedEngineer}
-          onSelect={(id) => shell.onSelectEngineer(id || null)}
+          selectedId={shell.selectedNode}
+          selectedEngineer={shell.selectedEngineer}
+          onSelect={(id) => shell.onSelectNode(id)}
+          onSelectEngineer={shell.onSelectEngineer}
           onEdit={shell.onEdit}
           onTag={shell.onTagCite}
+          onAttach={shell.onAttach}
+          onCommit={shell.onCommit}
+          saving={shell.savingOrg}
           flowCommand={shell.flowCommand}
           flowTick={shell.flowTick}
           interactive={shell.interactive}
