@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { VMODEL_KINDS, type Engineer, type VKind } from "../types";
 
 type Mode = "hire" | "edit" | "delete";
@@ -29,6 +29,10 @@ export function EngineerDialog({ mode, engineers, focusId, onClose, onHire, onEd
   const [target, setTarget] = useState(engineers[0]?.id || "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const autosaveTimer = useRef<number | null>(null);
+  const skipAutosave = useRef(true);
+  const onEditRef = useRef(onEdit);
+  onEditRef.current = onEdit;
 
   useEffect(() => {
     if (!mode) return;
@@ -50,11 +54,30 @@ export function EngineerDialog({ mode, engineers, focusId, onClose, onHire, onEd
     if (!mode || mode === "hire") return;
     const current = engineers.find((e) => e.id === target);
     if (!current) return;
+    skipAutosave.current = true;
     setName(current.name);
     setDescription(current.description);
     setInstructions(current.instructions);
     setKinds(current.kinds || []);
   }, [mode, engineers, target]);
+
+  useEffect(() => {
+    if (mode !== "edit" || !target) return;
+    if (skipAutosave.current) {
+      skipAutosave.current = false;
+      return;
+    }
+    if (autosaveTimer.current) window.clearTimeout(autosaveTimer.current);
+    autosaveTimer.current = window.setTimeout(() => {
+      autosaveTimer.current = null;
+      void onEditRef.current(target, { name, description, instructions, kinds }).catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : "Could not autosave profile");
+      });
+    }, 400);
+    return () => {
+      if (autosaveTimer.current) window.clearTimeout(autosaveTimer.current);
+    };
+  }, [mode, target, name, description, instructions, kinds]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {

@@ -34,6 +34,11 @@ import {
   type FlowOrgNode,
   type RankDir,
 } from "../org/layout";
+import {
+  keepDraggedPositions,
+  liveWorkBadge,
+  positionsFromNodes,
+} from "../org/chartRefresh";
 import type { Engineer, Issue, OrgNode } from "../types";
 
 function handleEnds(direction: RankDir) {
@@ -59,6 +64,9 @@ function RoleNode({ data, selected }: { data: FlowOrgData; selected?: boolean })
       <Handle type="target" position={ends.target} />
       <strong>{data.label}</strong>
       <div className="org-meta">{data.description || data.engineerId}</div>
+      {data.workBadge ? (
+        <span className={`work-badge work-${data.workState || "open"}`}>{data.workBadge}</span>
+      ) : null}
       <Handle type="source" position={ends.source} />
     </div>
   );
@@ -74,6 +82,9 @@ function DeliverableNode({ data, selected }: { data: FlowOrgData; selected?: boo
         {data.issueNumber ? `#${data.issueNumber} ` : ""}
         {data.label}
       </div>
+      {data.workBadge ? (
+        <span className={`work-badge work-${data.workState || "open"}`}>{data.workBadge}</span>
+      ) : null}
       <Handle type="source" position={ends.source} />
     </div>
   );
@@ -84,6 +95,25 @@ const nodeTypes = {
   role: RoleNode,
   deliverable: DeliverableNode,
 } satisfies NodeTypes;
+
+function withWorkBadge(
+  node: FlowOrgNode,
+  orgNodes: OrgNode[],
+  issues: Issue[],
+  selected: boolean,
+): FlowOrgNode {
+  const org = orgNodes.find((item) => item.id === node.id);
+  const badge = org ? liveWorkBadge(org, orgNodes, issues) : null;
+  return {
+    ...node,
+    selected,
+    data: {
+      ...node.data,
+      workBadge: badge?.label,
+      workState: badge?.state,
+    },
+  };
+}
 
 type Props = {
   nodes: OrgNode[];
@@ -194,9 +224,13 @@ export function OrgChart({
   const selectedRef = useRef(selectedId);
   const saveTimer = useRef<number | null>(null);
   const descriptionsRef = useRef<Record<string, string>>({});
+  const issuesRef = useRef(issues);
+  const nodesRef = useRef(nodes);
   onCommitRef.current = onCommit;
   selectedRef.current = selectedId;
   descriptionsRef.current = Object.fromEntries(engineers.map((eng) => [eng.id, eng.description]));
+  issuesRef.current = issues;
+  nodesRef.current = nodes;
 
   const structureKey = useMemo(
     () => nodes.map((node) => `${node.id}:${node.parentId ?? ""}:${node.type}:${node.label}:${node.kind ?? ""}:${node.issueNumber ?? ""}`).join("|"),
@@ -206,22 +240,28 @@ export function OrgChart({
     () => engineers.map((eng) => `${eng.id}:${eng.description}`).join("|"),
     [engineers],
   );
+  const issueKey = useMemo(
+    () => issues.map((issue) => `${issue.number}:${issue.state}:${issue.title}`).join("|"),
+    [issues],
+  );
   const selected = nodes.find((node) => node.id === selectedId);
 
   useEffect(() => {
-    draftRef.current = nodes;
+    const kept = keepDraggedPositions(nodes, positions.current);
+    draftRef.current = kept;
     savedSig.current = signature(nodes);
+    if (!positions.current.size) positions.current = positionsFromNodes(kept);
   }, [nodes]);
 
   useEffect(() => {
-    const source = draftRef.current;
+    const source = keepDraggedPositions(draftRef.current, positions.current);
     const keep = !dirtyLayout.current && (positions.current.size > 0 || source.some((node) => typeof node.x === "number"));
     const flow = orgToFlow(source, direction, descriptionsRef.current);
     const merged = mergePositions(flow.nodes, source, direction, positions.current, keep);
     const nextPositions = new Map<string, { x: number; y: number }>();
     for (const node of merged) nextPositions.set(node.id, node.position);
     positions.current = nextPositions;
-    setRfNodes(merged.map((node) => ({ ...node, selected: node.id === selectedRef.current })));
+    setRfNodes(merged.map((node) => withWorkBadge(node, source, issuesRef.current, node.id === selectedRef.current)));
     setRfEdges(flow.edges);
     if (laidOutDir.current !== direction) {
       laidOutDir.current = direction;
@@ -232,6 +272,20 @@ export function OrgChart({
     const stamped = stampPositions(source, nextPositions);
     void persist(stamped);
   }, [structureKey, direction, descriptionKey, restoreTick, setRfNodes, setRfEdges]);
+
+  useEffect(() => {
+    setRfNodes((current) =>
+      current.map((node) => {
+        const pos = positions.current.get(node.id);
+        return withWorkBadge(
+          pos ? { ...node, position: pos } : node,
+          nodesRef.current,
+          issues,
+          node.id === selectedRef.current,
+        );
+      }),
+    );
+  }, [issueKey, issues, setRfNodes]);
 
   useEffect(() => {
     setRfNodes((current) => current.map((node) => ({ ...node, selected: node.id === selectedId })));
@@ -252,6 +306,7 @@ export function OrgChart({
     draftRef.current = next;
     try {
       await onCommitRef.current(next);
+      savedSig.current = signature(next);
       setNotice(null);
     } catch (err) {
       draftRef.current = previous;

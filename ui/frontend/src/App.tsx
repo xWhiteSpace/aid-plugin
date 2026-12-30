@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EngineerDialog } from "./dialogs/EngineerDialog";
 import { Ribbon } from "./layout/Ribbon";
 import { api } from "./api";
+import { ISSUE_REFRESH_MS, sameIssuePayload } from "./org/chartRefresh";
 import type {
   ChatMode,
   Engineer,
@@ -86,6 +87,18 @@ export function App() {
       setLoading(false);
     });
   }, [loadAll]);
+
+  useEffect(() => {
+    if (loading) return;
+    const timer = window.setInterval(() => {
+      void api.issues(owner, repo).then((list) => {
+        setIssues((current) => (sameIssuePayload(current, list.issues) ? current : list.issues));
+      }).catch(() => {
+        // Keep the last issue list. A failed poll must not rebuild the chart.
+      });
+    }, ISSUE_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [loading, owner, repo]);
 
   const currentRepo = repos.find((r) => r.owner === owner && r.name === repo) || repos[0];
   const currentProject = projects.find((p) => p.id === projectId) || projects[0];

@@ -4,4 +4,7 @@ node_modules/
 __pycache__/
 .pytest_cache/
 ui/frontend/dist/
-.aid/
+.aid/**
+!.aid/org.json
+!.aid/engineers/
+!.aid/engineers/**

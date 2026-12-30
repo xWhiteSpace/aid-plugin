@@ -13,7 +13,7 @@ from aid_ui import PLUGIN_VERSION, VMODEL_KINDS
 from aid_ui.a2a import agent_card, completed_task, jsonrpc_error, message_text, team_card
 from aid_ui.catalog import delete_engineer, edit_engineer, get_engineer, hire_engineer, list_engineers
 from aid_ui.github import GitHubClient, default_repo
-from aid_ui.org import default_org, load_org_cache, save_org_cache, validate_org
+from aid_ui.org import load_org_cache, resolve_org, save_org_cache, validate_org
 from aid_ui.paths import frontend_dist
 from aid_ui.runtime import complete_chat, status_payload, try_agentos
 
@@ -136,15 +136,11 @@ def create_base_app() -> FastAPI:
     def get_org(owner: str | None = None, repo: str | None = None) -> dict[str, Any]:
         client = gh()
         o, r = repo_pair(owner, repo)
-        if client.live:
-            remote = client.load_hierarchy_issue(o, r)
-            if remote:
-                save_org_cache(remote)
-                return {"live": True, **remote}
         cached = load_org_cache()
         if cached:
             return {"live": client.live, **cached}
-        data = default_org()
+        remote = client.load_hierarchy_issue(o, r) if client.live else None
+        data = resolve_org(remote)
         return {"live": client.live, **data}
 
     @app.put("/api/org")
@@ -158,8 +154,9 @@ def create_base_app() -> FastAPI:
         saved = save_org_cache(clean)
         if client.live:
             try:
-                saved = client.save_hierarchy_issue(o, r, saved)
-                save_org_cache(saved)
+                remote = client.save_hierarchy_issue(o, r, saved)
+                if remote.get("issueNumber") is not None:
+                    saved["issueNumber"] = remote.get("issueNumber")
             except Exception as exc:
                 saved["githubError"] = str(exc)
         return {"live": client.live, **saved}

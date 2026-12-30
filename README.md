@@ -121,7 +121,7 @@ Open http://127.0.0.1:7777/aid-ui or http://localhost:7777/aid-ui (Safari: eithe
 | Layer | Live when | Otherwise |
 |---|---|---|
 | GitHub Issues/Projects | `GITHUB_TOKEN` or `gh auth` | Demo stub repo/issues/board (`AID_GITHUB_STUB=1` forces stub) |
-| Hierarchy SoT | Token: `[AID] Hierarchy` issue | `.aid/org.json` cache / default from `agents/*.md` |
+| Hierarchy SoT | Local `.aid/org.json` when present; GitHub `[AID] Hierarchy` only seeds a missing local file | default from `agents/*.md` |
 | Agno AgentOS | `agno` installed | API + A2A still served by FastAPI |
 | Agent runs | `AID_MODEL` (and provider key) | Chat stub names the missing adapter |
 | Cursor SDK chat | `AID_CURSOR_SDK_URL` | Same chat panel, Agno then stub |

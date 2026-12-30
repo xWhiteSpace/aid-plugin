@@ -114,7 +114,11 @@ def validate_org(data: dict[str, Any]) -> dict[str, Any]:
             raise ValueError("missing parent %s" % parent)
         if parent == node["id"]:
             raise ValueError("node cannot parent itself")
-    return {"nodes": clean, "source": data.get("source") or "local"}
+    out: dict[str, Any] = {"nodes": clean, "source": data.get("source") or "local"}
+    saved_at = data.get("savedAt")
+    if isinstance(saved_at, str) and saved_at.strip():
+        out["savedAt"] = saved_at.strip()
+    return out
 
 
 def load_org_cache() -> dict[str, Any] | None:
@@ -124,9 +128,26 @@ def load_org_cache() -> dict[str, Any] | None:
     return validate_org(json.loads(path.read_text(encoding="utf-8")))
 
 
-def save_org_cache(data: dict[str, Any]) -> dict[str, Any]:
+def save_org_cache(data: dict[str, Any], stamp: bool = True) -> dict[str, Any]:
+    from datetime import datetime, timezone
+
     clean = validate_org(data)
+    if stamp:
+        clean["savedAt"] = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        clean["source"] = data.get("source") or clean.get("source") or "local"
     path = org_cache_path()
     aid_home().mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(clean, indent=2) + "\n", encoding="utf-8")
     return clean
+
+
+def resolve_org(remote: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Return the local saved hierarchy when it exists. A GitHub copy never replaces it."""
+    cached = load_org_cache()
+    if cached:
+        return cached
+    if remote:
+        seeded = dict(remote)
+        seeded["source"] = remote.get("source") or "github"
+        return save_org_cache(seeded, stamp=False)
+    return default_org()

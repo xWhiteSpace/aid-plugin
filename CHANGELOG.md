@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Hierarchy chart autosaves node moves and edge rewires to `.aid/org.json`. Profile edits autosave under `.aid/engineers/`. Those paths can be committed. `GET /api/org` returns the local save when it exists and does not let a GitHub reload replace it. Issue polls run every 30 seconds, skip the chart when the payload is unchanged, and update live-work badges without resetting dragged positions.
+
 ## 0.14.0 — 2026-12-16
 
 - Local A.I.D web UI (`ui/`): Office ribbon, GitHub left nav, center views, Cursor chat rail. Command `/aid-ui`. Design record: `ui/docs/ui-design.md`.
