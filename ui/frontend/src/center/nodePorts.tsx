@@ -14,14 +14,21 @@ const CORNERS: Array<{ id: string; style: { top?: number | string; right?: numbe
   { id: "se", style: { top: "100%", left: "100%" } },
 ];
 
-export function NodePorts() {
+export function NodePorts({ parentLimit = false }: { parentLimit?: boolean }) {
   return (
     <>
+      <Handle id="body" type="source" position={Position.Right} className="chart-body-handle" />
       {SIDES.map((side) => (
         <Handle key={`s-${side.id}`} id={`s-${side.id}`} type="source" position={side.position} />
       ))}
       {SIDES.map((side) => (
-        <Handle key={`t-${side.id}`} id={`t-${side.id}`} type="target" position={side.position} />
+        <Handle
+          key={`t-${side.id}`}
+          id={`t-${side.id}`}
+          type="target"
+          position={side.position}
+          isConnectableEnd
+        />
       ))}
       {CORNERS.map((corner) => (
         <Handle
@@ -41,6 +48,7 @@ export function NodePorts() {
           style={corner.style}
         />
       ))}
+      {parentLimit ? <span className="sr-only">One parent</span> : null}
     </>
   );
 }

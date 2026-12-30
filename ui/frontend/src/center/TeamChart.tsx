@@ -2,9 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
   Controls,
-  Handle,
-  MiniMap,
-  Position,
   ReactFlow,
   ReactFlowProvider,
   useEdgesState,
@@ -12,6 +9,7 @@ import {
   useReactFlow,
   type NodeMouseHandler,
   type NodeTypes,
+  type Viewport,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { api } from "../api";
@@ -26,8 +24,18 @@ import {
 } from "../org/povLayout";
 import { formatStamp, portraitHue, portraitInitials } from "../org/agentCard";
 import type { Engineer, Issue } from "../types";
-import { ChartActionsProvider, NodeTag, type FlowCommand } from "./chartActions";
+import { CardToolbar, ChartActionsProvider, NodeTag, useChartActions, type FlowCommand } from "./chartActions";
 import { centerSelection, type ChartFlow } from "./chartViewport";
+import { floatingEdgeTypes, withFlowingEdges } from "./floatingEdge";
+import { NodePorts } from "./nodePorts";
+import { ChartCardProvider, ChartCardShell } from "./chartCard";
+import { ChartChrome, SHARED_FLOW } from "./chartChrome";
+import { applyCardChrome } from "./chartDecorate";
+import { helperLinesFor, type HelperLines } from "./chartHelperLines";
+import { cloneSnapshot, createHistory, pushHistory, redoHistory, undoHistory, type HistoryState } from "./chartHistory";
+import { pastePlan, type CopyCard } from "./chartCopy";
+import { useChartPeers, useChartSession } from "./useChartSession";
+import { useChartKeys } from "./useChartKeys";
 
 const POVS: Array<{ id: ChartPov; label: string; icon: keyof typeof icons }> = [
   { id: "ai", label: "AI view", icon: "team" },
@@ -41,13 +49,16 @@ function workLine(work: { issueNumber: number; title: string }[]): string {
   return work.length > 1 ? `#${first.issueNumber} +${work.length - 1}` : `#${first.issueNumber} ${first.title}`;
 }
 
-function RootNode({ data, selected }: { data: { label: string }; selected?: boolean }) {
+function RootNode({ id, data, selected }: { id: string; data: { label: string }; selected?: boolean }) {
   return (
-    <div className={`team-node team-root${selected ? " selected" : ""}`}>
-      <NodeTag label={data.label} />
-      <Handle type="source" position={Position.Bottom} />
-      {data.label}
-    </div>
+    <ChartCardShell id={id} selected={selected}>
+      <div className={`team-node team-root chart-drag-handle${selected ? " selected" : ""}`}>
+        <NodePorts />
+        <NodeTag label={data.label} />
+        <CardToolbar id={id} label={data.label} selected={selected} />
+        {data.label}
+      </div>
+    </ChartCardShell>
   );
 }
 
@@ -62,60 +73,72 @@ function AgentPortrait({ data }: { data: Pick<AgentNodeData, "name" | "engineerI
   );
 }
 
-function AgentNode({ data, selected }: { data: AgentNodeData; selected?: boolean }) {
+function AgentNode({ id, data, selected }: { id: string; data: AgentNodeData; selected?: boolean }) {
   return (
-    <div className={`team-node team-agent${selected ? " selected" : ""}${data.working ? " working" : ""}`} aria-selected={selected}>
-      <div className="id-card-motion">
-        <NodeTag label={data.name} />
-        <Handle type="target" position={Position.Top} />
-        <div className="id-card-head">
-          <AgentPortrait data={data} />
-          <div className="id-card-who">
-            <div className="team-agent-name">{data.name}</div>
-            <div className="id-card-id">ID {data.idNumber}</div>
-            <div className="id-card-class">{data.nodeClass}</div>
+    <ChartCardShell id={id} selected={selected}>
+      <div className={`team-node team-agent${selected ? " selected" : ""}${data.working ? " working" : ""}`} aria-selected={selected}>
+        <NodePorts />
+        <div className="id-card-motion">
+          <div className="chart-drag-handle">
+            <NodeTag label={data.name} />
+            <div className="id-card-head">
+              <AgentPortrait data={data} />
+              <div className="id-card-who">
+                <div className="team-agent-name">{data.name}</div>
+                <div className="id-card-id">ID {data.idNumber}</div>
+                <div className="id-card-class">{data.nodeClass}</div>
+              </div>
+            </div>
           </div>
+          <CardToolbar id={id} label={data.name} selected={selected} engineerId={data.engineerId} />
+          <div className="team-agent-duty">{data.duty || data.engineerId}</div>
+          <div className="team-agent-meta">
+            {data.kinds.map((kind) => (
+              <span key={kind} className="kind-pill">{kind}</span>
+            ))}
+            <span className="kind-pill">{data.source === "hired" ? "Hired" : "Plugin"}</span>
+            <span className="kind-pill">{data.model}</span>
+          </div>
+          {data.working ? <div className="team-agent-work">{workLine(data.work)}</div> : <div className="team-agent-idle">Idle</div>}
         </div>
-        <div className="team-agent-duty">{data.duty || data.engineerId}</div>
-        <div className="team-agent-meta">
-          {data.kinds.map((kind) => (
-            <span key={kind} className="kind-pill">{kind}</span>
-          ))}
-          <span className="kind-pill">{data.source === "hired" ? "Hired" : "Plugin"}</span>
-          <span className="kind-pill">{data.model}</span>
-        </div>
-        {data.working ? <div className="team-agent-work">{workLine(data.work)}</div> : <div className="team-agent-idle">Idle</div>}
-        <Handle type="source" position={Position.Bottom} />
       </div>
-    </div>
+    </ChartCardShell>
   );
 }
 
-function StageNode({ data, selected }: { data: StageNodeData; selected?: boolean }) {
+function StageNode({ id, data, selected }: { id: string; data: StageNodeData; selected?: boolean }) {
   return (
-    <div className={`team-node team-stage${selected ? " selected" : ""}${data.working ? " working" : ""}`}>
-      <NodeTag label={data.process} />
-      <Handle type="target" position={Position.Top} />
-      <span className="id-card-class">{data.nodeClass}</span>
-      <strong>{data.process}</strong>
-      <div className="team-agent-duty">{data.title}</div>
-      {data.working ? <div className="team-agent-work">{workLine(data.work)}</div> : null}
-      <Handle type="source" position={Position.Bottom} />
-    </div>
+    <ChartCardShell id={id} selected={selected}>
+      <div className={`team-node team-stage${selected ? " selected" : ""}${data.working ? " working" : ""}`}>
+        <NodePorts />
+        <div className="chart-drag-handle">
+          <NodeTag label={data.process} />
+          <span className="id-card-class">{data.nodeClass}</span>
+          <strong>{data.process}</strong>
+        </div>
+        <CardToolbar id={id} label={data.process} selected={selected} />
+        <div className="team-agent-duty">{data.title}</div>
+        {data.working ? <div className="team-agent-work">{workLine(data.work)}</div> : null}
+      </div>
+    </ChartCardShell>
   );
 }
 
-function DutyNode({ data, selected }: { data: DutyNodeData; selected?: boolean }) {
+function DutyNode({ id, data, selected }: { id: string; data: DutyNodeData; selected?: boolean }) {
   return (
-    <div className={`team-node team-duty${selected ? " selected" : ""}${data.working ? " working" : ""}`}>
-      <NodeTag label={data.label} />
-      <Handle type="target" position={Position.Top} />
-      <span className="id-card-class">{data.nodeClass}</span>
-      <strong>{data.label}</strong>
-      <div className="team-agent-duty">{data.detail}</div>
-      {data.working ? <div className="team-agent-work">{workLine(data.work)}</div> : null}
-      <Handle type="source" position={Position.Bottom} />
-    </div>
+    <ChartCardShell id={id} selected={selected}>
+      <div className={`team-node team-duty${selected ? " selected" : ""}${data.working ? " working" : ""}`}>
+        <NodePorts />
+        <div className="chart-drag-handle">
+          <NodeTag label={data.label} />
+          <span className="id-card-class">{data.nodeClass}</span>
+          <strong>{data.label}</strong>
+        </div>
+        <CardToolbar id={id} label={data.label} selected={selected} />
+        <div className="team-agent-duty">{data.detail}</div>
+        {data.working ? <div className="team-agent-work">{workLine(data.work)}</div> : null}
+      </div>
+    </ChartCardShell>
   );
 }
 
@@ -153,6 +176,8 @@ function ChartCanvas({
   flowTick,
   interactive = true,
 }: Props) {
+  const session = useChartSession(`team-${defaultPov}`);
+  const { onTag } = useChartActions();
   const [pov, setPov] = useState<ChartPov>(defaultPov);
   const [liveIssues, setLiveIssues] = useState(issues);
   const base = useMemo(() => povToFlow(pov, engineers, liveIssues), [pov, engineers, liveIssues]);
@@ -160,11 +185,19 @@ function ChartCanvas({
   const [edges, setEdges, onEdgesChange] = useEdgesState(base.edges);
   const [picked, setPicked] = useState<{ kind: "node" | "edge"; id: string } | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [helperLines, setHelperLines] = useState<HelperLines | null>(null);
+  const [, setHistory] = useState<HistoryState<Array<[string, { x: number; y: number }]>>>(() => createHistory([]));
   const shellRef = useRef<HTMLDivElement>(null);
   const flow = useReactFlow();
   const flowRef = useRef(flow);
-  const { zoomIn, zoomOut, fitView } = flow;
+  const { zoomIn, zoomOut, fitView, setViewport } = flow;
+  const restored = useRef(false);
+  const clipboard = useRef<CopyCard[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
   flowRef.current = flow;
+  const publishPeers = useChartPeers(`team-${defaultPov}`, session.sender, (remote) => {
+    setNodes((current) => current.map((node) => (remote[node.id] ? { ...node, position: remote[node.id] } : node)));
+  });
 
   useEffect(() => {
     setLiveIssues(issues);
@@ -185,16 +218,29 @@ function ChartCanvas({
   }, [owner, repo]);
 
   useEffect(() => {
-    setNodes(base.nodes.map((node) => ({ ...node, selected: node.id === picked?.id || (node.data as AgentNodeData).engineerId === selectedEngineer })));
-    setEdges(base.edges);
-  }, [base.nodes, base.edges, picked?.id, selectedEngineer, setNodes, setEdges]);
+    setNodes(
+      applyCardChrome(
+        base.nodes.map((node) => ({
+          ...node,
+          selected: node.id === picked?.id || (node.data as AgentNodeData).engineerId === selectedEngineer,
+        })),
+        session.local.sizes,
+      ),
+    );
+    setEdges(withFlowingEdges(base.edges, picked, session.local.edgeShape));
+  }, [base.nodes, base.edges, picked, selectedEngineer, session.local.sizes, session.local.edgeShape, setNodes, setEdges]);
 
   useEffect(() => {
+    if (!restored.current && session.local.viewport) {
+      restored.current = true;
+      void setViewport(session.local.viewport);
+      return;
+    }
     const frame = window.requestAnimationFrame(() => {
       void fitView({ padding: 0.18 });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [pov, fitView, base.nodes.length]);
+  }, [pov, fitView, base.nodes.length, session.local.viewport, setViewport]);
 
   useEffect(() => {
     if (!flowTick || !flowCommand) return;
@@ -227,15 +273,112 @@ function ChartCanvas({
   const selectedNode = nodes.find((node) => node.id === picked?.id) as PovNode | undefined;
   const selectedEdge = edges.find((edge) => edge.id === picked?.id);
 
+  function snapshotPositions() {
+    return nodes.map((node) => [node.id, node.position] as [string, { x: number; y: number }]);
+  }
+
+  useChartKeys({
+    onFind: () => document.getElementById(`team-${defaultPov}-find`)?.focus(),
+    onSelectAll: () => setNodes((current) => current.map((node) => ({ ...node, selected: true }))),
+    onUndo: () => {
+      setHistory((current) => {
+        const next = undoHistory(current);
+        if (next !== current) {
+          const map = new Map(next.present);
+          setNodes((nodesNow) => nodesNow.map((node) => (map.get(node.id) ? { ...node, position: map.get(node.id)! } : node)));
+        }
+        return next;
+      });
+    },
+    onRedo: () => {
+      setHistory((current) => {
+        const next = redoHistory(current);
+        if (next !== current) {
+          const map = new Map(next.present);
+          setNodes((nodesNow) => nodesNow.map((node) => (map.get(node.id) ? { ...node, position: map.get(node.id)! } : node)));
+        }
+        return next;
+      });
+    },
+    onCopy: () => {
+      clipboard.current = nodes
+        .filter((node) => node.selected || node.id === picked?.id)
+        .map((node) => ({
+          id: node.id,
+          label: String((node.data as { label?: string; name?: string }).label || (node.data as { name?: string }).name || node.id),
+          engineerId: (node.data as AgentNodeData).engineerId,
+          source: (node.data as AgentNodeData).source,
+          x: node.position.x,
+          y: node.position.y,
+        }));
+    },
+    onPaste: () => {
+      const plan = pastePlan(clipboard.current, nodes.map((node) => node.id));
+      if (plan.notices.length) setNotice(plan.notices.join(" "));
+      const layoutIds = new Set(clipboard.current.filter((card) => !card.engineerId).map((card) => card.id));
+      if (!layoutIds.size) return;
+      setHistory((current) => pushHistory(current, cloneSnapshot(snapshotPositions())));
+      setNodes((current) =>
+        current.map((node) =>
+          layoutIds.has(node.id) ? { ...node, position: { x: node.position.x + 32, y: node.position.y + 32 } } : node,
+        ),
+      );
+    },
+    onDuplicate: () => {
+      clipboard.current = nodes
+        .filter((node) => node.selected || node.id === picked?.id)
+        .map((node) => ({
+          id: node.id,
+          label: String((node.data as { label?: string; name?: string }).label || (node.data as { name?: string }).name || node.id),
+          engineerId: (node.data as AgentNodeData).engineerId,
+          source: (node.data as AgentNodeData).source,
+          x: node.position.x,
+          y: node.position.y,
+        }));
+      const plan = pastePlan(clipboard.current, nodes.map((node) => node.id));
+      if (plan.notices.length) setNotice(plan.notices.join(" "));
+    },
+    onShortcuts: () => session.setShortcutsOpen(!session.shortcutsOpen),
+    onEscape: () => {
+      session.setMenu(null);
+      session.setShortcutsOpen(false);
+      setPicked(null);
+      setDrawerOpen(false);
+    },
+  });
+
   return (
-    <div className="chart-shell" ref={shellRef}>
+    <div className="chart-shell" ref={shellRef} data-chart-id={`team-${defaultPov}`}>
+      {notice ? (
+        <span className="chart-alert" role="alert">
+          {notice}
+        </span>
+      ) : null}
+      <ChartCardProvider
+        value={{
+          interactive,
+          sizes: session.local.sizes,
+          rotations: session.local.rotations,
+          onSize: session.setSize,
+          onRotate: session.setRotation,
+        }}
+      >
       <ReactFlow
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        edgeTypes={floatingEdgeTypes}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onNodeClick={onNodeClick}
+        onNodeDoubleClick={(_event, node) => {
+          const engineerId = (node.data as AgentNodeData).engineerId;
+          if (engineerId) onEdit(engineerId);
+          else {
+            setPicked({ kind: "node", id: node.id });
+            setDrawerOpen(true);
+          }
+        }}
         onEdgeClick={(_event, edge) => {
           setPicked({ kind: "edge", id: edge.id });
           setDrawerOpen(true);
@@ -243,20 +386,109 @@ function ChartCanvas({
         onPaneClick={() => {
           setPicked(null);
           setDrawerOpen(false);
+          session.setMenu(null);
         }}
-        minZoom={0.25}
-        maxZoom={1.6}
-        proOptions={{ hideAttribution: true }}
+        onNodeDragStart={() => setHistory((current) => pushHistory(current, cloneSnapshot(snapshotPositions())))}
+        onNodeDrag={(_event, node) => {
+          setHelperLines(
+            helperLinesFor(
+              { id: node.id, x: node.position.x, y: node.position.y, w: 200, h: 80 },
+              nodes.filter((item) => item.id !== node.id).map((item) => ({ id: item.id, x: item.position.x, y: item.position.y, w: 200, h: 80 })),
+            ),
+          );
+        }}
+        onNodeDragStop={() => {
+          setHelperLines(null);
+          publishPeers(Object.fromEntries(nodes.map((node) => [node.id, node.position])));
+        }}
+        onNodeContextMenu={(event, node) => {
+          event.preventDefault();
+          session.setMenu({ x: event.clientX, y: event.clientY, kind: "node", id: node.id });
+        }}
+        onEdgeContextMenu={(event, edge) => {
+          event.preventDefault();
+          session.setMenu({ x: event.clientX, y: event.clientY, kind: "edge", id: edge.id });
+        }}
+        onPaneContextMenu={(event) => {
+          event.preventDefault();
+          session.setMenu({ x: event.clientX, y: event.clientY, kind: "pane" });
+        }}
+        onMoveEnd={(_event: unknown, viewport: Viewport) => session.setViewport(viewport)}
+        snapToGrid={session.local.snap}
         nodesDraggable={interactive}
         nodesConnectable={false}
         elementsSelectable={interactive}
-        panOnDrag
-        zoomOnScroll
+        aria-label="Team chart"
+        {...SHARED_FLOW}
       >
         <Background color="rgba(168, 206, 255, 0.32)" />
         <Controls />
-        <MiniMap pannable zoomable position="bottom-right" bgColor="#0c2240" maskColor="rgba(6, 16, 32, 0.55)" nodeColor="#9ec4ff" />
+        <ChartChrome
+          chartId={`team-${defaultPov}`}
+          nodes={nodes}
+          edges={edges}
+          interactive={interactive}
+          minimap={session.local.minimap}
+          snap={session.local.snap}
+          edgeShape={session.local.edgeShape}
+          shortcutsOpen={session.shortcutsOpen}
+          draw={session.draw}
+          erase={session.erase}
+          strokes={session.local.strokes}
+          helperLines={helperLines}
+          canEditEdges={false}
+          onMinimap={session.setMinimap}
+          onSnap={session.setSnap}
+          onEdgeShape={session.setEdgeShape}
+          onShortcuts={session.setShortcutsOpen}
+          onDraw={session.setDraw}
+          onErase={session.setErase}
+          onStrokes={session.setStrokes}
+          onTidy={() => {
+            setHistory((current) => pushHistory(current, cloneSnapshot(snapshotPositions())));
+            setNodes(applyCardChrome(base.nodes, session.local.sizes));
+            void fitView({ padding: 0.18 });
+          }}
+          onFitSelection={() => {
+            const ids = nodes.filter((node) => node.selected).map((node) => ({ id: node.id }));
+            if (ids.length) void fitView({ nodes: ids, padding: 0.3, duration: 220 });
+          }}
+          onUndo={() => {
+            setHistory((current) => {
+              const next = undoHistory(current);
+              if (next !== current) {
+                const map = new Map(next.present);
+                setNodes((nodesNow) => nodesNow.map((node) => (map.get(node.id) ? { ...node, position: map.get(node.id)! } : node)));
+              }
+              return next;
+            });
+          }}
+          onRedo={() => {
+            setHistory((current) => {
+              const next = redoHistory(current);
+              if (next !== current) {
+                const map = new Map(next.present);
+                setNodes((nodesNow) => nodesNow.map((node) => (map.get(node.id) ? { ...node, position: map.get(node.id)! } : node)));
+              }
+              return next;
+            });
+          }}
+          onFindJump={(id) => {
+            setPicked({ kind: "node", id });
+            setDrawerOpen(true);
+          }}
+          onTag={onTag}
+          onEdit={(id) => {
+            const node = nodes.find((item) => item.id === id);
+            const engineerId = (node?.data as AgentNodeData | undefined)?.engineerId;
+            if (engineerId) onEdit(engineerId);
+          }}
+          picked={picked}
+          menu={session.menu}
+          onMenu={session.setMenu}
+        />
       </ReactFlow>
+      </ChartCardProvider>
       <div className="chart-pov" role="group" aria-label="Chart view">
         {POVS.map((item) => (
           <button
@@ -403,7 +635,7 @@ function DutyDrawer({ data }: { data: DutyNodeData }) {
 
 export function TeamChart(props: Props & { onTag: (label: string) => void; onHire?: () => void }) {
   return (
-    <ChartActionsProvider value={{ onTag: props.onTag }}>
+    <ChartActionsProvider value={{ onTag: props.onTag, onEditNode: props.onEdit, canEditEdges: false }}>
       <div className={`pane-body ${props.defaultPov === "stage" ? "hierarchy-pane" : "team-pane"}`}>
         {props.onHire ? (
           <button type="button" className="hire-fab" onClick={props.onHire} aria-label="Hire Engineer" title="Hire Engineer">

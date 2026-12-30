@@ -1,3 +1,4 @@
+import dagre from "@dagrejs/dagre";
 import type { Edge, Node } from "@xyflow/react";
 import type { Engineer, OrgNode, VKind } from "../types";
 
@@ -164,6 +165,9 @@ export function rosterToFlow(
       source: node.parentId,
       target: node.id,
       type: "floating",
+      reconnectable: true,
+      label: "reports-to",
+      data: { relationship: "reports-to" },
       style: { stroke: "rgba(168, 206, 255, 0.62)", strokeWidth: 1 },
     }];
   });
@@ -289,11 +293,36 @@ export function teamToFlow(
   return { nodes, edges };
 }
 
+export function layoutTeamGraph(
+  nodes: TeamFlowNode[],
+  edges: Edge[],
+): { nodes: TeamFlowNode[]; edges: Edge[] } {
+  const g = new dagre.graphlib.Graph();
+  g.setDefaultEdgeLabel(() => ({}));
+  g.setGraph({ rankdir: "TB", nodesep: 36, ranksep: 80, marginx: 24, marginy: 24 });
+  for (const node of nodes) {
+    const box = nodeBox(node);
+    g.setNode(node.id, { width: box.w, height: box.h });
+  }
+  for (const edge of edges) g.setEdge(edge.source, edge.target);
+  dagre.layout(g);
+  return {
+    nodes: nodes.map((node) => {
+      const pos = g.node(node.id);
+      const box = nodeBox(node);
+      return { ...node, position: { x: pos.x - box.w / 2, y: pos.y - box.h / 2 } };
+    }),
+    edges,
+  };
+}
+
 export function nodeBox(node: TeamFlowNode): { x: number; y: number; w: number; h: number } {
+  const styleW = typeof node.style?.width === "number" ? node.style.width : 0;
+  const styleH = typeof node.style?.height === "number" ? node.style.height : 0;
   const w =
-    node.type === "teamAgent" ? AGENT_W : node.type === "teamDept" ? DEPT_W : ROOT_W;
+    styleW || (node.type === "teamAgent" ? AGENT_W : node.type === "teamDept" ? DEPT_W : ROOT_W);
   const h =
-    node.type === "teamAgent" ? AGENT_H : node.type === "teamDept" ? DEPT_H : ROOT_H;
+    styleH || (node.type === "teamAgent" ? AGENT_H : node.type === "teamDept" ? DEPT_H : ROOT_H);
   return { x: node.position.x, y: node.position.y, w, h };
 }
 

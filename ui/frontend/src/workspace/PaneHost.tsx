@@ -85,6 +85,7 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github"> }) {
             onSelect={shell.onSelectEngineer}
             onHire={shell.onHire}
             onEdit={shell.onEdit}
+            onDelete={shell.onDelete}
             onTag={shell.onTagCite}
             onCommit={shell.onCommit}
             saving={shell.savingOrg}
@@ -112,6 +113,9 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github"> }) {
           onSelect={shell.onSelectEngineer}
           onAttach={shell.onAttach}
           onCommit={shell.onCommit}
+          onHire={shell.onHire}
+          onEdit={shell.onEdit}
+          onDelete={shell.onDelete}
           onTag={shell.onTagCite}
           saving={shell.savingOrg}
           flowCommand={shell.flowCommand}

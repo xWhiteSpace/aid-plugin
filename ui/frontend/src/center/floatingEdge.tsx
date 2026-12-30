@@ -1,31 +1,29 @@
 import {
   BaseEdge,
   EdgeLabelRenderer,
+  EdgeToolbar,
   Position,
   getBezierPath,
+  getSmoothStepPath,
+  getStraightPath,
   useInternalNode,
   type Edge,
   type EdgeProps,
   type InternalNode,
   type Node,
 } from "@xyflow/react";
+import { decorateChartEdges } from "./chartEdgeStyle";
+import type { EdgeShape } from "./chartLocal";
+import { useChartActions } from "./chartActions";
 
 type Point = { x: number; y: number };
-
-const IDLE_EDGE = { stroke: "rgba(168, 206, 255, 0.62)", strokeWidth: 1 };
-const FLOW_EDGE = { stroke: "#22c55e", strokeWidth: 2 };
 
 export function withFlowingEdges(
   edges: Edge[],
   picked: { kind: "node" | "edge"; id: string } | null,
+  shape: EdgeShape = "bezier",
 ): Edge[] {
-  return edges.map((edge) => {
-    const hot =
-      picked?.kind === "node"
-        ? edge.source === picked.id || edge.target === picked.id
-        : picked?.kind === "edge" && edge.id === picked.id;
-    return { ...edge, animated: Boolean(hot), style: hot ? FLOW_EDGE : IDLE_EDGE };
-  });
+  return decorateChartEdges(edges, picked, shape);
 }
 
 function nodeBox(node: InternalNode<Node>) {
@@ -75,12 +73,34 @@ export function getEdgeParams(source: InternalNode<Node>, target: InternalNode<N
   };
 }
 
-export function FloatingEdge({ id, source, target, markerEnd, style, label }: EdgeProps) {
+function pathFor(shape: EdgeShape, params: {
+  sourceX: number;
+  sourceY: number;
+  sourcePosition: Position;
+  targetX: number;
+  targetY: number;
+  targetPosition: Position;
+}): [string, number, number] {
+  if (shape === "straight") {
+    const [path, labelX, labelY] = getStraightPath(params);
+    return [path, labelX, labelY];
+  }
+  if (shape === "step") {
+    const [path, labelX, labelY] = getSmoothStepPath(params);
+    return [path, labelX, labelY];
+  }
+  const [path, labelX, labelY] = getBezierPath(params);
+  return [path, labelX, labelY];
+}
+
+export function FloatingEdge({ id, source, target, markerEnd, style, label, data, selected }: EdgeProps) {
   const sourceNode = useInternalNode(source);
   const targetNode = useInternalNode(target);
+  const { onDeleteEdge, canEditEdges } = useChartActions();
   if (!sourceNode || !targetNode) return null;
   const { sx, sy, tx, ty, sourcePos, targetPos } = getEdgeParams(sourceNode, targetNode);
-  const [path, labelX, labelY] = getBezierPath({
+  const shape = ((data as { shape?: EdgeShape } | undefined)?.shape || "bezier") as EdgeShape;
+  const [path, labelX, labelY] = pathFor(shape, {
     sourceX: sx,
     sourceY: sy,
     sourcePosition: sourcePos,
@@ -100,6 +120,13 @@ export function FloatingEdge({ id, source, target, markerEnd, style, label }: Ed
             {label}
           </div>
         </EdgeLabelRenderer>
+      ) : null}
+      {selected && canEditEdges ? (
+        <EdgeToolbar edgeId={id} x={labelX} y={labelY} isVisible>
+          <button type="button" className="chart-edge-delete nodrag nopan" onClick={() => onDeleteEdge?.(id)}>
+            Delete
+          </button>
+        </EdgeToolbar>
       ) : null}
     </>
   );

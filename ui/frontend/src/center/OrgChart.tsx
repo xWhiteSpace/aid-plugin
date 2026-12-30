@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import {
   Background,
   ConnectionMode,
   Controls,
-  MiniMap,
   ReactFlow,
   ReactFlowProvider,
   addEdge,
@@ -19,7 +18,9 @@ import {
   type EdgeMouseHandler,
   type NodeMouseHandler,
   type NodeTypes,
+  type OnConnectEnd,
   type OnReconnect,
+  type Viewport,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
@@ -28,6 +29,7 @@ import {
   connectionError,
   hierarchyEdge,
   inferDirection,
+  layoutGraph,
   mergePositions,
   orgToFlow,
   stampPositions,
@@ -45,49 +47,73 @@ import {
 } from "../org/chartRefresh";
 import { mergeSavedOrg } from "../org/teamLayout";
 import type { Engineer, Issue, OrgNode } from "../types";
-import { ChartActionsProvider, NodeTag, type FlowCommand } from "./chartActions";
+import { CardToolbar, ChartActionsProvider, NodeTag, type FlowCommand } from "./chartActions";
 import { centerSelection, type ChartFlow } from "./chartViewport";
 import { PropertyDrawer } from "./PropertyDrawer";
+import { ChartCardProvider, ChartCardShell } from "./chartCard";
+import { ChartChrome, SHARED_FLOW } from "./chartChrome";
+import { applyCardChrome } from "./chartDecorate";
+import { hiddenByCollapse } from "./chartCollapse";
+import { applyDepartmentGroups, positionsAbsolute } from "./chartGroups";
+import { helperLinesFor, type HelperLines } from "./chartHelperLines";
+import { cloneSnapshot, createHistory, pushHistory, redoHistory, undoHistory, type HistoryState } from "./chartHistory";
+import { pastePlan, type CopyCard } from "./chartCopy";
+import { canRemoveChartNode, removeKeepingChain } from "./chartChain";
+import { useChartPeers, useChartSession } from "./useChartSession";
+import { useChartKeys } from "./useChartKeys";
 
-function DeptNode({ data, selected }: { data: FlowOrgData; selected?: boolean }) {
+function DeptNode({ id, data, selected }: { id: string; data: FlowOrgData; selected?: boolean }) {
   return (
-    <div className={`org-node department${selected ? " selected" : ""}`}>
-      <NodePorts />
-      <NodeTag label={data.label} />
-      {data.label}
-    </div>
-  );
-}
-
-function RoleNode({ data, selected }: { data: FlowOrgData; selected?: boolean }) {
-  return (
-    <div className={`org-node role${selected ? " selected" : ""}`}>
-      <NodePorts />
-      <NodeTag label={data.label} />
-      <strong>{data.label}</strong>
-      <div className="org-meta">{data.description || data.engineerId}</div>
-      {data.workBadge ? (
-        <span className={`work-badge work-${data.workState || "open"}`}>{data.workBadge}</span>
-      ) : null}
-    </div>
-  );
-}
-
-function LeafNode({ data, selected }: { data: FlowOrgData; selected?: boolean }) {
-  const kindClass = data.orgType === "deliverable" && data.kind ? ` kind-${data.kind}` : "";
-  return (
-    <div className={`org-node ${data.orgType}${kindClass}${selected ? " selected" : ""}`}>
-      <NodePorts />
-      <NodeTag label={data.label} />
-      {data.kind ? <span className="kind-pill">{data.kind}</span> : null}
-      <div>
-        {data.issueNumber ? `#${data.issueNumber} ` : ""}
+    <ChartCardShell id={id} selected={selected}>
+      <div className={`org-node department chart-drag-handle${selected ? " selected" : ""}${data.grouped ? " grouped" : ""}`}>
+        <NodePorts parentLimit />
+        <NodeTag label={data.label} />
+        <CardToolbar id={id} label={data.label} selected={selected} engineerId={data.engineerId} />
         {data.label}
       </div>
-      {data.workBadge ? (
-        <span className={`work-badge work-${data.workState || "open"}`}>{data.workBadge}</span>
-      ) : null}
-    </div>
+    </ChartCardShell>
+  );
+}
+
+function RoleNode({ id, data, selected }: { id: string; data: FlowOrgData; selected?: boolean }) {
+  return (
+    <ChartCardShell id={id} selected={selected}>
+      <div className={`org-node role${selected ? " selected" : ""}`}>
+        <NodePorts parentLimit />
+        <div className="chart-drag-handle">
+          <NodeTag label={data.label} />
+          <strong>{data.label}</strong>
+        </div>
+        <CardToolbar id={id} label={data.label} selected={selected} engineerId={data.engineerId} />
+        <div className="org-meta">{data.description || data.engineerId}</div>
+        {data.workBadge ? (
+          <span className={`work-badge work-${data.workState || "open"}`}>{data.workBadge}</span>
+        ) : null}
+      </div>
+    </ChartCardShell>
+  );
+}
+
+function LeafNode({ id, data, selected }: { id: string; data: FlowOrgData; selected?: boolean }) {
+  const kindClass = data.orgType === "deliverable" && data.kind ? ` kind-${data.kind}` : "";
+  return (
+    <ChartCardShell id={id} selected={selected}>
+      <div className={`org-node ${data.orgType}${kindClass}${selected ? " selected" : ""}`}>
+        <NodePorts parentLimit />
+        <div className="chart-drag-handle">
+          <NodeTag label={data.label} />
+          {data.kind ? <span className="kind-pill">{data.kind}</span> : null}
+          <div>
+            {data.issueNumber ? `#${data.issueNumber} ` : ""}
+            {data.label}
+          </div>
+        </div>
+        <CardToolbar id={id} label={data.label} selected={selected} engineerId={data.engineerId} />
+        {data.workBadge ? (
+          <span className={`work-badge work-${data.workState || "open"}`}>{data.workBadge}</span>
+        ) : null}
+      </div>
+    </ChartCardShell>
   );
 }
 
@@ -118,6 +144,11 @@ function withWorkBadge(
   };
 }
 
+type Snapshot = {
+  org: OrgNode[];
+  positions: Array<[string, { x: number; y: number }]>;
+};
+
 type Props = {
   nodes: OrgNode[];
   engineers?: Engineer[];
@@ -127,6 +158,9 @@ type Props = {
   onAttach?: (issue: Issue, parentId: string) => void;
   onCommit: (nodes: OrgNode[]) => Promise<void>;
   onTag: (label: string) => void;
+  onHire?: () => void;
+  onEdit?: (id: string) => void;
+  onDelete?: (id: string) => void;
   saving?: boolean;
   flowCommand?: FlowCommand | null;
   flowTick?: number;
@@ -146,11 +180,20 @@ function ChartCanvas({
   onEdgesChange,
   onConnect,
   onReconnect,
+  onReconnectEnd,
+  onConnectEnd,
   isValidConnection,
+  onNodeDragStart,
+  onNodeDrag,
   onNodeDragStop,
   onNodeClick,
+  onNodeDoubleClick,
   onEdgeClick,
   onPaneClick,
+  onNodeContextMenu,
+  onEdgeContextMenu,
+  onPaneContextMenu,
+  onMoveEnd,
   fitGeneration,
   flowCommand,
   flowTick,
@@ -158,6 +201,10 @@ function ChartCanvas({
   picked,
   drawerOpen,
   shellRef,
+  snap,
+  savedViewport,
+  chrome,
+  reconnectOk,
 }: {
   rfNodes: FlowOrgNode[];
   rfEdges: Edge[];
@@ -165,11 +212,20 @@ function ChartCanvas({
   onEdgesChange: ReturnType<typeof useEdgesState>[2];
   onConnect: (connection: Connection) => void;
   onReconnect: OnReconnect;
+  onReconnectEnd: (event: globalThis.MouseEvent | TouchEvent, edge: Edge) => void;
+  onConnectEnd: OnConnectEnd;
   isValidConnection: (connection: Connection | Edge) => boolean;
+  onNodeDragStart: () => void;
+  onNodeDrag: (_event: unknown, node: FlowOrgNode) => void;
   onNodeDragStop: () => void;
   onNodeClick: NodeMouseHandler;
+  onNodeDoubleClick: NodeMouseHandler;
   onEdgeClick: EdgeMouseHandler;
   onPaneClick: () => void;
+  onNodeContextMenu: NodeMouseHandler;
+  onEdgeContextMenu: EdgeMouseHandler;
+  onPaneContextMenu: (event: MouseEvent | globalThis.MouseEvent) => void;
+  onMoveEnd: (event: unknown, viewport: Viewport) => void;
   fitGeneration: number;
   flowCommand?: FlowCommand | null;
   flowTick?: number;
@@ -177,19 +233,29 @@ function ChartCanvas({
   picked: { kind: "node" | "edge"; id: string } | null;
   drawerOpen: boolean;
   shellRef: RefObject<HTMLDivElement | null>;
+  snap: boolean;
+  savedViewport?: Viewport;
+  chrome: ReactNode;
+  reconnectOk: MutableRefObject<boolean>;
 }) {
   const flow = useReactFlow();
-  const { fitView, zoomIn, zoomOut } = flow;
+  const { fitView, zoomIn, zoomOut, setViewport } = flow;
   const flowRef = useRef(flow);
   flowRef.current = flow;
+  const restored = useRef(false);
 
   useEffect(() => {
     if (!rfNodes.length) return;
+    if (!restored.current && savedViewport) {
+      restored.current = true;
+      void setViewport(savedViewport);
+      return;
+    }
     const frame = window.requestAnimationFrame(() => {
       void fitView({ padding: 0.16, minZoom: 0.35, maxZoom: 1 });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [fitGeneration, fitView, rfNodes.length]);
+  }, [fitGeneration, fitView, rfNodes.length, savedViewport, setViewport]);
 
   useEffect(() => {
     if (!flowTick || !flowCommand) return;
@@ -223,29 +289,38 @@ function ChartCanvas({
       onNodesChange={onNodesChange}
       onEdgesChange={onEdgesChange}
       onConnect={onConnect}
-      onReconnect={onReconnect}
+      onReconnect={(oldEdge, connection) => {
+        reconnectOk.current = true;
+        onReconnect(oldEdge, connection);
+      }}
+      onReconnectStart={() => {
+        reconnectOk.current = false;
+      }}
+      onReconnectEnd={onReconnectEnd}
+      onConnectEnd={onConnectEnd}
+      onNodeDragStart={onNodeDragStart}
+      onNodeDrag={onNodeDrag}
       onNodeDragStop={onNodeDragStop}
       onNodeClick={onNodeClick}
+      onNodeDoubleClick={onNodeDoubleClick}
       onEdgeClick={onEdgeClick}
       onPaneClick={onPaneClick}
+      onNodeContextMenu={onNodeContextMenu}
+      onEdgeContextMenu={onEdgeContextMenu}
+      onPaneContextMenu={onPaneContextMenu}
+      onMoveEnd={onMoveEnd}
       isValidConnection={isValidConnection}
-      minZoom={0.25}
-      maxZoom={1.6}
+      snapToGrid={snap}
       nodesDraggable={interactive}
       nodesConnectable={interactive}
       edgesReconnectable={interactive}
-      edgesFocusable
       elementsSelectable={interactive}
-      panOnDrag
-      zoomOnScroll
-      deleteKeyCode={["Backspace", "Delete"]}
-      connectionRadius={32}
-      proOptions={{ hideAttribution: true }}
       aria-label="Hierarchy chart"
+      {...SHARED_FLOW}
     >
       <Background color="rgba(168, 206, 255, 0.32)" />
       <Controls />
-      <MiniMap pannable zoomable position="bottom-right" bgColor="#0c2240" maskColor="rgba(6, 16, 32, 0.55)" nodeColor="#9ec4ff" />
+      {chrome}
     </ReactFlow>
   );
 }
@@ -259,11 +334,15 @@ export function OrgChart({
   onAttach,
   onCommit,
   onTag,
+  onHire,
+  onEdit,
+  onDelete,
   saving,
   flowCommand,
   flowTick,
   interactive = true,
 }: Props) {
+  const session = useChartSession("hierarchy");
   const mergedNodes = useMemo(() => mergeSavedOrg(nodes, engineers), [nodes, engineers]);
   const liveNodes = useMemo(() => applyLiveWorkRefresh(mergedNodes, issues), [mergedNodes, issues]);
   const [direction, setDirection] = useState<RankDir>(() => inferDirection(liveNodes) ?? "TB");
@@ -272,6 +351,9 @@ export function OrgChart({
   const [restoreTick, setRestoreTick] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [picked, setPicked] = useState<{ kind: "node" | "edge"; id: string } | null>(null);
+  const [helperLines, setHelperLines] = useState<HelperLines | null>(null);
+  const [, setHistory] = useState<HistoryState<Snapshot>>(() => createHistory({ org: liveNodes, positions: [] }));
+  const clipboard = useRef<CopyCard[]>([]);
   const shellRef = useRef<HTMLDivElement>(null);
   const [rfNodes, setRfNodes] = useNodesState<FlowOrgNode>([]);
   const [rfEdges, setRfEdges, onEdgesChange] = useEdgesState<Edge>([]);
@@ -287,12 +369,15 @@ export function OrgChart({
   const descriptionsRef = useRef<Record<string, string>>({});
   const issuesRef = useRef(issues);
   const nodesRef = useRef(liveNodes);
+  const rfNodesRef = useRef(rfNodes);
+  const reconnectOk = useRef(true);
   onCommitRef.current = onCommit;
   selectedRef.current = selectedId;
   pickedRef.current = picked;
   descriptionsRef.current = Object.fromEntries(engineers.map((eng) => [eng.id, eng.description]));
   issuesRef.current = issues;
   nodesRef.current = liveNodes;
+  rfNodesRef.current = rfNodes;
 
   const structureKey = useMemo(
     () => liveNodes.map((node) => `${node.id}:${node.parentId ?? ""}:${node.type}:${node.label}:${node.kind ?? ""}:${node.issueNumber ?? ""}`).join("|"),
@@ -307,6 +392,28 @@ export function OrgChart({
     [issues],
   );
   const selected = liveNodes.find((node) => node.id === selectedId || node.engineerId === selectedId);
+  const collapsed = session.local.collapsed;
+
+  const publishPeers = useChartPeers("hierarchy", session.sender, (remote) => {
+    for (const [id, pos] of Object.entries(remote)) positions.current.set(id, pos);
+    setRfNodes((current) =>
+      current.map((node) => {
+        const abs = remote[node.id];
+        return abs && !node.parentId ? { ...node, position: abs } : node;
+      }),
+    );
+  });
+
+  function snapshotNow(): Snapshot {
+    return {
+      org: cloneSnapshot(draftRef.current),
+      positions: [...positions.current.entries()],
+    };
+  }
+
+  function rememberHistory() {
+    setHistory((current) => pushHistory(current, snapshotNow()));
+  }
 
   useEffect(() => {
     const kept = keepDraggedPositions(liveNodes, positions.current);
@@ -317,14 +424,17 @@ export function OrgChart({
 
   useEffect(() => {
     const source = keepDraggedPositions(draftRef.current, positions.current);
+    const hidden = hiddenByCollapse(source, collapsed);
+    const visible = source.filter((node) => !hidden.has(node.id));
     const keep = !dirtyLayout.current && (positions.current.size > 0 || source.some((node) => typeof node.x === "number"));
-    const flow = orgToFlow(source, direction, descriptionsRef.current);
-    const merged = mergePositions(flow.nodes, source, direction, positions.current, keep);
+    const flow = orgToFlow(visible, direction, descriptionsRef.current);
+    const merged = mergePositions(flow.nodes, visible, direction, positions.current, keep);
+    const grouped = applyDepartmentGroups(applyCardChrome(merged, session.local.sizes), visible);
     const nextPositions = new Map<string, { x: number; y: number }>();
-    for (const node of merged) nextPositions.set(node.id, node.position);
+    for (const [id, pos] of positionsAbsolute(grouped)) nextPositions.set(id, pos);
     positions.current = nextPositions;
-    setRfNodes(merged.map((node) => withWorkBadge(node, source, issuesRef.current, node.id === selectedRef.current || node.data.engineerId === selectedRef.current)));
-    setRfEdges(withFlowingEdges(flow.edges, pickedRef.current));
+    setRfNodes(grouped.map((node) => withWorkBadge(node, source, issuesRef.current, node.id === selectedRef.current || node.data.engineerId === selectedRef.current)));
+    setRfEdges(withFlowingEdges(flow.edges.filter((edge) => !hidden.has(edge.source) && !hidden.has(edge.target)), pickedRef.current, session.local.edgeShape));
     if (laidOutDir.current !== direction) {
       laidOutDir.current = direction;
       setFitGeneration((current) => current + 1);
@@ -333,14 +443,15 @@ export function OrgChart({
     dirtyLayout.current = false;
     const stamped = stampPositions(source, nextPositions);
     void persist(stamped);
-  }, [structureKey, direction, descriptionKey, restoreTick, setRfNodes, setRfEdges]);
+  }, [structureKey, direction, descriptionKey, restoreTick, collapsed, session.local.sizes, session.local.edgeShape, setRfNodes, setRfEdges]);
 
   useEffect(() => {
     setRfNodes((current) =>
       current.map((node) => {
         const pos = positions.current.get(node.id);
+        const placed = pos && !node.parentId ? { ...node, position: pos } : node;
         return withWorkBadge(
-          pos ? { ...node, position: pos } : node,
+          placed,
           nodesRef.current,
           issues,
           node.id === selectedRef.current || node.data.engineerId === selectedRef.current,
@@ -353,14 +464,14 @@ export function OrgChart({
     setRfNodes((current) =>
       current.map((node) => ({
         ...node,
-        selected: node.id === selectedId || node.data.engineerId === selectedId,
+        selected: node.selected || node.id === selectedId || node.data.engineerId === selectedId,
       })),
     );
   }, [selectedId, setRfNodes]);
 
   useEffect(() => {
-    setRfEdges((current) => withFlowingEdges(current, picked));
-  }, [picked, setRfEdges]);
+    setRfEdges((current) => withFlowingEdges(current, picked, session.local.edgeShape));
+  }, [picked, session.local.edgeShape, setRfEdges]);
 
   useEffect(() => {
     if (!liveNodes.length) return;
@@ -394,11 +505,24 @@ export function OrgChart({
     }, 350);
   }
 
+  function syncAbsolute(nodesNow: FlowOrgNode[]) {
+    for (const [id, pos] of positionsAbsolute(nodesNow)) positions.current.set(id, pos);
+  }
+
   function onNodesChange(changes: NodeChange<FlowOrgNode>[]) {
-    setRfNodes((current) => applyNodeChanges(changes, current));
-    for (const change of changes) {
-      if (change.type === "position" && change.position) positions.current.set(change.id, change.position);
-    }
+    setRfNodes((current) => {
+      const next = applyNodeChanges(changes, current);
+      syncAbsolute(next);
+      return next;
+    });
+  }
+
+  function deleteEdgeById(id: string) {
+    const edge = rfEdges.find((item) => item.id === id);
+    if (!edge) return;
+    rememberHistory();
+    setRfEdges((edges) => edges.filter((item) => item.id !== id));
+    void persist(stampPositions(clearParents(draftRef.current, [edge.target]), positions.current));
   }
 
   function onChartEdgesChange(changes: EdgeChange<Edge>[]) {
@@ -406,19 +530,31 @@ export function OrgChart({
     const dropped = rfEdges.filter((edge) => removed.has(edge.id)).map((edge) => edge.target);
     onEdgesChange(changes);
     if (!dropped.length) return;
+    rememberHistory();
     void persist(stampPositions(clearParents(draftRef.current, dropped), positions.current));
   }
 
   const onNodeClick: NodeMouseHandler = (_event, node) => {
     setPicked({ kind: "node", id: node.id });
     setDrawerOpen(true);
+    session.setMenu(null);
     const engineerId = (node.data as FlowOrgData).engineerId;
     onSelect(engineerId || node.id);
+  };
+
+  const onNodeDoubleClick: NodeMouseHandler = (_event, node) => {
+    const engineerId = (node.data as FlowOrgData).engineerId;
+    if (engineerId && onEdit) onEdit(engineerId);
+    else {
+      setPicked({ kind: "node", id: node.id });
+      setDrawerOpen(true);
+    }
   };
 
   const onEdgeClick: EdgeMouseHandler = (_event, edge) => {
     setPicked({ kind: "edge", id: edge.id });
     setDrawerOpen(true);
+    session.setMenu(null);
   };
 
   const selectedNode = rfNodes.find((node) => node.id === picked?.id);
@@ -427,21 +563,9 @@ export function OrgChart({
   function clearSelection() {
     setPicked(null);
     setDrawerOpen(false);
+    session.setMenu(null);
     onSelect(null);
   }
-
-  useEffect(() => {
-    if (!picked) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      if (document.querySelector(".side-drawer")) return;
-      setPicked(null);
-      setDrawerOpen(false);
-      onSelect(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [picked, onSelect]);
 
   function rememberConnection(parentId: string, childId: string) {
     const reason = connectionError(draftRef.current, parentId, childId);
@@ -449,6 +573,7 @@ export function OrgChart({
       setNotice(reason);
       return;
     }
+    rememberHistory();
     const next = stampPositions(applyParent(draftRef.current, parentId, childId), positions.current);
     setNotice(null);
     void persist(next);
@@ -479,6 +604,7 @@ export function OrgChart({
       setRestoreTick((tick) => tick + 1);
       return;
     }
+    rememberHistory();
     const child = base.find((node) => node.id === connection.target);
     setRfEdges((edges) =>
       reconnectEdge(oldEdge, connection, edges).map((edge) =>
@@ -490,6 +616,16 @@ export function OrgChart({
     const next = stampPositions(applyParent(base, connection.source, connection.target), positions.current);
     setNotice(null);
     void persist(next);
+  };
+
+  function onReconnectEnd(_event: globalThis.MouseEvent | TouchEvent, edge: Edge) {
+    if (!reconnectOk.current) deleteEdgeById(edge.id);
+    reconnectOk.current = true;
+  }
+
+  const onConnectEnd: OnConnectEnd = (_event, state) => {
+    if (state.toNode || state.isValid) return;
+    onHire?.();
   };
 
   function isValidConnection(connection: Connection | Edge) {
@@ -504,103 +640,382 @@ export function OrgChart({
 
   function onDirection(next: RankDir) {
     if (next === direction) return;
+    rememberHistory();
     dirtyLayout.current = true;
     setDirection(next);
   }
 
+  function tidy() {
+    rememberHistory();
+    const source = draftRef.current;
+    const flow = orgToFlow(source, direction, descriptionsRef.current);
+    const laid = layoutGraph(flow.nodes, flow.edges, direction);
+    const nextPositions = new Map(laid.nodes.map((node) => [node.id, node.position]));
+    positions.current = nextPositions;
+    dirtyLayout.current = true;
+    setRestoreTick((tick) => tick + 1);
+    setFitGeneration((current) => current + 1);
+  }
+
+  function applySnapshot(snap: Snapshot) {
+    draftRef.current = snap.org;
+    positions.current = new Map(snap.positions);
+    setRestoreTick((tick) => tick + 1);
+    void persist(stampPositions(snap.org, positions.current));
+  }
+
+  function undo() {
+    setHistory((current) => {
+      const next = undoHistory(current);
+      if (next !== current) applySnapshot(next.present);
+      return next;
+    });
+  }
+
+  function redo() {
+    setHistory((current) => {
+      const next = redoHistory(current);
+      if (next !== current) applySnapshot(next.present);
+      return next;
+    });
+  }
+
+  function selectedCards(): CopyCard[] {
+    const ids = new Set(rfNodes.filter((node) => node.selected).map((node) => node.id));
+    if (picked?.kind === "node") ids.add(picked.id);
+    return draftRef.current
+      .filter((node) => ids.has(node.id))
+      .map((node) => {
+        const engineer = engineers.find((row) => row.id === node.engineerId);
+        const pos = positions.current.get(node.id);
+        return {
+          id: node.id,
+          type: node.type,
+          label: node.label,
+          engineerId: node.engineerId,
+          source: engineer?.source,
+          parentId: node.parentId,
+          x: pos?.x ?? node.x ?? 0,
+          y: pos?.y ?? node.y ?? 0,
+        };
+      });
+  }
+
+  function copySelected() {
+    clipboard.current = selectedCards();
+  }
+
+  function pasteCopied() {
+    const plan = pastePlan(clipboard.current, draftRef.current.map((node) => node.id));
+    if (plan.notices.length) setNotice(plan.notices.join(" "));
+    if (plan.hireNeeded) onHire?.();
+    if (!plan.layoutCopies.length) return;
+    rememberHistory();
+    const added: OrgNode[] = plan.layoutCopies.map((card) => ({
+      id: card.id,
+      type: (card.type as OrgNode["type"]) || "department",
+      label: card.label || card.id,
+      parentId: card.parentId,
+      x: card.x,
+      y: card.y,
+    }));
+    for (const card of plan.layoutCopies) {
+      if (typeof card.x === "number" && typeof card.y === "number") positions.current.set(card.id, { x: card.x, y: card.y });
+    }
+    void persist(stampPositions([...draftRef.current, ...added], positions.current));
+    setRestoreTick((tick) => tick + 1);
+  }
+
+  function deleteSelectedCards() {
+    const cards = selectedCards();
+    if (!cards.length) return;
+    rememberHistory();
+    let next = draftRef.current;
+    for (const card of cards) {
+      const node = next.find((item) => item.id === card.id);
+      const gate = canRemoveChartNode(node, engineers);
+      if (!gate.ok) {
+        setNotice(gate.reason || "That card stays on the chart.");
+        if (gate.openDelete && node?.engineerId) onDelete?.(node.engineerId);
+        continue;
+      }
+      next = removeKeepingChain(next, card.id);
+    }
+    void persist(stampPositions(next, positions.current));
+    setRestoreTick((tick) => tick + 1);
+  }
+
+  useChartKeys({
+    onFind: () => document.getElementById("hierarchy-find")?.focus(),
+    onSelectAll: () => setRfNodes((current) => current.map((node) => ({ ...node, selected: true }))),
+    onUndo: undo,
+    onRedo: redo,
+    onCopy: copySelected,
+    onPaste: pasteCopied,
+    onDuplicate: () => {
+      copySelected();
+      pasteCopied();
+    },
+    onFitSelection: () => undefined,
+    onShortcuts: () => session.setShortcutsOpen(!session.shortcutsOpen),
+    onEscape: () => {
+      if (session.menu || session.shortcutsOpen) {
+        session.setMenu(null);
+        session.setShortcutsOpen(false);
+        return;
+      }
+      if (document.querySelector(".side-drawer")) return;
+      setPicked(null);
+      setDrawerOpen(false);
+      onSelect(null);
+    },
+  });
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Backspace" && event.key !== "Delete") return;
+      if (event.target instanceof HTMLElement && ["INPUT", "TEXTAREA"].includes(event.target.tagName)) return;
+      if (picked?.kind === "edge") return;
+      if (!rfNodes.some((node) => node.selected) && picked?.kind !== "node") return;
+      event.preventDefault();
+      deleteSelectedCards();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const fitSelection = useCallback(() => {
+    const ids = rfNodes.filter((node) => node.selected).map((node) => ({ id: node.id }));
+    const target = ids.length ? ids : picked?.kind === "node" ? [{ id: picked.id }] : [];
+    if (!target.length) return;
+    const pane = shellRef.current?.querySelector(".react-flow");
+    void pane;
+  }, [rfNodes, picked]);
+
   return (
-    <ChartActionsProvider value={{ onTag }}>
-      <div className="pane-body hierarchy-pane">
-        <div className="chart-panel">
-          <div className="seg" role="group" aria-label="Hierarchy direction">
-            <button type="button" aria-pressed={direction === "TB"} onClick={() => onDirection("TB")}>
-              Top to bottom
-            </button>
-            <button type="button" aria-pressed={direction === "LR"} onClick={() => onDirection("LR")}>
-              Left to right
-            </button>
+    <ChartActionsProvider
+      value={{
+        onTag,
+        onDeleteEdge: deleteEdgeById,
+        canEditEdges: interactive,
+        onEditNode: onEdit,
+        onFitNode: (id) => {
+          setPicked({ kind: "node", id });
+        },
+      }}
+    >
+      <ChartCardProvider
+        value={{
+          interactive,
+          sizes: session.local.sizes,
+          rotations: session.local.rotations,
+          onSize: session.setSize,
+          onRotate: session.setRotation,
+        }}
+      >
+        <div className="pane-body hierarchy-pane">
+          <div className="chart-panel">
+            <div className="seg" role="group" aria-label="Hierarchy direction">
+              <button type="button" aria-pressed={direction === "TB"} onClick={() => onDirection("TB")}>
+                Top to bottom
+              </button>
+              <button type="button" aria-pressed={direction === "LR"} onClick={() => onDirection("LR")}>
+                Left to right
+              </button>
+            </div>
+            <span className="chart-hint">Drag a card to place it. Moves autosave.</span>
+            {saving ? <span className="chart-hint">Saving…</span> : null}
+            {notice ? (
+              <span className="chart-alert" role="alert">
+                {notice}
+              </span>
+            ) : null}
+            {!liveNodes.length ? <span className="chart-hint">Hire an engineer or load GitHub issues to fill the chart.</span> : null}
           </div>
-          <span className="chart-hint">Drag a card to place it. Moves autosave.</span>
-          {saving ? <span className="chart-hint">Saving…</span> : null}
-          {notice ? (
-            <span className="chart-alert" role="alert">
-              {notice}
-            </span>
-          ) : null}
-          {!liveNodes.length ? <span className="chart-hint">Hire an engineer or load GitHub issues to fill the chart.</span> : null}
-        </div>
-        <div className="chart chart-shell" ref={shellRef}>
-          <ReactFlowProvider>
-            <ChartCanvas
-              rfNodes={rfNodes}
-              rfEdges={rfEdges}
-              onNodesChange={onNodesChange}
-              onEdgesChange={onChartEdgesChange}
-              onConnect={onConnect}
-              onReconnect={onReconnect}
-              isValidConnection={isValidConnection}
-              onNodeDragStop={queueSave}
-              onNodeClick={onNodeClick}
-              onEdgeClick={onEdgeClick}
-              onPaneClick={clearSelection}
-              fitGeneration={fitGeneration}
-              flowCommand={flowCommand}
-              flowTick={flowTick}
-              interactive={interactive}
-              picked={picked}
-              drawerOpen={drawerOpen}
-              shellRef={shellRef}
-            />
-          </ReactFlowProvider>
-          <PropertyDrawer
-            open={Boolean(drawerOpen && ((picked?.kind === "node" && selectedNode) || (picked?.kind === "edge" && selectedEdge)))}
-            onClose={() => setDrawerOpen(false)}
-          >
-            {picked?.kind === "node" && selectedNode ? (
-              <>
-                <p className="team-agent-name">{selectedNode.data.label}</p>
-                <p>{selectedNode.data.orgType}</p>
-                {selectedNode.data.description ? <p>{selectedNode.data.description}</p> : null}
-                {selectedNode.data.engineerId ? <p>Engineer {selectedNode.data.engineerId}</p> : null}
-                {selectedNode.data.kind ? <p>Kind {selectedNode.data.kind}</p> : null}
-                {selectedNode.data.issueNumber ? <p>Issue #{selectedNode.data.issueNumber}</p> : null}
-                {selectedNode.data.workBadge ? <p>{selectedNode.data.workBadge}</p> : <p>Idle</p>}
-              </>
-            ) : null}
-            {picked?.kind === "edge" && selectedEdge ? (
-              <>
-                <p>{String(selectedEdge.label || "reports-to")}</p>
-                <p>
-                  {selectedEdge.source} → {selectedEdge.target}
-                </p>
-              </>
-            ) : null}
-          </PropertyDrawer>
-        </div>
-        {onAttach ? (
-          <div className="composer-row chart-attach">
-            <label htmlFor="attach-issue">Attach deliverable to selected role</label>
-            <select
-              id="attach-issue"
-              disabled={!selected || selected.type !== "role" || saving}
-              defaultValue=""
-              onChange={(event) => {
-                const num = Number(event.target.value);
-                const issue = issues.find((item) => item.number === num);
-                if (issue && selected) onAttach(issue, selected.id);
-                event.target.value = "";
-              }}
+          <div className="chart chart-shell" ref={shellRef} data-chart-id="hierarchy">
+            <ReactFlowProvider>
+              <FitSelectionBridge shellRef={shellRef} />
+              <ChartCanvas
+                rfNodes={rfNodes}
+                rfEdges={rfEdges}
+                onNodesChange={onNodesChange}
+                onEdgesChange={onChartEdgesChange}
+                onConnect={onConnect}
+                onReconnect={onReconnect}
+                onReconnectEnd={onReconnectEnd}
+                reconnectOk={reconnectOk}
+                onConnectEnd={onConnectEnd}
+                isValidConnection={isValidConnection}
+                onNodeDragStart={rememberHistory}
+                onNodeDrag={(_event, node) => {
+                  const moving = {
+                    id: node.id,
+                    x: node.position.x,
+                    y: node.position.y,
+                    w: Number(node.style?.width) || 160,
+                    h: Number(node.style?.height) || 56,
+                  };
+                  const others = rfNodesRef.current
+                    .filter((item) => item.id !== node.id)
+                    .map((item) => ({
+                      id: item.id,
+                      x: item.position.x,
+                      y: item.position.y,
+                      w: Number(item.style?.width) || 160,
+                      h: Number(item.style?.height) || 56,
+                    }));
+                  setHelperLines(helperLinesFor(moving, others));
+                }}
+                onNodeDragStop={() => {
+                  setHelperLines(null);
+                  queueSave();
+                  publishPeers(Object.fromEntries(positions.current));
+                }}
+                onNodeClick={onNodeClick}
+                onNodeDoubleClick={onNodeDoubleClick}
+                onEdgeClick={onEdgeClick}
+                onPaneClick={clearSelection}
+                onNodeContextMenu={(event, node) => {
+                  event.preventDefault();
+                  session.setMenu({ x: event.clientX, y: event.clientY, kind: "node", id: node.id });
+                }}
+                onEdgeContextMenu={(event, edge) => {
+                  event.preventDefault();
+                  session.setMenu({ x: event.clientX, y: event.clientY, kind: "edge", id: edge.id });
+                }}
+                onPaneContextMenu={(event) => {
+                  event.preventDefault();
+                  session.setMenu({ x: event.clientX, y: event.clientY, kind: "pane" });
+                }}
+                onMoveEnd={(_event, viewport) => session.setViewport(viewport)}
+                fitGeneration={fitGeneration}
+                flowCommand={flowCommand}
+                flowTick={flowTick}
+                interactive={interactive}
+                picked={picked}
+                drawerOpen={drawerOpen}
+                shellRef={shellRef}
+                snap={session.local.snap}
+                savedViewport={session.local.viewport}
+                chrome={
+                  <ChartChrome
+                    chartId="hierarchy"
+                    nodes={rfNodes}
+                    edges={rfEdges}
+                    interactive={interactive}
+                    minimap={session.local.minimap}
+                    snap={session.local.snap}
+                    edgeShape={session.local.edgeShape}
+                    shortcutsOpen={session.shortcutsOpen}
+                    draw={session.draw}
+                    erase={session.erase}
+                    strokes={session.local.strokes}
+                    helperLines={helperLines}
+                    canEditEdges={interactive}
+                    onMinimap={session.setMinimap}
+                    onSnap={session.setSnap}
+                    onEdgeShape={session.setEdgeShape}
+                    onShortcuts={session.setShortcutsOpen}
+                    onDraw={session.setDraw}
+                    onErase={session.setErase}
+                    onStrokes={session.setStrokes}
+                    onTidy={tidy}
+                    onFitSelection={() => {
+                      const selectedIds = rfNodes.filter((node) => node.selected).map((node) => ({ id: node.id }));
+                      const ids = selectedIds.length ? selectedIds : picked?.kind === "node" ? [{ id: picked.id }] : [];
+                      const host = shellRef.current;
+                      if (!host) return;
+                      const flowRoot = host.querySelector(".react-flow");
+                      void flowRoot;
+                      fitSelection();
+                      if (ids.length) {
+                        const event = new CustomEvent("aid-fit-selection", { detail: ids });
+                        host.dispatchEvent(event);
+                      }
+                    }}
+                    onUndo={undo}
+                    onRedo={redo}
+                    onFindJump={(id) => {
+                      setPicked({ kind: "node", id });
+                      setDrawerOpen(true);
+                    }}
+                    onToggleCollapse={session.toggleCollapse}
+                    collapsed={collapsed}
+                    onDeleteEdge={deleteEdgeById}
+                    onTag={onTag}
+                    onEdit={onEdit}
+                    picked={picked}
+                    menu={session.menu}
+                    onMenu={session.setMenu}
+                  />
+                }
+              />
+            </ReactFlowProvider>
+            <PropertyDrawer
+              open={Boolean(drawerOpen && ((picked?.kind === "node" && selectedNode) || (picked?.kind === "edge" && selectedEdge)))}
+              onClose={() => setDrawerOpen(false)}
             >
-              <option value="">Insert issue as USR/REQ/FNC/CMP/UNT/TST</option>
-              {issues.map((issue) => (
-                <option key={issue.number} value={issue.number}>
-                  #{issue.number} {issue.kind || "USR"} {issue.title}
-                </option>
-              ))}
-            </select>
+              {picked?.kind === "node" && selectedNode ? (
+                <>
+                  <p className="team-agent-name">{selectedNode.data.label}</p>
+                  <p>{selectedNode.data.orgType}</p>
+                  {selectedNode.data.description ? <p>{selectedNode.data.description}</p> : null}
+                  {selectedNode.data.engineerId ? <p>Engineer {selectedNode.data.engineerId}</p> : null}
+                  {selectedNode.data.kind ? <p>Kind {selectedNode.data.kind}</p> : null}
+                  {selectedNode.data.issueNumber ? <p>Issue #{selectedNode.data.issueNumber}</p> : null}
+                  {selectedNode.data.workBadge ? <p>{selectedNode.data.workBadge}</p> : <p>Idle</p>}
+                </>
+              ) : null}
+              {picked?.kind === "edge" && selectedEdge ? (
+                <>
+                  <p>{String(selectedEdge.label || "reports-to")}</p>
+                  <p>
+                    {selectedEdge.source} → {selectedEdge.target}
+                  </p>
+                </>
+              ) : null}
+            </PropertyDrawer>
           </div>
-        ) : null}
-      </div>
+          {onAttach ? (
+            <div className="composer-row chart-attach">
+              <label htmlFor="attach-issue">Attach deliverable to selected role</label>
+              <select
+                id="attach-issue"
+                disabled={!selected || selected.type !== "role" || saving}
+                defaultValue=""
+                onChange={(event) => {
+                  const num = Number(event.target.value);
+                  const issue = issues.find((item) => item.number === num);
+                  if (issue && selected) onAttach(issue, selected.id);
+                  event.target.value = "";
+                }}
+              >
+                <option value="">Insert issue as USR/REQ/FNC/CMP/UNT/TST</option>
+                {issues.map((issue) => (
+                  <option key={issue.number} value={issue.number}>
+                    #{issue.number} {issue.kind || "USR"} {issue.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+        </div>
+      </ChartCardProvider>
     </ChartActionsProvider>
   );
+}
+
+function FitSelectionBridge({ shellRef }: { shellRef: RefObject<HTMLDivElement | null> }) {
+  const flow = useReactFlow();
+  useEffect(() => {
+    const host = shellRef.current;
+    if (!host) return;
+    const onFit = (event: Event) => {
+      const ids = (event as CustomEvent<Array<{ id: string }>>).detail;
+      if (ids?.length) void flow.fitView({ nodes: ids, padding: 0.3, duration: 220 });
+    };
+    host.addEventListener("aid-fit-selection", onFit);
+    return () => host.removeEventListener("aid-fit-selection", onFit);
+  }, [flow, shellRef]);
+  return null;
 }

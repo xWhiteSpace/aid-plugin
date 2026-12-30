@@ -1740,6 +1740,168 @@ fieldset.field input[type="checkbox"] {
   bottom: 16px;
 }
 .chart-pov { bottom: 16px; }
+.chart-chrome-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  max-width: min(720px, calc(100% - 24px));
+  padding: var(--s2);
+  background: var(--bg-chart-raised);
+  border: 1px solid var(--chart-line);
+  color: var(--ink);
+}
+.chart-find {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+}
+.chart-find label {
+  font-size: var(--micro);
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+}
+.chart-find input,
+.chart-shape select {
+  min-height: 28px;
+  background: var(--bg-chart);
+  color: var(--ink);
+  border: 1px solid var(--chart-line);
+}
+.chart-chrome-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+}
+.chart-chrome-row button,
+.chart-find button,
+.chart-node-toolbar button,
+.chart-context button,
+.chart-edge-delete {
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--chart-line);
+  background: var(--bg-chart);
+  color: var(--ink);
+}
+.chart-zoom-readout {
+  min-width: 40px;
+  font-size: var(--caption);
+}
+.chart-find-hits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.chart-shortcuts ul {
+  list-style: none;
+  margin: 0;
+  padding: var(--s2);
+  background: var(--bg-chart-raised);
+  border: 1px solid var(--chart-line);
+}
+.chart-shortcuts li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  font-size: var(--caption);
+}
+.chart-context {
+  position: fixed;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  background: var(--bg-chart-raised);
+  border: 1px solid var(--chart-line);
+}
+.chart-helper-lines {
+  overflow: visible;
+  pointer-events: none;
+}
+.chart-helper-lines line {
+  stroke: #00e5ff;
+  stroke-width: 1;
+}
+.chart-freehand {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.chart-freehand.active { pointer-events: all; }
+.chart-card-shell {
+  width: 100%;
+  height: 100%;
+}
+.chart-card-shell.compact .org-meta,
+.chart-card-shell.compact .team-agent-duty,
+.chart-card-shell.compact .team-agent-meta,
+.chart-card-shell.compact .id-card-id,
+.chart-card-shell.compact .id-card-class {
+  display: none;
+}
+.chart-rotate {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  min-height: 14px;
+  padding: 0;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  background: var(--bg-chart-raised);
+  transform: translateX(-50%);
+}
+.chart-body-handle {
+  width: 100% !important;
+  height: calc(100% - 22px) !important;
+  top: 22px !important;
+  left: 0 !important;
+  transform: none !important;
+  opacity: 0;
+  border: 0;
+  background: transparent;
+}
+.chart-node-toolbar {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--bg-chart-raised);
+  border: 1px solid var(--chart-line);
+}
+.org-node.department.grouped {
+  width: 100%;
+  height: 100%;
+  align-items: flex-start;
+  justify-content: flex-start;
+  background: rgba(21, 50, 90, 0.45);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+@media (pointer: coarse) {
+  .org-node .react-flow__handle,
+  .team-node .react-flow__handle,
+  .chart-rotate,
+  .chart-chrome-row button,
+  .node-tag {
+    min-width: 28px;
+    min-height: 28px;
+  }
+  .org-node .react-flow__handle,
+  .team-node .react-flow__handle {
+    width: 18px;
+    height: 18px;
+  }
+}
 .rpg-dock {
   position: fixed;
   left: 0;

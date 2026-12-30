@@ -80,8 +80,10 @@ function edge(source: string, target: string, hot = false): Edge {
     id: `${source}-${target}`,
     source,
     target,
-    type: "smoothstep",
+    type: "floating",
     animated: hot,
+    label: "reports-to",
+    data: { relationship: "reports-to" },
     style: hot ? { stroke: "#00e5ff", strokeWidth: 2 } : { stroke: "rgba(168, 206, 255, 0.62)", strokeWidth: 1 },
   };
 }

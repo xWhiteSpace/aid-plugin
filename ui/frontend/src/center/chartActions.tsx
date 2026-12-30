@@ -1,10 +1,15 @@
 import { createContext, useContext, type ReactNode } from "react";
+import { NodeToolbar, Position } from "@xyflow/react";
 import { icons } from "../icons";
 
 export type FlowCommand = "zoomIn" | "zoomOut" | "fitView" | "lock";
 
 type ChartActions = {
   onTag: (label: string) => void;
+  onDeleteEdge?: (id: string) => void;
+  canEditEdges?: boolean;
+  onFitNode?: (id: string) => void;
+  onEditNode?: (id: string) => void;
 };
 
 const ChartActionsContext = createContext<ChartActions>({ onTag: () => undefined });
@@ -22,7 +27,7 @@ export function NodeTag({ label }: { label: string }) {
   return (
     <button
       type="button"
-      className="node-tag"
+      className="node-tag nodrag nopan"
       aria-label={`Tag ${label} to chat`}
       title="Tag to chat"
       onClick={(event) => {
@@ -32,5 +37,36 @@ export function NodeTag({ label }: { label: string }) {
     >
       {icons.ai}
     </button>
+  );
+}
+
+export function CardToolbar({
+  id,
+  label,
+  selected,
+  engineerId,
+}: {
+  id: string;
+  label: string;
+  selected?: boolean;
+  engineerId?: string | null;
+}) {
+  const { onTag, onFitNode, onEditNode } = useChartActions();
+  return (
+    <NodeToolbar nodeId={id} isVisible={Boolean(selected)} position={Position.Top}>
+      <div className="chart-node-toolbar">
+        <button type="button" onClick={() => onTag(label)}>
+          Tag
+        </button>
+        <button type="button" onClick={() => onFitNode?.(id)}>
+          Fit
+        </button>
+        {engineerId && onEditNode ? (
+          <button type="button" onClick={() => onEditNode(engineerId)}>
+            Edit
+          </button>
+        ) : null}
+      </div>
+    </NodeToolbar>
   );
 }

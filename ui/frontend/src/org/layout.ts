@@ -19,6 +19,7 @@ export type FlowOrgData = {
   direction: RankDir;
   workBadge?: string;
   workState?: string;
+  grouped?: boolean;
 };
 
 export type FlowOrgNode = Node<FlowOrgData, "department" | "role" | "deliverable" | "stage" | "artifact">;
