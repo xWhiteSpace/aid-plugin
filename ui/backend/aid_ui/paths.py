@@ -34,6 +34,10 @@ def engineers_dir() -> Path:
     return aid_home() / "engineers"
 
 
+def project_agents_dir() -> Path:
+    return aid_home() / "agents"
+
+
 def org_cache_path() -> Path:
     return aid_home() / "org.json"
 

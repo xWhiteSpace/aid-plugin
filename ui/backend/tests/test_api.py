@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 import unittest
+from pathlib import Path
 
 from unittest.mock import patch
 
@@ -162,6 +164,12 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(rpc.json()["result"]["status"]["state"], "completed")
         blocked = self.client.delete("/api/engineers/adept")
         self.assertEqual(blocked.status_code, 403)
+        edited = self.client.patch("/api/engineers/adept", json={"description": "Autosaved Adept"})
+        self.assertEqual(edited.status_code, 200)
+        custom = Path(self.tmp.name) / "agents" / "adept.json"
+        self.assertTrue(custom.is_file())
+        self.assertEqual(json.loads(custom.read_text(encoding="utf-8"))["description"], "Autosaved Adept")
+        self.assertFalse((Path(self.tmp.name) / "engineers" / "adept.overlay.json").exists())
         gone = self.client.delete("/api/engineers/slice-bot")
         self.assertEqual(gone.status_code, 200)
 

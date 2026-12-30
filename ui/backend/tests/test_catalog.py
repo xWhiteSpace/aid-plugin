@@ -60,12 +60,33 @@ class CatalogTests(unittest.TestCase):
             self.assertTrue(path.is_file())
             edited = edit_engineer("heat-engineer", {"name": "Boil Engineer"})
             self.assertEqual(edited["name"], "Boil Engineer")
-            data = json.loads(path.read_text(encoding="utf-8"))
+            custom = Path(tmp) / "agents" / "heat-engineer.json"
+            self.assertTrue(custom.is_file())
+            self.assertFalse((Path(tmp) / "engineers" / "heat-engineer.overlay.json").is_file())
+            data = json.loads(custom.read_text(encoding="utf-8"))
             self.assertEqual(data["name"], "Boil Engineer")
+            listed = next(row for row in list_engineers() if row["id"] == "heat-engineer")
+            self.assertEqual(listed["name"], "Boil Engineer")
             delete_engineer("heat-engineer")
             self.assertFalse(path.is_file())
+            self.assertFalse(custom.is_file())
             with self.assertRaises(PermissionError):
                 delete_engineer("req-guardian")
+            del os.environ["AID_HOME"]
+
+    def test_plugin_profile_edit_writes_project_agent_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["AID_HOME"] = tmp
+            edited = edit_engineer("adept", {"description": "Project Adept"})
+            self.assertEqual(edited["description"], "Project Adept")
+            custom = Path(tmp) / "agents" / "adept.json"
+            self.assertTrue(custom.is_file())
+            self.assertFalse((Path(tmp) / "engineers" / "adept.overlay.json").exists())
+            data = json.loads(custom.read_text(encoding="utf-8"))
+            self.assertEqual(data["id"], "adept")
+            self.assertEqual(data["description"], "Project Adept")
+            listed = next(row for row in list_engineers() if row["id"] == "adept")
+            self.assertEqual(listed["description"], "Project Adept")
             del os.environ["AID_HOME"]
 
 
