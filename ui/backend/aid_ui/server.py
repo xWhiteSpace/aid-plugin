@@ -15,6 +15,7 @@ from aid_ui.catalog import delete_engineer, edit_engineer, get_engineer, hire_en
 from aid_ui.github import GitHubClient, default_repo
 from aid_ui.org import default_org, load_org_cache, save_org_cache, validate_org
 from aid_ui.paths import frontend_dist
+from aid_ui.profiles import get_profile, list_profiles, save_project_profile
 from aid_ui.runtime import complete_chat, status_payload, try_agentos
 
 
@@ -45,6 +46,22 @@ class ChatBody(BaseModel):
 class OrgBody(BaseModel):
     nodes: list[dict[str, Any]]
     source: str | None = None
+
+
+class ProfileBody(BaseModel):
+    name: str | None = None
+    picture: str | None = None
+    roleProfile: str | None = None
+    coreObjective: str | None = None
+    instructions: dict[str, Any] | None = None
+    lifetime: dict[str, Any] | None = None
+    createdBy: str | None = None
+    responsibilities: list[str] | None = None
+    deliverables: list[str] | None = None
+    rank: int | None = None
+    reportsTo: str | None = None
+    stages: list[str] | None = None
+    promptFile: str | None = None
 
 
 def public_base(request: Request) -> str:
@@ -89,6 +106,26 @@ def create_base_app() -> FastAPI:
     @app.get("/api/engineers")
     def engineers() -> dict[str, Any]:
         return {"engineers": list_engineers()}
+
+    @app.get("/api/profiles")
+    def profiles() -> dict[str, Any]:
+        return {"profiles": list_profiles()}
+
+    @app.get("/api/profiles/{agent_id}")
+    def profile(agent_id: str) -> dict[str, Any]:
+        rec = get_profile(agent_id)
+        if rec is None:
+            raise HTTPException(404, "profile not found")
+        return rec
+
+    @app.patch("/api/profiles/{agent_id}")
+    def edit_profile(agent_id: str, body: ProfileBody) -> dict[str, Any]:
+        try:
+            return save_project_profile(agent_id, body.model_dump(exclude_unset=True))
+        except KeyError as exc:
+            raise HTTPException(404, "profile not found") from exc
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
 
     @app.post("/api/engineers")
     def hire(body: HireBody) -> dict[str, Any]:
@@ -166,12 +203,25 @@ def create_base_app() -> FastAPI:
 
     @app.post("/api/chat")
     def chat(body: ChatBody) -> dict[str, Any]:
-        engineer = get_engineer(body.agentId or "req-guardian") or {
-            "id": "aid",
-            "name": "A.I.D",
-            "instructions": "You are the A.I.D team coordinator.",
-            "kinds": list(VMODEL_KINDS),
-        }
+        engineer = get_engineer(body.agentId or "req-guardian")
+        if engineer is None:
+            profile = get_profile(body.agentId or "aid") or get_profile("aid")
+            if profile:
+                engineer = {
+                    "id": profile["id"],
+                    "name": profile.get("name") or profile["id"],
+                    "instructions": (profile.get("instructions") or {}).get("team")
+                    or profile.get("coreObjective")
+                    or "",
+                    "kinds": list(VMODEL_KINDS),
+                }
+            else:
+                engineer = {
+                    "id": "aid",
+                    "name": "A.I.D",
+                    "instructions": "You are the A.I.D team coordinator.",
+                    "kinds": list(VMODEL_KINDS),
+                }
         mode = body.mode if body.mode in ("chat", "plan") else "chat"
         return complete_chat(body.message, mode, body.issueRefs, engineer, body.model)
 

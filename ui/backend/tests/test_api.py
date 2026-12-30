@@ -50,6 +50,26 @@ class ApiTests(unittest.TestCase):
         team = self.client.get("/.well-known/agent-card.json")
         self.assertEqual(team.json()["name"], "A.I.D")
 
+    def test_leader_profiles_and_rank_order(self):
+        rows = self.client.get("/api/profiles").json()["profiles"]
+        self.assertEqual(len(rows), 12)
+        self.assertEqual(rows[0]["id"], "aid")
+        self.assertEqual(rows[0]["rank"], 1)
+        self.assertEqual(rows[1]["id"], "req-guardian")
+        self.assertEqual(rows[1]["rank"], 2)
+        self.assertTrue(all(row["rank"] == 3 and row["reportsTo"] == "aid" for row in rows[2:]))
+        aid = self.client.get("/api/profiles/aid")
+        self.assertEqual(aid.status_code, 200)
+        self.assertEqual(aid.json()["name"], "A.I.D")
+        missing = self.client.get("/api/profiles/nobody")
+        self.assertEqual(missing.status_code, 404)
+        patched = self.client.patch("/api/profiles/researcher", json={
+            "coreObjective": "Cite the kettle sources.",
+        })
+        self.assertEqual(patched.status_code, 200)
+        self.assertEqual(patched.json()["coreObjective"], "Cite the kettle sources.")
+        self.assertEqual(patched.json()["rank"], 3)
+
     def test_github_stub_and_org(self):
         issues = self.client.get("/api/github/issues").json()
         self.assertFalse(issues["live"])
