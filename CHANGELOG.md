@@ -7,6 +7,7 @@
 
 ## 0.14.0 — 2026-12-16
 
+- `GET /api/github/repos` returns the current repository when GitHub refuses `/user/repos`, instead of an internal server error.
 - Local A.I.D web UI (`ui/`): Office ribbon, GitHub left nav, center views, Cursor chat rail. Command `/aid-ui`. Design record: `ui/docs/ui-design.md`.
 - Ribbon tabs are the softwares (GitHub, Cursor, AI Team Manager). Only the open tab's sections show. GitHub: Repository, Issues, Projects, Preview. Cursor: Chat, Plan. AI Team Manager: AI Team, Engineers (Hire / Edit / Delete), Hierarchy.
 - Stack is all-free: GitHub Issues/Projects as source of truth; Agno AgentOS (Apache-2.0) locally; A2A Agent Cards; org/dept/role/deliverable chart is React Flow `@xyflow/react` + Dagre (MIT). Not JointJS+. Not Agno Control Plane Pro.
