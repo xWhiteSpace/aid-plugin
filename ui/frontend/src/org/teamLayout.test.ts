@@ -1,14 +1,40 @@
 import { describe, expect, it } from "vitest";
-import { boxesOverlap, mergeTeamOrg, nodeBox, teamToFlow } from "./teamLayout";
+import { applyParent } from "./layout";
+import {
+  boxesOverlap,
+  edgesFromOrg,
+  mergeTeamOrg,
+  nodeBox,
+  rosterChanged,
+  stampRosterPositions,
+  teamRosterToFlow,
+  teamToFlow,
+} from "./teamLayout";
 import type { Engineer, OrgNode } from "../types";
 
 const org: OrgNode[] = [
-  { id: "org-aid", type: "department", label: "A.I.D" },
-  { id: "dept-build", type: "department", label: "Build", parentId: "org-aid" },
-  { id: "role-adept", type: "role", label: "Adept", parentId: "dept-build", engineerId: "adept", kinds: ["UNT"] },
+  { id: "org-aid", type: "role", label: "A.I.D", engineerId: "aid", x: 40, y: 16 },
+  { id: "role-adept", type: "role", label: "Adept", parentId: "org-aid", engineerId: "adept", kinds: ["UNT"], x: 40, y: 280 },
+  {
+    id: "stage-adept-swe-3",
+    type: "stage",
+    label: "SWE.3",
+    parentId: "role-adept",
+    engineerId: "adept",
+    x: 12,
+    y: 520,
+  },
 ];
 
 const engineers: Engineer[] = [
+  {
+    id: "aid",
+    name: "A.I.D",
+    description: "",
+    instructions: "",
+    kinds: [],
+    source: "plugin",
+  },
   {
     id: "adept",
     name: "Adept",
@@ -28,16 +54,68 @@ const engineers: Engineer[] = [
 ];
 
 describe("mergeTeamOrg", () => {
-  it("appends hired engineers missing from org", () => {
+  it("appends a hired engineer missing from a saved org under A.I.D", () => {
     const merged = mergeTeamOrg(org, engineers);
-    expect(merged.some((n) => n.engineerId === "heat")).toBe(true);
-    expect(merged.some((n) => n.id === "dept-hired")).toBe(true);
+    const hired = merged.find((node) => node.engineerId === "heat");
+    expect(hired).toMatchObject({ id: "role-heat", parentId: "org-aid", label: "Heat Engineer" });
+    expect(merged.find((node) => node.id === "role-adept")).toMatchObject({ x: 40, y: 280 });
+    expect(merged.some((node) => node.id === "stage-adept-swe-3")).toBe(true);
+    expect(rosterChanged(org, merged)).toBe(true);
+  });
+
+  it("drops a hired role when that engineer is gone", () => {
+    const withHire: OrgNode[] = [
+      ...org,
+      { id: "role-heat", type: "role", label: "Heat Engineer", parentId: "org-aid", engineerId: "heat" },
+    ];
+    const merged = mergeTeamOrg(withHire, engineers.filter((row) => row.id !== "heat"));
+    expect(merged.some((node) => node.engineerId === "heat")).toBe(false);
+    expect(merged.some((node) => node.id === "role-adept")).toBe(true);
+  });
+});
+
+describe("teamRosterToFlow", () => {
+  it("draws saved role cards and keeps dragged positions", () => {
+    const remembered = new Map([["role-adept", { x: 210, y: 260 }]]);
+    const { nodes, edges } = teamRosterToFlow(org, engineers.slice(0, 2), [], remembered);
+    const adept = nodes.find((node) => node.id === "role-adept");
+    expect(adept?.type).toBe("teamAgent");
+    expect(adept?.position).toEqual({ x: 210, y: 260 });
+    expect(adept?.data).toMatchObject({ engineerId: "adept", name: "Adept", nodeClass: "AI Agent" });
+    expect(nodes.some((node) => node.id === "stage-adept-swe-3")).toBe(false);
+    expect(edges.some((edge) => edge.source === "org-aid" && edge.target === "role-adept")).toBe(true);
+  });
+
+  it("rewires a person to a new manager and writes the reports-to edge", () => {
+    const withLead: OrgNode[] = [
+      ...org,
+      { id: "role-req-guardian", type: "role", label: "Req Guardian", parentId: "org-aid", engineerId: "req-guardian" },
+    ];
+    const next = applyParent(withLead, "role-req-guardian", "role-adept");
+    expect(next.find((node) => node.id === "role-adept")?.parentId).toBe("role-req-guardian");
+    expect(edgesFromOrg(next)).toContainEqual({
+      id: "reports-to:role-adept:role-req-guardian",
+      source: "role-adept",
+      target: "role-req-guardian",
+      relationship: "reports-to",
+    });
+  });
+
+  it("stamps roster drags without moving hidden stage nodes", () => {
+    const stamped = stampRosterPositions(org, new Map([["role-adept", { x: 300, y: 140 }]]));
+    expect(stamped.find((node) => node.id === "role-adept")).toMatchObject({ x: 300, y: 140 });
+    expect(stamped.find((node) => node.id === "stage-adept-swe-3")).toMatchObject({ x: 12, y: 520 });
   });
 });
 
 describe("teamToFlow", () => {
   it("builds readable agent nodes with department edges", () => {
-    const { nodes, edges } = teamToFlow(org, engineers);
+    const deptOrg: OrgNode[] = [
+      { id: "org-aid", type: "department", label: "A.I.D" },
+      { id: "dept-build", type: "department", label: "Build", parentId: "org-aid" },
+      { id: "role-adept", type: "role", label: "Adept", parentId: "dept-build", engineerId: "adept", kinds: ["UNT"] },
+    ];
+    const { nodes, edges } = teamToFlow(deptOrg, engineers);
     const agent = nodes.find((n) => n.type === "teamAgent" && n.id === "role-adept");
     expect(agent).toBeTruthy();
     expect(agent?.data).toMatchObject({
@@ -49,7 +127,7 @@ describe("teamToFlow", () => {
     });
     expect(edges.some((e) => e.source === "dept-build" && e.target === "role-adept")).toBe(true);
     const hired = nodes.find((n) => n.id === "role-heat");
-    expect(hired?.data).toMatchObject({ name: "Heat Engineer", department: "Hired", hired: true });
+    expect(hired?.data).toMatchObject({ name: "Heat Engineer", hired: true, department: "Unassigned" });
   });
 
   it("keeps node boxes from overlapping", () => {

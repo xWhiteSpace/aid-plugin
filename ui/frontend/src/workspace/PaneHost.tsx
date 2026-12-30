@@ -79,6 +79,7 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github"> }) {
         <div className="team-host">
           <AiTeam
             engineers={shell.engineers}
+            org={shell.org}
             issues={shell.issues}
             owner={shell.owner}
             repo={shell.repo}
@@ -87,6 +88,8 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github"> }) {
             onHire={shell.onHire}
             onEdit={shell.onEdit}
             onTag={shell.onTagCite}
+            onCommit={shell.onCommit}
+            saving={shell.savingOrg}
             flowCommand={shell.flowCommand}
             flowTick={shell.flowTick}
             interactive={shell.interactive}

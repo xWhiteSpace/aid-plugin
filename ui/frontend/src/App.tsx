@@ -4,6 +4,7 @@ import { api } from "./api";
 import { LeaderSettings } from "./settings/LeaderSettings";
 import { leaderSettingsView, type LeaderSettingsView } from "./settings/leaderSettings";
 import { ISSUE_REFRESH_MS, sameIssuePayload } from "./org/chartRefresh";
+import { edgesFromOrg } from "./org/teamLayout";
 import type {
   ChatMode,
   Engineer,
@@ -254,7 +255,7 @@ export function App() {
   const persistOrg = useCallback(async (next: OrgNode[]) => {
     setSavingOrg(true);
     try {
-      const saved = await api.saveOrg(owner, repo, next);
+      const saved = await api.saveOrg(owner, repo, next, edgesFromOrg(next));
       setOrg(saved.nodes);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Could not save hierarchy";
