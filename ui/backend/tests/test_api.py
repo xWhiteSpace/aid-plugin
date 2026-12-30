@@ -3,7 +3,9 @@ from __future__ import annotations
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
+import httpx
 from fastapi.testclient import TestClient
 
 from aid_ui.github import GitHubClient, demo_issues
@@ -108,6 +110,47 @@ class ApiTests(unittest.TestCase):
         text = stub_reply("hello", "chat", [{"number": 2}], {"name": "Adept", "id": "adept"})
         self.assertIn("Adept", text)
         self.assertIn("#2", text)
+
+    def test_github_repos_forbidden_returns_current_repo(self):
+        os.environ.pop("AID_GITHUB_STUB", None)
+        os.environ["AID_GITHUB_REPO"] = "xWhiteSpace/aid-plugin"
+
+        class ForbiddenResponse:
+            def raise_for_status(self) -> None:
+                request = httpx.Request("GET", "https://api.github.com/user/repos")
+                response = httpx.Response(403, request=request)
+                raise httpx.HTTPStatusError("403 Forbidden", request=request, response=response)
+
+            def json(self) -> dict[str, str]:
+                return {"message": "Resource not accessible by integration"}
+
+        class ForbiddenClient:
+            def __enter__(self) -> "ForbiddenClient":
+                return self
+
+            def __exit__(self, *args: object) -> bool:
+                return False
+
+            def get(self, *args: object, **kwargs: object) -> ForbiddenResponse:
+                return ForbiddenResponse()
+
+        try:
+            with patch("aid_ui.github.github_token", return_value="ghs_test"), patch(
+                "aid_ui.github._client", return_value=ForbiddenClient()
+            ):
+                client = TestClient(create_base_app())
+                res = client.get("/api/github/repos")
+            self.assertEqual(res.status_code, 200)
+            body = res.json()
+            self.assertTrue(body["live"])
+            self.assertEqual(len(body["repos"]), 1)
+            self.assertEqual(body["repos"][0]["fullName"], "xWhiteSpace/aid-plugin")
+            self.assertEqual(body["repos"][0]["owner"], "xWhiteSpace")
+            self.assertEqual(body["repos"][0]["name"], "aid-plugin")
+            self.assertFalse(body["repos"][0]["stub"])
+        finally:
+            os.environ["AID_GITHUB_STUB"] = "1"
+            os.environ.pop("AID_GITHUB_REPO", None)
 
 
 if __name__ == "__main__":

@@ -92,6 +92,38 @@ def demo_repos() -> list[dict[str, Any]]:
     }]
 
 
+def current_repo() -> list[dict[str, Any]]:
+    owner, name = default_repo()
+    return [{
+        "id": 1,
+        "fullName": "%s/%s" % (owner, name),
+        "owner": owner,
+        "name": name,
+        "description": "",
+        "url": "https://github.com/%s/%s" % (owner, name),
+        "stub": False,
+    }]
+
+
+def _repo_rows(payload: Any) -> list[dict[str, Any]]:
+    if not isinstance(payload, list):
+        return current_repo()
+    rows = []
+    for item in payload:
+        if not isinstance(item, dict):
+            continue
+        rows.append({
+            "id": item.get("id"),
+            "fullName": item.get("full_name"),
+            "owner": (item.get("owner") or {}).get("login"),
+            "name": item.get("name"),
+            "description": item.get("description") or "",
+            "url": item.get("html_url"),
+            "stub": False,
+        })
+    return rows or current_repo()
+
+
 def demo_issues() -> list[dict[str, Any]]:
     rows = [
         (1, "USR: local AID web UI", "USR", "open"),
@@ -151,21 +183,13 @@ class GitHubClient:
     def repos(self) -> list[dict[str, Any]]:
         if not self.live:
             return demo_repos()
-        with _client(self.token) as client:
-            res = client.get("/user/repos", params={"per_page": 50, "sort": "updated"})
-            res.raise_for_status()
-            rows = []
-            for item in res.json():
-                rows.append({
-                    "id": item.get("id"),
-                    "fullName": item.get("full_name"),
-                    "owner": (item.get("owner") or {}).get("login"),
-                    "name": item.get("name"),
-                    "description": item.get("description") or "",
-                    "url": item.get("html_url"),
-                    "stub": False,
-                })
-            return rows
+        try:
+            with _client(self.token) as client:
+                res = client.get("/user/repos", params={"per_page": 50, "sort": "updated"})
+                res.raise_for_status()
+                return _repo_rows(res.json())
+        except (httpx.HTTPError, ValueError, TypeError):
+            return current_repo()
 
     def issues(self, owner: str, repo: str) -> list[dict[str, Any]]:
         if not self.live:
