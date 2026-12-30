@@ -330,6 +330,7 @@ export function App() {
     flowCommand,
     flowTick,
     interactive,
+    onInteractiveChange: setInteractive,
     savingOrg,
     dialog,
     signedIn,

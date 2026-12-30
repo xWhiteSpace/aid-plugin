@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
-import { NodeToolbar, Position } from "@xyflow/react";
+import { NodeToolbar, Position, useReactFlow } from "@xyflow/react";
 import { icons } from "../icons";
 
 export type FlowCommand = "zoomIn" | "zoomOut" | "fitView" | "lock";
@@ -52,13 +52,20 @@ export function CardToolbar({
   engineerId?: string | null;
 }) {
   const { onTag, onFitNode, onEditNode } = useChartActions();
+  const flow = useReactFlow();
   return (
     <NodeToolbar nodeId={id} isVisible={Boolean(selected)} position={Position.Top}>
       <div className="chart-node-toolbar">
         <button type="button" onClick={() => onTag(label)}>
           Tag
         </button>
-        <button type="button" onClick={() => onFitNode?.(id)}>
+        <button
+          type="button"
+          onClick={() => {
+            onFitNode?.(id);
+            void flow.fitView({ nodes: [{ id }], padding: 0.4, duration: 220 });
+          }}
+        >
           Fit
         </button>
         {engineerId && onEditNode ? (

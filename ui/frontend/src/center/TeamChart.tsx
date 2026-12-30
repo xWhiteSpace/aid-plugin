@@ -161,6 +161,7 @@ type Props = {
   flowCommand?: FlowCommand | null;
   flowTick?: number;
   interactive?: boolean;
+  onInteractiveChange?: (next: boolean) => void;
 };
 
 function ChartCanvas({
@@ -175,6 +176,7 @@ function ChartCanvas({
   flowCommand,
   flowTick,
   interactive = true,
+  onInteractiveChange,
 }: Props) {
   const session = useChartSession(`team-${defaultPov}`);
   const { onTag } = useChartActions();
@@ -192,6 +194,8 @@ function ChartCanvas({
   const flowRef = useRef(flow);
   const { zoomIn, zoomOut, fitView, setViewport } = flow;
   const restored = useRef(false);
+  const savedViewportRef = useRef(session.local.viewport);
+  savedViewportRef.current = session.local.viewport;
   const clipboard = useRef<CopyCard[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   flowRef.current = flow;
@@ -231,16 +235,18 @@ function ChartCanvas({
   }, [base.nodes, base.edges, picked, selectedEngineer, session.local.sizes, session.local.edgeShape, setNodes, setEdges]);
 
   useEffect(() => {
-    if (!restored.current && session.local.viewport) {
+    if (!restored.current) {
       restored.current = true;
-      void setViewport(session.local.viewport);
-      return;
+      if (savedViewportRef.current) {
+        void setViewport(savedViewportRef.current);
+        return;
+      }
     }
     const frame = window.requestAnimationFrame(() => {
       void fitView({ padding: 0.18 });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [pov, fitView, base.nodes.length, session.local.viewport, setViewport]);
+  }, [pov, fitView, base.nodes.length, setViewport]);
 
   useEffect(() => {
     if (!flowTick || !flowCommand) return;
@@ -422,7 +428,7 @@ function ChartCanvas({
         {...SHARED_FLOW}
       >
         <Background color="rgba(168, 206, 255, 0.32)" />
-        <Controls />
+        <Controls onInteractiveChange={onInteractiveChange} />
         <ChartChrome
           chartId={`team-${defaultPov}`}
           nodes={nodes}

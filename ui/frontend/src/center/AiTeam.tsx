@@ -213,6 +213,7 @@ type Props = {
   flowCommand?: FlowCommand | null;
   flowTick?: number;
   interactive?: boolean;
+  onInteractiveChange?: (next: boolean) => void;
 };
 
 function ChartCanvas({
@@ -240,6 +241,7 @@ function ChartCanvas({
   flowCommand,
   flowTick,
   interactive,
+  onInteractiveChange,
   picked,
   drawerOpen,
   shellRef,
@@ -272,6 +274,7 @@ function ChartCanvas({
   flowCommand?: FlowCommand | null;
   flowTick?: number;
   interactive: boolean;
+  onInteractiveChange?: (next: boolean) => void;
   picked: { kind: "node" | "edge"; id: string } | null;
   drawerOpen: boolean;
   shellRef: RefObject<HTMLDivElement | null>;
@@ -285,19 +288,23 @@ function ChartCanvas({
   const flowRef = useRef(flow);
   flowRef.current = flow;
   const restored = useRef(false);
+  const savedViewportRef = useRef(savedViewport);
+  savedViewportRef.current = savedViewport;
 
   useEffect(() => {
     if (!rfNodes.length) return;
-    if (!restored.current && savedViewport) {
+    if (!restored.current) {
       restored.current = true;
-      void setViewport(savedViewport);
-      return;
+      if (savedViewportRef.current) {
+        void setViewport(savedViewportRef.current);
+        return;
+      }
     }
     const frame = window.requestAnimationFrame(() => {
       void fitView({ padding: 0.18 });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [fitGeneration, fitView, rfNodes.length, savedViewport, setViewport]);
+  }, [fitGeneration, fitView, rfNodes.length, setViewport]);
 
   useEffect(() => {
     if (!flowTick || !flowCommand) return;
@@ -361,7 +368,7 @@ function ChartCanvas({
       {...SHARED_FLOW}
     >
       <Background color="rgba(168, 206, 255, 0.32)" />
-      <Controls />
+      <Controls onInteractiveChange={onInteractiveChange} />
       {chrome}
     </ReactFlow>
   );
@@ -382,6 +389,7 @@ export function AiTeam({
   flowCommand,
   flowTick,
   interactive = true,
+  onInteractiveChange,
 }: Props) {
   const session = useChartSession("ai-team");
   const roster = useMemo(() => teamRosterOrg(org, engineers), [org, engineers]);
@@ -744,6 +752,11 @@ export function AiTeam({
       copySelected();
       pasteCopied();
     },
+    onFitSelection: () => {
+      const selectedIds = rfNodes.filter((node) => node.selected).map((node) => ({ id: node.id }));
+      const ids = selectedIds.length ? selectedIds : picked?.kind === "node" ? [{ id: picked.id }] : [];
+      if (ids.length) shellRef.current?.dispatchEvent(new CustomEvent("aid-fit-selection", { detail: ids }));
+    },
     onShortcuts: () => session.setShortcutsOpen(!session.shortcutsOpen),
     onEscape: () => {
       if (session.menu || session.shortcutsOpen) {
@@ -874,6 +887,7 @@ export function AiTeam({
                 flowCommand={flowCommand}
                 flowTick={flowTick}
                 interactive={interactive}
+                onInteractiveChange={onInteractiveChange}
                 picked={picked}
                 drawerOpen={drawerOpen}
                 shellRef={shellRef}

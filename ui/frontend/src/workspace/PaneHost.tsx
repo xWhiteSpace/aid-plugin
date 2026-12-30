@@ -92,6 +92,7 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github"> }) {
             flowCommand={shell.flowCommand}
             flowTick={shell.flowTick}
             interactive={shell.interactive}
+            onInteractiveChange={shell.onInteractiveChange}
           />
           <EngineerDialog
             mode={shell.dialog}
@@ -121,6 +122,7 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github"> }) {
           flowCommand={shell.flowCommand}
           flowTick={shell.flowTick}
           interactive={shell.interactive}
+          onInteractiveChange={shell.onInteractiveChange}
         />
       ) : null}
     </section>

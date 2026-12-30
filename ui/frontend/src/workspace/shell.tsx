@@ -29,6 +29,7 @@ export type ShellState = {
   flowCommand: FlowCommand | null;
   flowTick: number;
   interactive: boolean;
+  onInteractiveChange: (next: boolean) => void;
   savingOrg: boolean;
   dialog: "hire" | "edit" | "delete" | null;
   signedIn: boolean;

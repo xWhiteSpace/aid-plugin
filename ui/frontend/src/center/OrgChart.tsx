@@ -165,6 +165,7 @@ type Props = {
   flowCommand?: FlowCommand | null;
   flowTick?: number;
   interactive?: boolean;
+  onInteractiveChange?: (next: boolean) => void;
 };
 
 function signature(nodes: OrgNode[]) {
@@ -198,6 +199,7 @@ function ChartCanvas({
   flowCommand,
   flowTick,
   interactive,
+  onInteractiveChange,
   picked,
   drawerOpen,
   shellRef,
@@ -230,6 +232,7 @@ function ChartCanvas({
   flowCommand?: FlowCommand | null;
   flowTick?: number;
   interactive: boolean;
+  onInteractiveChange?: (next: boolean) => void;
   picked: { kind: "node" | "edge"; id: string } | null;
   drawerOpen: boolean;
   shellRef: RefObject<HTMLDivElement | null>;
@@ -243,19 +246,23 @@ function ChartCanvas({
   const flowRef = useRef(flow);
   flowRef.current = flow;
   const restored = useRef(false);
+  const savedViewportRef = useRef(savedViewport);
+  savedViewportRef.current = savedViewport;
 
   useEffect(() => {
     if (!rfNodes.length) return;
-    if (!restored.current && savedViewport) {
+    if (!restored.current) {
       restored.current = true;
-      void setViewport(savedViewport);
-      return;
+      if (savedViewportRef.current) {
+        void setViewport(savedViewportRef.current);
+        return;
+      }
     }
     const frame = window.requestAnimationFrame(() => {
       void fitView({ padding: 0.16, minZoom: 0.35, maxZoom: 1 });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [fitGeneration, fitView, rfNodes.length, savedViewport, setViewport]);
+  }, [fitGeneration, fitView, rfNodes.length, setViewport]);
 
   useEffect(() => {
     if (!flowTick || !flowCommand) return;
@@ -319,7 +326,7 @@ function ChartCanvas({
       {...SHARED_FLOW}
     >
       <Background color="rgba(168, 206, 255, 0.32)" />
-      <Controls />
+      <Controls onInteractiveChange={onInteractiveChange} />
       {chrome}
     </ReactFlow>
   );
@@ -341,6 +348,7 @@ export function OrgChart({
   flowCommand,
   flowTick,
   interactive = true,
+  onInteractiveChange,
 }: Props) {
   const session = useChartSession("hierarchy");
   const mergedNodes = useMemo(() => mergeSavedOrg(nodes, engineers), [nodes, engineers]);
@@ -756,7 +764,7 @@ export function OrgChart({
       copySelected();
       pasteCopied();
     },
-    onFitSelection: () => undefined,
+    onFitSelection: () => fitSelection(),
     onShortcuts: () => session.setShortcutsOpen(!session.shortcutsOpen),
     onEscape: () => {
       if (session.menu || session.shortcutsOpen) {
@@ -788,8 +796,7 @@ export function OrgChart({
     const ids = rfNodes.filter((node) => node.selected).map((node) => ({ id: node.id }));
     const target = ids.length ? ids : picked?.kind === "node" ? [{ id: picked.id }] : [];
     if (!target.length) return;
-    const pane = shellRef.current?.querySelector(".react-flow");
-    void pane;
+    shellRef.current?.dispatchEvent(new CustomEvent("aid-fit-selection", { detail: target }));
   }, [rfNodes, picked]);
 
   return (
@@ -892,6 +899,7 @@ export function OrgChart({
                 flowCommand={flowCommand}
                 flowTick={flowTick}
                 interactive={interactive}
+                onInteractiveChange={onInteractiveChange}
                 picked={picked}
                 drawerOpen={drawerOpen}
                 shellRef={shellRef}
