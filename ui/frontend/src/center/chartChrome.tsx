@@ -19,7 +19,7 @@ export const SHARED_FLOW = {
   zoomOnPinch: true,
   zoomOnScroll: false,
   selectionOnDrag: true,
-  panOnDrag: [1, 2] as number[],
+  panOnDrag: [1] as number[],
   panActivationKeyCode: "Space",
   multiSelectionKeyCode: "Shift",
   nodesFocusable: true,
@@ -45,7 +45,7 @@ const SHORTCUTS = [
   ["Fit selection", "Shift+1"],
   ["Shortcuts", "?"],
   ["Clear / close", "Escape"],
-  ["Pan", "Space or middle/right drag"],
+  ["Pan", "Space or middle drag"],
   ["Add to selection", "Shift+click"],
 ];
 
@@ -313,16 +313,29 @@ export function ChartChrome({
               ) : null}
             </>
           ) : null}
-          {menu.kind === "edge" && menu.id && canEditEdges ? (
-            <button
-              type="button"
-              onClick={() => {
-                onDeleteEdge?.(menu.id as string);
-                onMenu(null);
-              }}
-            >
-              Delete line
-            </button>
+          {menu.kind === "edge" && menu.id ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  void flow.fitView({ padding: 0.2 });
+                  onMenu(null);
+                }}
+              >
+                Fit view
+              </button>
+              {canEditEdges ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDeleteEdge?.(menu.id as string);
+                    onMenu(null);
+                  }}
+                >
+                  Delete line
+                </button>
+              ) : null}
+            </>
           ) : null}
           {menu.kind === "pane" ? (
             <button
