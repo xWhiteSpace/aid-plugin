@@ -745,6 +745,7 @@ input[type="file"]::file-selector-button {
 }
 .team-agent .react-flow__handle {
   z-index: 2;
+  opacity: 0;
 }
 .id-card-motion {
   width: 100%;
@@ -1199,10 +1200,11 @@ input[type="file"]::file-selector-button {
 }
 .org-node .react-flow__handle,
 .team-node .react-flow__handle {
-  width: 8px;
-  height: 8px;
-  background: var(--ink);
-  border: 1px solid var(--bg-chart-node);
+  width: 10px;
+  height: 10px;
+  background: transparent;
+  border: 0;
+  opacity: 0;
 }
 .org-node .react-flow__handle-top,
 .team-node .react-flow__handle-top { top: 0; }
