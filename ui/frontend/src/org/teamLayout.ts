@@ -29,6 +29,148 @@ export type TeamDeptData = {
 
 export type TeamFlowNode = Node<TeamAgentData | TeamDeptData | { label: string }>;
 
+export function mergeSavedOrg(org: OrgNode[], engineers: Engineer[]): OrgNode[] {
+  const byEngineer = new Map(engineers.map((row) => [row.id, row]));
+  const seen = new Set<string>();
+  const nodes: OrgNode[] = org.map((node) => {
+    if (node.type === "role" && node.engineerId) {
+      seen.add(node.engineerId);
+      const eng = byEngineer.get(node.engineerId);
+      return {
+        ...node,
+        label: eng?.name || node.label,
+        kinds: eng?.kinds || node.kinds || [],
+      };
+    }
+    return { ...node };
+  });
+  const rootId = nodes.find((node) => node.id === "org-aid")?.id || nodes.find((node) => !node.parentId)?.id || "org-aid";
+  if (!nodes.some((node) => node.id === rootId)) {
+    nodes.unshift({ id: rootId, type: "role", label: "A.I.D", engineerId: "aid", parentId: null });
+  }
+  for (const row of engineers) {
+    if (seen.has(row.id) || row.id === "aid") continue;
+    nodes.push({
+      id: row.id === "aid" ? "org-aid" : `role-${row.id}`,
+      type: "role",
+      label: row.name,
+      engineerId: row.id,
+      parentId: rootId,
+      kinds: row.kinds || [],
+    });
+  }
+  return nodes;
+}
+
+export function teamRosterOrg(org: OrgNode[], engineers: Engineer[]): OrgNode[] {
+  const merged = mergeSavedOrg(org, engineers);
+  const visible = merged.filter((node) => node.type === "role" || node.type === "department");
+  const ids = new Set(visible.map((node) => node.id));
+  const rootId = visible.find((node) => node.id === "org-aid")?.id || visible.find((node) => !node.parentId)?.id || null;
+  return visible.map((node) => {
+    if (!node.parentId || ids.has(node.parentId)) return node;
+    return { ...node, parentId: rootId && rootId !== node.id ? rootId : null };
+  });
+}
+
+const CARD_W = 292;
+const CARD_H = 214;
+const CARD_GAP_X = 28;
+const CARD_GAP_Y = 36;
+const CARD_COLS = 3;
+
+function hasSavedPosition(node: OrgNode): boolean {
+  return typeof node.x === "number" && Number.isFinite(node.x) && typeof node.y === "number" && Number.isFinite(node.y);
+}
+
+export function rosterToFlow(
+  org: OrgNode[],
+  engineers: Engineer[],
+  remembered: ReadonlyMap<string, { x: number; y: number }> = new Map(),
+): { nodes: TeamFlowNode[]; edges: Edge[]; roster: OrgNode[] } {
+  const roster = teamRosterOrg(org, engineers);
+  const engineersById = new Map(engineers.map((row) => [row.id, row]));
+  const root = roster.find((node) => !node.parentId) || roster.find((node) => node.id === "org-aid");
+  const rest = roster.filter((node) => node.id !== root?.id);
+  const width = CARD_COLS * CARD_W + (CARD_COLS - 1) * CARD_GAP_X;
+  const nodes: TeamFlowNode[] = [];
+
+  const place = (node: OrgNode, fallback: { x: number; y: number }): { x: number; y: number } => {
+    const kept = remembered.get(node.id);
+    if (kept) return kept;
+    if (hasSavedPosition(node)) return { x: node.x as number, y: node.y as number };
+    return fallback;
+  };
+
+  if (root) {
+    nodes.push({
+      id: root.id,
+      type: root.engineerId ? "teamAgent" : "teamRoot",
+      position: place(root, { x: Math.max(0, (width - (root.engineerId ? CARD_W : ROOT_W)) / 2), y: 0 }),
+      data: root.engineerId
+        ? {
+            engineerId: root.engineerId,
+            name: engineersById.get(root.engineerId)?.name || root.label,
+            role: root.engineerId,
+            department: "A.I.D",
+            kinds: (engineersById.get(root.engineerId)?.kinds || root.kinds || []) as VKind[],
+            source: engineersById.get(root.engineerId)?.source || "plugin",
+            hired: engineersById.get(root.engineerId)?.source === "hired",
+          }
+        : { label: root.label || "A.I.D" },
+      style: root.engineerId ? { width: CARD_W, height: CARD_H } : { width: ROOT_W, height: ROOT_H },
+    });
+  }
+
+  rest.forEach((node, index) => {
+    const col = index % CARD_COLS;
+    const row = Math.floor(index / CARD_COLS);
+    const fallback = {
+      x: col * (CARD_W + CARD_GAP_X),
+      y: (root ? CARD_H + CARD_GAP_Y : 0) + row * (CARD_H + CARD_GAP_Y),
+    };
+    const eng = node.engineerId ? engineersById.get(node.engineerId) : undefined;
+    if (node.type === "department") {
+      nodes.push({
+        id: node.id,
+        type: "teamDept",
+        position: place(node, fallback),
+        data: { label: node.label },
+        style: { width: DEPT_W, height: DEPT_H },
+      });
+      return;
+    }
+    nodes.push({
+      id: node.id,
+      type: "teamAgent",
+      position: place(node, fallback),
+      data: {
+        engineerId: eng?.id || node.engineerId || "",
+        name: eng?.name || node.label,
+        role: eng?.id || node.engineerId || node.label,
+        department: roster.find((item) => item.id === node.parentId)?.label || "A.I.D",
+        kinds: (eng?.kinds || node.kinds || []) as VKind[],
+        source: eng?.source || "plugin",
+        hired: eng?.source === "hired",
+      },
+      style: { width: CARD_W, height: CARD_H },
+    });
+  });
+
+  const edges: Edge[] = roster.flatMap((node) => {
+    if (!node.parentId) return [];
+    return [{
+      id: `${node.parentId}-${node.id}`,
+      source: node.parentId,
+      target: node.id,
+      type: "smoothstep",
+      style: { stroke: "rgba(168, 206, 255, 0.62)", strokeWidth: 1 },
+    }];
+  });
+
+  return { nodes, edges, roster };
+}
+
 export function mergeTeamOrg(org: OrgNode[], engineers: Engineer[]): OrgNode[] {
   const byEngineer = new Map(engineers.map((row) => [row.id, row]));
   const seen = new Set<string>();

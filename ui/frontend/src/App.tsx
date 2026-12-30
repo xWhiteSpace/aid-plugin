@@ -253,9 +253,19 @@ export function App() {
 
   const persistOrg = useCallback(async (next: OrgNode[]) => {
     setSavingOrg(true);
+    setOrg(next);
     try {
       const saved = await api.saveOrg(owner, repo, next);
-      setOrg(saved.nodes);
+      const kept = new Map(next.map((node) => [node.id, node]));
+      setOrg(saved.nodes.map((node) => {
+        const local = kept.get(node.id);
+        if (!local) return node;
+        return {
+          ...node,
+          x: typeof node.x === "number" ? node.x : local.x,
+          y: typeof node.y === "number" ? node.y : local.y,
+        };
+      }));
     } catch (err) {
       const message = err instanceof Error ? err.message : "Could not save hierarchy";
       setError(message);

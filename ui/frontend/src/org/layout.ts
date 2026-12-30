@@ -21,7 +21,7 @@ export type FlowOrgData = {
   workState?: string;
 };
 
-export type FlowOrgNode = Node<FlowOrgData, "department" | "role" | "deliverable">;
+export type FlowOrgNode = Node<FlowOrgData, "department" | "role" | "deliverable" | "stage" | "artifact">;
 
 export function hasPosition(node: OrgNode): boolean {
   return typeof node.x === "number" && Number.isFinite(node.x) && typeof node.y === "number" && Number.isFinite(node.y);
@@ -45,8 +45,22 @@ export function inferDirection(orgNodes: OrgNode[]): RankDir | null {
 }
 
 function chartType(node: OrgNode): FlowOrgNode["type"] {
-  if (node.type === "department" || node.type === "role" || node.type === "deliverable") return node.type;
+  if (
+    node.type === "department" ||
+    node.type === "role" ||
+    node.type === "deliverable" ||
+    node.type === "stage" ||
+    node.type === "artifact"
+  ) {
+    return node.type;
+  }
   return "role";
+}
+
+function nodeSize(type: FlowOrgNode["type"] | OrgNode["type"]): { width: number; height: number } {
+  if (type === "department") return { width: WIDTH, height: DEPT_HEIGHT };
+  if (type === "role") return { width: WIDTH, height: HEIGHT };
+  return { width: WIDTH, height: HEIGHT };
 }
 
 function flowNode(node: OrgNode, direction: RankDir, descriptions?: Record<string, string>): FlowOrgNode {
@@ -104,16 +118,14 @@ export function layoutGraph(
   g.setDefaultEdgeLabel(() => ({}));
   g.setGraph({ rankdir: direction, nodesep: 28, ranksep: 72, marginx: 24, marginy: 24 });
   for (const node of nodes) {
-    g.setNode(node.id, {
-      width: WIDTH,
-      height: node.type === "department" ? DEPT_HEIGHT : HEIGHT,
-    });
+    const size = nodeSize(node.type);
+    g.setNode(node.id, size);
   }
   for (const edge of edges) g.setEdge(edge.source, edge.target);
   dagre.layout(g);
   const laid = nodes.map((node) => {
     const pos = g.node(node.id);
-    const height = node.type === "department" ? DEPT_HEIGHT : HEIGHT;
+    const height = nodeSize(node.type).height;
     return {
       ...node,
       sourcePosition: direction === "TB" ? Position.Bottom : Position.Right,
@@ -172,7 +184,12 @@ export function connectionError(nodes: OrgNode[], parentId: string, childId: str
     cursor = byId.get(cursor)?.parentId ?? null;
   }
   if (child.type === "deliverable" && parent.type !== "role") return "Connect a deliverable to a role.";
-  if (child.type === "role" && parent.type === "deliverable") return "Connect a role to a department or another role.";
+  if ((child.type === "stage" || child.type === "artifact") && parent.type !== "role") {
+    return "Connect a stage or artifact to a role.";
+  }
+  if (child.type === "role" && (parent.type === "deliverable" || parent.type === "stage" || parent.type === "artifact")) {
+    return "Connect a role to a department or another role.";
+  }
   if (child.type === "department" && parent.type !== "department") return "Connect a department to another department.";
   return null;
 }

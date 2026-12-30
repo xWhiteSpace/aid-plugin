@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boxesOverlap, mergeTeamOrg, nodeBox, teamToFlow } from "./teamLayout";
+import { boxesOverlap, mergeSavedOrg, mergeTeamOrg, nodeBox, rosterToFlow, teamRosterOrg, teamToFlow } from "./teamLayout";
 import type { Engineer, OrgNode } from "../types";
 
 const org: OrgNode[] = [
@@ -32,6 +32,31 @@ describe("mergeTeamOrg", () => {
     const merged = mergeTeamOrg(org, engineers);
     expect(merged.some((n) => n.engineerId === "heat")).toBe(true);
     expect(merged.some((n) => n.id === "dept-hired")).toBe(true);
+  });
+});
+
+describe("saved roster layout", () => {
+  it("keeps a dragged card after the roster is rebuilt", () => {
+    const saved: OrgNode[] = [
+      { id: "org-aid", type: "role", label: "A.I.D", engineerId: "aid", x: 40, y: 12 },
+      { id: "role-adept", type: "role", label: "Adept", parentId: "org-aid", engineerId: "adept", x: 210, y: 260 },
+    ];
+    const roster = teamRosterOrg(saved, engineers);
+    expect(roster.find((node) => node.id === "role-adept")).toMatchObject({ x: 210, y: 260 });
+    const dragged = new Map([["role-adept", { x: 320, y: 180 }]]);
+    const { nodes } = rosterToFlow(saved, engineers, dragged);
+    expect(nodes.find((node) => node.id === "role-adept")?.position).toEqual({ x: 320, y: 180 });
+    expect(nodes.find((node) => node.id === "org-aid")?.position).toEqual({ x: 40, y: 12 });
+  });
+
+  it("adds a missing hired engineer without moving saved cards", () => {
+    const saved: OrgNode[] = [
+      { id: "org-aid", type: "role", label: "A.I.D", engineerId: "aid", x: 8, y: 8 },
+      { id: "role-adept", type: "role", label: "Adept", parentId: "org-aid", engineerId: "adept", x: 24, y: 96 },
+    ];
+    const merged = mergeSavedOrg(saved, engineers);
+    expect(merged.find((node) => node.id === "role-adept")).toMatchObject({ x: 24, y: 96 });
+    expect(merged.some((node) => node.engineerId === "heat")).toBe(true);
   });
 });
 

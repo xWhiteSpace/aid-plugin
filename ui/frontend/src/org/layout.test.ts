@@ -28,6 +28,17 @@ describe("orgToFlow", () => {
     expect(child && parent && child.position.y).toBeGreaterThan(parent?.position.y ?? 0);
   });
 
+  it("keeps stage and artifact nodes on the saved chart", () => {
+    const org: OrgNode[] = [
+      { id: "org-aid", type: "role", label: "A.I.D", engineerId: "aid" },
+      { id: "stage-aid-sys-1", type: "stage", label: "SYS.1", parentId: "org-aid", engineerId: "aid" },
+      { id: "artifact-aid-plan", type: "artifact", label: "Plan", parentId: "org-aid", engineerId: "aid" },
+    ];
+    const { nodes, edges } = orgToFlow(org);
+    expect(nodes.map((node) => node.type).sort()).toEqual(["artifact", "role", "stage"]);
+    expect(edges).toHaveLength(2);
+  });
+
   it("lays a child to the right in left-to-right view", () => {
     const org: OrgNode[] = [
       { id: "org", type: "department", label: "A.I.D" },

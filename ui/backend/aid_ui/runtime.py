@@ -90,10 +90,22 @@ def stub_reply(message: str, mode: str, refs: list[dict[str, Any]], engineer: di
     )
 
 
+def default_chat_model() -> str:
+    override = (os.environ.get("AID_CHAT_MODEL") or "").strip()
+    if override:
+        return override
+    payload = cursor_models_payload()
+    for row in payload.get("models") or []:
+        model_id = str(row.get("id") or "").strip()
+        if model_id:
+            return model_id
+    return "composer-2.5"
+
+
 def resolve_chat_model(model: str | None, engineer: dict[str, Any]) -> str | None:
     chosen = (model or str(engineer.get("model") or "")).strip()
     if not chosen or chosen in ("default", "inherit-parent"):
-        return None
+        return default_chat_model()
     return chosen
 
 
