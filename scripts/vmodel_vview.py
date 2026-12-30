@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """Build an offline V-model debug view from a .vmodel/ SSOT tree.
 
-Usage: python3 vmodel_vview.py .vmodel [--code <dir>] [--out path]
+Usage: python3 vmodel_vview.py .vmodel [--code <dir>] [--out path] [--serve] [--port N]
 Default out: .vmodel/docs/v-view.html
+
+--serve writes the page, then keeps a local server in this terminal and prints
+http://127.0.0.1:<port>/v-view.html. Paste that URL into Safari. Leave the
+terminal running. The page is still one file; the server is only how you open it.
 """
+import functools
 import json
 import os
 import sys
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vmodel_common import load  # noqa: E402
@@ -140,10 +146,41 @@ def write_vview(root, code_dir=None, out=None):
     }
 
 
+class _QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        return
+
+
+def serve_page(path, port=8765):
+    """Bind 127.0.0.1 and serve the directory that holds path. Returns (httpd, url)."""
+    directory = os.path.dirname(os.path.abspath(path))
+    name = os.path.basename(path)
+    handler = functools.partial(_QuietHandler, directory=directory)
+    if port == 0:
+        candidates = [0]
+    else:
+        candidates = [port + i for i in range(20)]
+    httpd = None
+    last_err = None
+    for candidate in candidates:
+        try:
+            httpd = ThreadingHTTPServer(("127.0.0.1", candidate), handler)
+            break
+        except OSError as err:
+            last_err = err
+    if httpd is None:
+        raise SystemExit("could not bind 127.0.0.1: %s" % last_err)
+    host, bound = httpd.server_address
+    url = "http://%s:%s/%s" % (host, bound, name)
+    return httpd, url
+
+
 def parse_args(argv):
     root = None
     code_dir = None
     out = None
+    serve = False
+    port = 8765
     i = 1
     while i < len(argv):
         a = argv[i]
@@ -159,22 +196,49 @@ def parse_args(argv):
                 print("error: --out needs a path", file=sys.stderr)
                 sys.exit(2)
             out = argv[i]
+        elif a == "--serve":
+            serve = True
+        elif a == "--port":
+            i += 1
+            if i >= len(argv):
+                print("error: --port needs a number", file=sys.stderr)
+                sys.exit(2)
+            try:
+                port = int(argv[i])
+            except ValueError:
+                print("error: --port needs a number", file=sys.stderr)
+                sys.exit(2)
+            if port < 0 or port > 65535:
+                print("error: --port out of range", file=sys.stderr)
+                sys.exit(2)
         elif a.startswith("-"):
             print("unknown option: %s" % a, file=sys.stderr)
             sys.exit(2)
         else:
             root = a
         i += 1
-    return root, code_dir, out
+    return root, code_dir, out, serve, port
 
 
 def main():
-    root, code_dir, out = parse_args(sys.argv)
+    root, code_dir, out, serve, port = parse_args(sys.argv)
     if not root:
         print(__doc__)
         return 2
     path, summary = write_vview(root, code_dir, out)
-    print(json.dumps({"v_view": path, **summary}, indent=2))
+    info = {"v_view": path, **summary}
+    if serve:
+        httpd, url = serve_page(path, port)
+        info["serve"] = url
+        print(json.dumps(info, indent=2), flush=True)
+        print("Paste into Safari: %s" % url, flush=True)
+        print("Leave this terminal running.", flush=True)
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            httpd.server_close()
+            return 0
+    print(json.dumps(info, indent=2))
     return 0
 
 

@@ -10,7 +10,7 @@ ssot-gate owns this file. Adept never writes it. The page is a **plan view**, no
 
 ## When
 - Every publish (after lint), as ssot-gate.
-- `/v-view` (rebuild then open).
+- `/v-view` (rebuild, then serve for Safari with `--serve`).
 - `/docs` (same generator).
 
 ## Build
