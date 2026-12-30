@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Ribbon } from "./layout/Ribbon";
 import { api } from "./api";
 import { LeaderSettings } from "./settings/LeaderSettings";
-import { leaderSettingsView, type LeaderSettingsView } from "./settings/leaderSettings";
+import { leaderSettingsView, type LeaderSettingsView } from "./settings/leaderSettingsView";
 import { ISSUE_REFRESH_MS, sameIssuePayload } from "./org/chartRefresh";
 import type {
   ChatMode,

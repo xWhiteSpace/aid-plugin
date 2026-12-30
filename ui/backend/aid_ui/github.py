@@ -468,24 +468,26 @@ class GitHubClient:
     def issue_comments(self, owner: str, repo: str, number: int) -> list[dict[str, Any]]:
         if not self.live:
             return []
-        with _client(self.token) as client:
-            res = client.get(
-                "/repos/%s/%s/issues/%s/comments" % (owner, repo, number),
-                params={"per_page": 50},
-            )
-            if res.status_code == 404:
-                return []
-            res.raise_for_status()
-            rows = []
-            for item in res.json():
-                user = item.get("user") or {}
-                rows.append({
-                    "id": item.get("id"),
-                    "author": user.get("login") or "",
-                    "body": item.get("body") or "",
-                    "createdAt": item.get("created_at") or "",
-                })
-            return rows
+        try:
+            with _client(self.token) as client:
+                res = client.get(
+                    "/repos/%s/%s/issues/%s/comments" % (owner, repo, number),
+                    params={"per_page": 50},
+                )
+                if res.status_code >= 400:
+                    return []
+                rows = []
+                for item in res.json():
+                    user = item.get("user") or {}
+                    rows.append({
+                        "id": item.get("id"),
+                        "author": user.get("login") or "",
+                        "body": item.get("body") or "",
+                        "createdAt": item.get("created_at") or "",
+                    })
+                return rows
+        except (httpx.HTTPError, ValueError, TypeError, OSError):
+            return []
 
     def _graphql(self, client: httpx.Client, query: str, variables: dict[str, Any]) -> dict[str, Any]:
         res = client.post("/graphql", json={"query": query, "variables": variables})
@@ -695,17 +697,20 @@ class GitHubClient:
     def load_hierarchy_issue(self, owner: str, repo: str) -> dict[str, Any] | None:
         if not self.live:
             return None
-        issues = self.issues(owner, repo)
-        for issue in issues:
-            if issue.get("title") == HIERARCHY_TITLE or HIERARCHY_MARKER in (issue.get("body") or ""):
-                body = issue.get("body") or ""
-                match = re.search(r"```json\n(.*)\n```", body, re.S)
-                if not match:
-                    return None
-                data = validate_org(json.loads(match.group(1)))
-                data["source"] = "github"
-                data["issueNumber"] = issue.get("number")
-                return data
+        try:
+            issues = self.issues(owner, repo)
+            for issue in issues:
+                if issue.get("title") == HIERARCHY_TITLE or HIERARCHY_MARKER in (issue.get("body") or ""):
+                    body = issue.get("body") or ""
+                    match = re.search(r"```json\n(.*)\n```", body, re.S)
+                    if not match:
+                        return None
+                    data = validate_org(json.loads(match.group(1)))
+                    data["source"] = "github"
+                    data["issueNumber"] = issue.get("number")
+                    return data
+        except (httpx.HTTPError, ValueError, TypeError, OSError, json.JSONDecodeError):
+            return None
         return None
 
     def save_hierarchy_issue(self, owner: str, repo: str, org: dict[str, Any]) -> dict[str, Any]:

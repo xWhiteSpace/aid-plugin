@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { HierarchyPayload, LeaderProfile, OrgEdge, OrgNode } from "../types";
-import type { LeaderSettingsView } from "./leaderSettings";
+import type { LeaderSettingsView } from "./leaderSettingsView";
 
 type Props = {
   open: boolean;

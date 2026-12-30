@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RIBBON_TABS, commandsOnTab } from "../layout/ribbonModel";
-import { leaderSettingsView, opensLeaderSettings } from "./leaderSettings";
+import { leaderSettingsView, opensLeaderSettings } from "./leaderSettingsView";
 
 describe("AI Team Manager leader settings", () => {
   it("opens leader profiles, hierarchy, and typed edges from the ribbon", () => {

@@ -290,7 +290,10 @@ def create_base_app() -> FastAPI:
         cached = load_org_cache()
         if cached:
             return {"live": client.live, **cached}
-        remote = client.load_hierarchy_issue(o, r) if client.live else None
+        try:
+            remote = client.load_hierarchy_issue(o, r) if client.live else None
+        except Exception:
+            remote = None
         data = resolve_org(remote)
         return {"live": client.live, **data}
 
