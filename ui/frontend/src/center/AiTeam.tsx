@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   Background,
   ConnectionMode,
@@ -11,6 +11,7 @@ import {
   useNodesState,
   useReactFlow,
   type Edge,
+  type EdgeMouseHandler,
   type NodeChange,
   type NodeMouseHandler,
   type NodeTypes,
@@ -24,8 +25,10 @@ import { liveWorkFromIssues, workForAgent, type LiveWork } from "../org/stages";
 import { rosterToFlow, teamRosterOrg, type TeamAgentData, type TeamDeptData, type TeamFlowNode } from "../org/teamLayout";
 import type { Engineer, Issue, OrgNode } from "../types";
 import { ChartActionsProvider, NodeTag, type FlowCommand } from "./chartActions";
+import { centerSelection, type ChartFlow } from "./chartViewport";
 import { floatingEdgeTypes } from "./floatingEdge";
 import { NodePorts } from "./nodePorts";
+import { PropertyDrawer } from "./PropertyDrawer";
 
 function workLine(work: LiveWork[]): string {
   const first = work[0];
@@ -184,22 +187,35 @@ function ChartCanvas({
   onNodesChange,
   onNodeDragStop,
   onNodeClick,
+  onEdgeClick,
+  onPaneClick,
   fitGeneration,
   flowCommand,
   flowTick,
   interactive,
+  picked,
+  drawerOpen,
+  shellRef,
 }: {
   rfNodes: TeamFlowNode[];
   rfEdges: Edge[];
   onNodesChange: (changes: NodeChange<TeamFlowNode>[]) => void;
   onNodeDragStop: () => void;
   onNodeClick: NodeMouseHandler;
+  onEdgeClick: EdgeMouseHandler;
+  onPaneClick: () => void;
   fitGeneration: number;
   flowCommand?: FlowCommand | null;
   flowTick?: number;
   interactive: boolean;
+  picked: { kind: "node" | "edge"; id: string } | null;
+  drawerOpen: boolean;
+  shellRef: RefObject<HTMLDivElement | null>;
 }) {
-  const { fitView, zoomIn, zoomOut } = useReactFlow();
+  const flow = useReactFlow();
+  const { fitView, zoomIn, zoomOut } = flow;
+  const flowRef = useRef(flow);
+  flowRef.current = flow;
 
   useEffect(() => {
     if (!rfNodes.length) return;
@@ -216,6 +232,20 @@ function ChartCanvas({
     if (flowCommand === "fitView") void fitView({ padding: 0.2 });
   }, [flowTick, flowCommand, zoomIn, zoomOut, fitView]);
 
+  useEffect(() => {
+    if (!picked || !drawerOpen) return;
+    let inner = 0;
+    const outer = window.requestAnimationFrame(() => {
+      inner = window.requestAnimationFrame(() => {
+        centerSelection(flowRef.current as ChartFlow, shellRef.current, picked);
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(outer);
+      window.cancelAnimationFrame(inner);
+    };
+  }, [picked, drawerOpen, shellRef]);
+
   return (
     <ReactFlow
       nodes={rfNodes}
@@ -227,6 +257,8 @@ function ChartCanvas({
       onNodesChange={onNodesChange}
       onNodeDragStop={onNodeDragStop}
       onNodeClick={onNodeClick}
+      onEdgeClick={onEdgeClick}
+      onPaneClick={onPaneClick}
       minZoom={0.25}
       maxZoom={1.6}
       nodesDraggable={interactive}
@@ -263,7 +295,8 @@ export function AiTeam({
   const [notice, setNotice] = useState<string | null>(null);
   const [fitGeneration, setFitGeneration] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [picked, setPicked] = useState<{ kind: "node" | "edge"; id: string } | null>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
   const [rfNodes, setRfNodes] = useNodesState<TeamFlowNode>([]);
   const [rfEdges, setRfEdges] = useEdgesState<Edge>([]);
   const positions = useRef(new Map<string, { x: number; y: number }>());
@@ -307,7 +340,7 @@ export function AiTeam({
       return decorateNodes(next, engineersRef.current, issuesRef.current, selectedId);
     });
     setRfEdges(flow.edges);
-  }, [structureKey, setRfNodes, setRfEdges]);
+  }, [structureKey, selectedId, setRfNodes, setRfEdges]);
 
   useEffect(() => {
     setRfNodes((current) =>
@@ -370,14 +403,20 @@ export function AiTeam({
   }
 
   const onNodeClick: NodeMouseHandler = (_event, node) => {
-    setPickedId(node.id);
+    setPicked({ kind: "node", id: node.id });
     setDrawerOpen(true);
     const engineerId = (node.data as TeamAgentData).engineerId;
     if (engineerId) onSelect(engineerId);
   };
 
+  const onEdgeClick: EdgeMouseHandler = (_event, edge) => {
+    setPicked({ kind: "edge", id: edge.id });
+    setDrawerOpen(true);
+  };
+
   const selectedEngineer = engineers.find((row) => row.id === selectedId) || null;
-  const selectedNode = rfNodes.find((node) => node.id === pickedId);
+  const selectedNode = rfNodes.find((node) => node.id === picked?.id);
+  const selectedEdge = rfEdges.find((edge) => edge.id === picked?.id);
 
   if (!engineers.length) {
     return (
@@ -406,7 +445,7 @@ export function AiTeam({
             </span>
           ) : null}
         </div>
-        <div className="chart">
+        <div className="chart chart-shell" ref={shellRef}>
           <ReactFlowProvider>
             <ChartCanvas
               rfNodes={rfNodes}
@@ -414,36 +453,55 @@ export function AiTeam({
               onNodesChange={onNodesChange}
               onNodeDragStop={queueSave}
               onNodeClick={onNodeClick}
+              onEdgeClick={onEdgeClick}
+              onPaneClick={() => {
+                setPicked(null);
+                setDrawerOpen(false);
+              }}
               fitGeneration={fitGeneration}
               flowCommand={flowCommand}
               flowTick={flowTick}
               interactive={interactive}
+              picked={picked}
+              drawerOpen={drawerOpen}
+              shellRef={shellRef}
             />
           </ReactFlowProvider>
-        </div>
-        {drawerOpen && selectedNode ? (
-          <aside className="prop-drawer" aria-label="Properties">
-            <div className="prop-drawer-head">
-              <h2>Properties</h2>
-              <button type="button" className="icon-btn" aria-label="Hide properties" onClick={() => setDrawerOpen(false)}>
-                {icons.hide}
-              </button>
-            </div>
-            {selectedNode.type === "teamAgent" ? (
+          <PropertyDrawer
+            open={Boolean(drawerOpen && ((picked?.kind === "node" && selectedNode) || (picked?.kind === "edge" && selectedEdge)))}
+            onClose={() => setDrawerOpen(false)}
+          >
+            {picked?.kind === "edge" && selectedEdge ? (
+              <p>
+                {selectedEdge.source} → {selectedEdge.target}
+              </p>
+            ) : selectedNode?.type === "teamAgent" ? (
               <div className="id-card-full">
-                <p className="team-agent-name">{(selectedNode.data as AgentCardData).name}</p>
-                <p>{(selectedNode.data as AgentCardData).duty || "No description"}</p>
-                <p>Source {(selectedNode.data as AgentCardData).source === "hired" ? "Hired" : "Plugin"}</p>
+                <div className="id-card-head">
+                  <AgentPortrait data={selectedNode.data as AgentCardData} />
+                  <div className="id-card-who">
+                    <p className="team-agent-name">{(selectedNode.data as AgentCardData).name}</p>
+                    <p className="id-card-id">ID {(selectedNode.data as AgentCardData).idNumber}</p>
+                    <p className="id-card-class">{(selectedNode.data as AgentCardData).nodeClass}</p>
+                  </div>
+                </div>
+                <p>Created by {(selectedNode.data as AgentCardData).createdBy}</p>
                 <p>Last updated {formatStamp((selectedNode.data as AgentCardData).updatedAt)}</p>
+                <p>{(selectedNode.data as AgentCardData).duty || "No description"}</p>
+                <p>Kind {(selectedNode.data as AgentCardData).kinds.join(" · ") || "No V-model kinds"}</p>
+                <p>Source {(selectedNode.data as AgentCardData).source === "hired" ? "Hired" : "Plugin"}</p>
+                <p>Model {(selectedNode.data as AgentCardData).model}</p>
+                <p>Skills {(selectedNode.data as AgentCardData).skills.join(" · ") || "No skills"}</p>
+                <p>Tools {(selectedNode.data as AgentCardData).tools.join(" · ") || "No confirmed tools"}</p>
                 <button type="button" className="secondary" onClick={() => onEdit((selectedNode.data as AgentCardData).engineerId)}>
                   Edit engineer
                 </button>
               </div>
             ) : (
-              <p>{(selectedNode.data as { label?: string }).label || selectedEngineer?.name || "A.I.D"}</p>
+              <p>{(selectedNode?.data as { label?: string } | undefined)?.label || selectedEngineer?.name || "A.I.D"}</p>
             )}
-          </aside>
-        ) : null}
+          </PropertyDrawer>
+        </div>
       </div>
     </ChartActionsProvider>
   );

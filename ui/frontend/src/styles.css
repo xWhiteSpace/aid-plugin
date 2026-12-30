@@ -1708,12 +1708,20 @@ fieldset.field input[type="checkbox"] {
   border: 1px solid var(--chart-line);
 }
 .chart-shell:has(.prop-drawer) .react-flow__minimap,
+.chart:has(.prop-drawer) .react-flow__minimap,
 .team-host:has(.side-drawer) .react-flow__minimap {
   right: 328px;
 }
 .chart-shell:has(.prop-drawer) .chart-pov,
+.chart:has(.prop-drawer) .chart-pov,
 .team-host:has(.side-drawer) .chart-pov {
   right: 556px;
+}
+.chart > .prop-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
 }
 .react-flow__minimap {
   border: 1px solid var(--chart-line);

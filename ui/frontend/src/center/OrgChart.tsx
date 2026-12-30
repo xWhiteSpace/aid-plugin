@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   Background,
   ConnectionMode,
@@ -16,6 +16,7 @@ import {
   type Edge,
   type EdgeChange,
   type NodeChange,
+  type EdgeMouseHandler,
   type NodeMouseHandler,
   type NodeTypes,
   type OnReconnect,
@@ -44,6 +45,8 @@ import {
 import { mergeSavedOrg } from "../org/teamLayout";
 import type { Engineer, Issue, OrgNode } from "../types";
 import { ChartActionsProvider, NodeTag, type FlowCommand } from "./chartActions";
+import { centerSelection, type ChartFlow } from "./chartViewport";
+import { PropertyDrawer } from "./PropertyDrawer";
 
 function DeptNode({ data, selected }: { data: FlowOrgData; selected?: boolean }) {
   return (
@@ -145,10 +148,15 @@ function ChartCanvas({
   isValidConnection,
   onNodeDragStop,
   onNodeClick,
+  onEdgeClick,
+  onPaneClick,
   fitGeneration,
   flowCommand,
   flowTick,
   interactive,
+  picked,
+  drawerOpen,
+  shellRef,
 }: {
   rfNodes: FlowOrgNode[];
   rfEdges: Edge[];
@@ -159,12 +167,20 @@ function ChartCanvas({
   isValidConnection: (connection: Connection | Edge) => boolean;
   onNodeDragStop: () => void;
   onNodeClick: NodeMouseHandler;
+  onEdgeClick: EdgeMouseHandler;
+  onPaneClick: () => void;
   fitGeneration: number;
   flowCommand?: FlowCommand | null;
   flowTick?: number;
   interactive: boolean;
+  picked: { kind: "node" | "edge"; id: string } | null;
+  drawerOpen: boolean;
+  shellRef: RefObject<HTMLDivElement | null>;
 }) {
-  const { fitView, zoomIn, zoomOut } = useReactFlow();
+  const flow = useReactFlow();
+  const { fitView, zoomIn, zoomOut } = flow;
+  const flowRef = useRef(flow);
+  flowRef.current = flow;
 
   useEffect(() => {
     if (!rfNodes.length) return;
@@ -181,6 +197,20 @@ function ChartCanvas({
     if (flowCommand === "fitView") void fitView({ padding: 0.2 });
   }, [flowTick, flowCommand, zoomIn, zoomOut, fitView]);
 
+  useEffect(() => {
+    if (!picked || !drawerOpen) return;
+    let inner = 0;
+    const outer = window.requestAnimationFrame(() => {
+      inner = window.requestAnimationFrame(() => {
+        centerSelection(flowRef.current as ChartFlow, shellRef.current, picked);
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(outer);
+      window.cancelAnimationFrame(inner);
+    };
+  }, [picked, drawerOpen, shellRef]);
+
   return (
     <ReactFlow
       nodes={rfNodes}
@@ -195,6 +225,8 @@ function ChartCanvas({
       onReconnect={onReconnect}
       onNodeDragStop={onNodeDragStop}
       onNodeClick={onNodeClick}
+      onEdgeClick={onEdgeClick}
+      onPaneClick={onPaneClick}
       isValidConnection={isValidConnection}
       minZoom={0.25}
       maxZoom={1.6}
@@ -237,6 +269,9 @@ export function OrgChart({
   const [notice, setNotice] = useState<string | null>(null);
   const [fitGeneration, setFitGeneration] = useState(0);
   const [restoreTick, setRestoreTick] = useState(0);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [picked, setPicked] = useState<{ kind: "node" | "edge"; id: string } | null>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
   const [rfNodes, setRfNodes] = useNodesState<FlowOrgNode>([]);
   const [rfEdges, setRfEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const positions = useRef(new Map<string, { x: number; y: number }>());
@@ -368,9 +403,19 @@ export function OrgChart({
   }
 
   const onNodeClick: NodeMouseHandler = (_event, node) => {
+    setPicked({ kind: "node", id: node.id });
+    setDrawerOpen(true);
     const engineerId = (node.data as FlowOrgData).engineerId;
     onSelect(engineerId || node.id);
   };
+
+  const onEdgeClick: EdgeMouseHandler = (_event, edge) => {
+    setPicked({ kind: "edge", id: edge.id });
+    setDrawerOpen(true);
+  };
+
+  const selectedNode = rfNodes.find((node) => node.id === picked?.id);
+  const selectedEdge = rfEdges.find((edge) => edge.id === picked?.id);
 
   function rememberConnection(parentId: string, childId: string) {
     const reason = connectionError(draftRef.current, parentId, childId);
@@ -459,7 +504,7 @@ export function OrgChart({
           ) : null}
           {!liveNodes.length ? <span className="chart-hint">Hire an engineer or load GitHub issues to fill the chart.</span> : null}
         </div>
-        <div className="chart">
+        <div className="chart chart-shell" ref={shellRef}>
           <ReactFlowProvider>
             <ChartCanvas
               rfNodes={rfNodes}
@@ -471,12 +516,41 @@ export function OrgChart({
               isValidConnection={isValidConnection}
               onNodeDragStop={queueSave}
               onNodeClick={onNodeClick}
+              onEdgeClick={onEdgeClick}
+              onPaneClick={() => {
+                setPicked(null);
+                setDrawerOpen(false);
+              }}
               fitGeneration={fitGeneration}
               flowCommand={flowCommand}
               flowTick={flowTick}
               interactive={interactive}
+              picked={picked}
+              drawerOpen={drawerOpen}
+              shellRef={shellRef}
             />
           </ReactFlowProvider>
+          <PropertyDrawer
+            open={Boolean(drawerOpen && ((picked?.kind === "node" && selectedNode) || (picked?.kind === "edge" && selectedEdge)))}
+            onClose={() => setDrawerOpen(false)}
+          >
+            {picked?.kind === "node" && selectedNode ? (
+              <>
+                <p className="team-agent-name">{selectedNode.data.label}</p>
+                <p>{selectedNode.data.orgType}</p>
+                {selectedNode.data.description ? <p>{selectedNode.data.description}</p> : null}
+                {selectedNode.data.engineerId ? <p>Engineer {selectedNode.data.engineerId}</p> : null}
+                {selectedNode.data.kind ? <p>Kind {selectedNode.data.kind}</p> : null}
+                {selectedNode.data.issueNumber ? <p>Issue #{selectedNode.data.issueNumber}</p> : null}
+                {selectedNode.data.workBadge ? <p>{selectedNode.data.workBadge}</p> : <p>Idle</p>}
+              </>
+            ) : null}
+            {picked?.kind === "edge" && selectedEdge ? (
+              <p>
+                {selectedEdge.source} → {selectedEdge.target}
+              </p>
+            ) : null}
+          </PropertyDrawer>
         </div>
         {onAttach ? (
           <div className="composer-row chart-attach">
