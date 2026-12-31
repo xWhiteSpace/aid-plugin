@@ -400,9 +400,10 @@ function ChartCanvas({
   const restored = useRef(false);
   const savedViewportRef = useRef(savedViewport);
   savedViewportRef.current = savedViewport;
+  const teamNodeCount = rfNodes.filter((node) => !isRunNodeId(node.id)).length;
 
   useEffect(() => {
-    if (!rfNodes.length) return;
+    if (!teamNodeCount) return;
     if (!restored.current) {
       restored.current = true;
       if (savedViewportRef.current) {
@@ -414,7 +415,7 @@ function ChartCanvas({
       void fitView({ padding: 0.18 });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [fitGeneration, fitView, rfNodes.length, setViewport]);
+  }, [fitGeneration, fitView, teamNodeCount, setViewport]);
 
   useEffect(() => {
     if (!flowTick || !flowCommand) return;
@@ -752,7 +753,8 @@ export function AiTeam({
     if (!chatWork?.running || !chatWork.nodes.length) return [];
     const chartId = memberNodeId(rfNodes, chatWork.engineerId);
     if (!chartId) return [];
-    return [chartId, ...chatWork.nodes.map((node) => node.id)];
+    const present = new Set(rfNodes.map((node) => node.id));
+    return [chartId, ...chatWork.nodes.map((node) => node.id)].filter((id) => present.has(id));
   }, [chatWork, rfNodes]);
 
   function clearSelection() {
