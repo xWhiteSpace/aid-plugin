@@ -9,7 +9,8 @@ from aid_ui.catalog import list_engineers
 from aid_ui.paths import aid_home, org_cache_path
 from aid_ui.profiles import LEADER_IDS, list_profiles
 
-EDGE_RELATIONSHIPS = ("reports-to", "owns-stage", "produces")
+EDGE_RELATIONSHIPS = ("reports-to", "owns-stage", "produces", "collaborates")
+TREE_RELATIONSHIPS = ("reports-to", "owns-stage", "produces")
 NODE_TYPES = ("department", "role", "deliverable", "stage", "artifact")
 SLUG_RE = re.compile(r"[^a-z0-9]+")
 
@@ -226,10 +227,64 @@ def load_org_cache() -> dict[str, Any] | None:
     return validate_org(json.loads(path.read_text(encoding="utf-8")))
 
 
+def _collaborates_edges(raw_edges: Any, node_ids: set[str]) -> list[dict[str, str]]:
+    extras = []
+    seen = set()
+    if not isinstance(raw_edges, list):
+        return extras
+    for raw in raw_edges:
+        if not isinstance(raw, dict) or raw.get("relationship") != "collaborates":
+            continue
+        try:
+            edge = _clean_edge(raw, node_ids)
+        except ValueError:
+            continue
+        if edge["id"] in seen:
+            continue
+        seen.add(edge["id"])
+        extras.append(edge)
+    return extras
+
+
+def _cached_org_payload() -> dict[str, Any] | None:
+    path = org_cache_path()
+    if not path.is_file():
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def _edges_are_collaborates_only(raw_edges: Any) -> bool:
+    if not isinstance(raw_edges, list) or not raw_edges:
+        return False
+    return all(isinstance(edge, dict) and edge.get("relationship") == "collaborates" for edge in raw_edges)
+
+
 def save_org_cache(data: dict[str, Any], stamp: bool = True) -> dict[str, Any]:
     from datetime import datetime, timezone
 
-    clean = validate_org(data)
+    incoming = dict(data)
+    raw_edges = incoming.get("edges")
+    extras_source = None
+    if raw_edges is None:
+        cached = _cached_org_payload()
+        extras_source = None if cached is None else cached.get("edges")
+        incoming["edges"] = None
+    elif _edges_are_collaborates_only(raw_edges):
+        extras_source = raw_edges
+        incoming["edges"] = None
+    clean = validate_org(incoming)
+    if extras_source is not None:
+        node_ids = {node["id"] for node in clean["nodes"]}
+        seen = {edge["id"] for edge in clean["edges"]}
+        for edge in _collaborates_edges(extras_source, node_ids):
+            if edge["id"] in seen:
+                continue
+            clean["edges"].append(edge)
+            seen.add(edge["id"])
     if stamp:
         clean["savedAt"] = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
         clean["source"] = data.get("source") or clean.get("source") or "local"

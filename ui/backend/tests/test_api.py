@@ -230,7 +230,26 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(chat.json()["content"], "Hello from Cursor")
         options = prompt.call_args.args[1]
         self.assertEqual(options.model, "composer-2.5")
-        self.assertEqual(list(options.tools), [])
+        self.assertEqual(list(options.tools), ["Read", "Grep", "Glob", "LS", "Write", "StrReplace"])
+        self.assertEqual(options.mode, "agent")
+        self.assertIn("React Flow charts", prompt.call_args.args[0])
+        self.assertIn("Do not run SYS.1 five-question intake", prompt.call_args.args[0])
+
+    def test_plan_chat_uses_read_tools_and_does_not_write_graphs(self):
+        os.environ["CURSOR_API_KEY"] = "test-key"
+        result = type("Run", (), {"result": "1. Read the chart files.", "status": "finished", "error_message": None})()
+        with patch("cursor_sdk.Agent.prompt", return_value=result) as prompt:
+            chat = self.client.post("/api/chat", json={
+                "message": "connect Adept and Functional Specs",
+                "mode": "plan",
+                "agentId": "aid",
+            })
+        self.assertEqual(chat.status_code, 200)
+        options = prompt.call_args.args[1]
+        self.assertEqual(list(options.tools), ["Read", "Grep", "Glob", "LS"])
+        self.assertEqual(options.mode, "plan")
+        self.assertFalse(chat.json()["workspace"]["wrote"])
+        self.assertEqual(chat.json()["workspace"]["graphs"]["digital-twin"]["nodes"], [])
 
     def test_default_model_omits_cursor_model(self):
         os.environ["CURSOR_API_KEY"] = "test-key"

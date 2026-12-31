@@ -110,6 +110,26 @@ function edgeFor(node: OrgNode): Edge | null {
   return hierarchyEdge(node.parentId, node);
 }
 
+export function collaboratesFlowEdges(
+  orgEdges: { id: string; source: string; target: string; relationship: string }[] | undefined,
+  nodeIds: ReadonlySet<string>,
+): Edge[] {
+  return (orgEdges || []).flatMap((edge) => {
+    if (edge.relationship !== "collaborates") return [];
+    if (!nodeIds.has(edge.source) || !nodeIds.has(edge.target)) return [];
+    return [{
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      type: "floating",
+      reconnectable: true,
+      label: "collaborates",
+      data: { relationship: "collaborates" },
+      style: { stroke: "rgba(168, 206, 255, 0.62)", strokeWidth: 1 },
+    }];
+  });
+}
+
 export function orgToFlow(
   orgNodes: OrgNode[],
   direction: RankDir = "TB",

@@ -311,12 +311,29 @@ def _graph_from_reply(view: str, reply: str | None) -> dict[str, Any] | None:
         return None
 
 
+GRAPH_WRITE_RE = re.compile(r"\b(conceptual|prototype|digital[\s-]?twin|harness)\b", re.I)
+
+
+def should_write_development_graph(message: str) -> bool:
+    return bool(GRAPH_WRITE_RE.search(message or ""))
+
+
+def current_workspace_payload(view: str) -> dict[str, Any]:
+    graphs = {item: load_graph(item) for item in VIEW_IDS}
+    return {"view": view, "graph": graphs[view], "graphs": graphs, "wrote": False}
+
+
 def apply_chat_graph(
     message: str,
     requested_view: str | None = None,
     reply: str | None = None,
+    mode: str = "chat",
 ) -> dict[str, Any]:
     view = detect_view(message, requested_view)
+    if mode == "plan" or not should_write_development_graph(message):
+        parsed = None if mode == "plan" else _graph_from_reply(view, reply)
+        if not parsed or not parsed["nodes"]:
+            return current_workspace_payload(view)
     existing = load_graph(view)
     parsed = _graph_from_reply(view, reply)
     if parsed and parsed["nodes"]:
@@ -338,4 +355,4 @@ def apply_chat_graph(
     else:
         graph = graph_from_chat(view, message, existing)
     saved = save_graph(view, graph)
-    return {"view": view, "graph": saved, "graphs": {item: load_graph(item) for item in VIEW_IDS}}
+    return {"view": view, "graph": saved, "graphs": {item: load_graph(item) for item in VIEW_IDS}, "wrote": True}

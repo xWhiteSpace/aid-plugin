@@ -31,6 +31,7 @@ import {
   inferDirection,
   layoutGraph,
   mergePositions,
+  collaboratesFlowEdges,
   orgToFlow,
   stampPositions,
   type FlowOrgData,
@@ -46,7 +47,7 @@ import {
   positionsFromNodes,
 } from "../org/chartRefresh";
 import { mergeSavedOrg } from "../org/teamLayout";
-import type { Engineer, Issue, OrgNode } from "../types";
+import type { Engineer, Issue, OrgEdge, OrgNode } from "../types";
 import { ChartActionsProvider, NodeTag, type FlowCommand } from "./chartActions";
 import { centerSelection, type ChartFlow } from "./chartViewport";
 import { PropertyDrawer } from "./PropertyDrawer";
@@ -144,6 +145,7 @@ type Snapshot = {
 
 type Props = {
   nodes: OrgNode[];
+  orgEdges?: OrgEdge[];
   engineers?: Engineer[];
   issues: Issue[];
   selectedId?: string | null;
@@ -327,6 +329,7 @@ function ChartCanvas({
 
 export function OrgChart({
   nodes,
+  orgEdges = [],
   engineers = [],
   issues,
   selectedId,
@@ -379,8 +382,11 @@ export function OrgChart({
   rfNodesRef.current = rfNodes;
 
   const structureKey = useMemo(
-    () => liveNodes.map((node) => `${node.id}:${node.parentId ?? ""}:${node.type}:${node.label}:${node.kind ?? ""}:${node.issueNumber ?? ""}`).join("|"),
-    [liveNodes],
+    () => [
+      liveNodes.map((node) => `${node.id}:${node.parentId ?? ""}:${node.type}:${node.label}:${node.kind ?? ""}:${node.issueNumber ?? ""}`).join("|"),
+      orgEdges.filter((edge) => edge.relationship === "collaborates").map((edge) => edge.id).join("|"),
+    ].join("::"),
+    [liveNodes, orgEdges],
   );
   const descriptionKey = useMemo(
     () => engineers.map((eng) => `${eng.id}:${eng.description}`).join("|"),
@@ -440,7 +446,10 @@ export function OrgChart({
       }
       return grouped.map((node) => withWorkBadge(node, source, issuesRef.current, keep.has(node.id)));
     });
-    setRfEdges(withFlowingEdges(flow.edges.filter((edge) => !hidden.has(edge.source) && !hidden.has(edge.target)), pickedRef.current, session.local.edgeShape));
+    setRfEdges(withFlowingEdges([
+      ...flow.edges.filter((edge) => !hidden.has(edge.source) && !hidden.has(edge.target)),
+      ...collaboratesFlowEdges(orgEdges, new Set(visible.map((node) => node.id))),
+    ], pickedRef.current, session.local.edgeShape));
     if (laidOutDir.current !== direction) {
       laidOutDir.current = direction;
       setFitGeneration((current) => current + 1);
@@ -449,7 +458,7 @@ export function OrgChart({
     dirtyLayout.current = false;
     const stamped = stampPositions(source, nextPositions);
     void persist(stamped);
-  }, [structureKey, direction, descriptionKey, restoreTick, collapsed, session.local.sizes, session.local.edgeShape, setRfNodes, setRfEdges]);
+  }, [structureKey, direction, descriptionKey, restoreTick, collapsed, session.local.sizes, session.local.edgeShape, orgEdges, setRfNodes, setRfEdges]);
 
   useEffect(() => {
     setRfNodes((current) =>
@@ -519,12 +528,13 @@ export function OrgChart({
     if (!edge) return;
     rememberHistory();
     setRfEdges((edges) => edges.filter((item) => item.id !== id));
+    if ((edge.data as { relationship?: string } | undefined)?.relationship === "collaborates") return;
     void persist(stampPositions(clearParents(draftRef.current, [edge.target]), positions.current));
   }
 
   function onChartEdgesChange(changes: EdgeChange<Edge>[]) {
     const removed = new Set(changes.filter((change) => change.type === "remove").map((change) => change.id));
-    const dropped = rfEdges.filter((edge) => removed.has(edge.id)).map((edge) => edge.target);
+    const dropped = rfEdges.filter((edge) => removed.has(edge.id) && (edge.data as { relationship?: string } | undefined)?.relationship !== "collaborates").map((edge) => edge.target);
     onEdgesChange(changes);
     if (!dropped.length) return;
     rememberHistory();

@@ -10,6 +10,7 @@ import type {
   HierarchyPayload,
   Issue,
   LeaderProfile,
+  OrgEdge,
   OrgNode,
   Project,
   ChatTag,
@@ -53,6 +54,7 @@ export function App() {
   const [hierarchy, setHierarchy] = useState<HierarchyPayload | null>(null);
   const [settingsView, setSettingsView] = useState<LeaderSettingsView | null>(null);
   const [org, setOrg] = useState<OrgNode[]>([]);
+  const [orgEdges, setOrgEdges] = useState<OrgEdge[]>([]);
   const [owner, setOwner] = useState("demo");
   const [repo, setRepo] = useState("aid-plugin");
   const [projectId, setProjectId] = useState<string | null>(null);
@@ -106,6 +108,7 @@ export function App() {
       setIssues(issueList.issues);
       setProjects(projectList.projects);
       setOrg(orgList.nodes);
+      setOrgEdges(orgList.edges || []);
       setGraphs(workspace.graphs);
       setProjectId((current) => (
         projectList.projects.some((item) => item.id === current) ? current : (projectList.projects[0]?.id || null)
@@ -227,6 +230,7 @@ export function App() {
     setEngineers(eng.engineers);
     const orgList = await api.org(owner, repo);
     setOrg(orgList.nodes);
+    setOrgEdges(orgList.edges || []);
     const tree = await api.hierarchy();
     setHierarchy(tree);
   }, [owner, repo]);
@@ -266,6 +270,7 @@ export function App() {
           y: typeof node.y === "number" ? node.y : local.y,
         };
       }));
+      setOrgEdges(saved.edges || []);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Could not save hierarchy";
       setError(message);
@@ -312,6 +317,7 @@ export function App() {
     projects,
     engineers,
     org,
+    orgEdges,
     owner,
     repo,
     currentRepo,
@@ -455,7 +461,7 @@ export function App() {
     onMoveGraph: persistGraphMove,
     onGraphs: setGraphs,
   }), [
-    loading, error, repos, issues, projects, engineers, org, owner, repo, signedIn, user, signingIn, signInCode,
+    loading, error, repos, issues, projects, engineers, org, orgEdges, owner, repo, signedIn, user, signingIn, signInCode,
     currentRepo, currentProject, currentIssue, selectedIssue, selectedPath, fileContent, fileError, fileLoading, selectedNode, selectedEngineer,
     mode, pendingRef, pendingCite, flowCommand, flowTick, interactive, savingOrg, dialog, workspaceView, graphs, savingGraph,
     loadAll, focus, attachDeliverable, persistOrg, persistGraphMove, refreshEngineers,
@@ -482,6 +488,15 @@ export function App() {
         focusTick={chatTick}
         workspaceView={workspaceView}
         onGraphs={setGraphs}
+        onChartsChanged={() => {
+          void Promise.all([api.org(owner, repo), api.workspace()]).then(([orgList, workspace]) => {
+            setOrg(orgList.nodes);
+            setOrgEdges(orgList.edges || []);
+            setGraphs(workspace.graphs);
+          }).catch(() => {
+            // Keep the last charts. A failed reload must not wipe the open views.
+          });
+        }}
       />
       <footer className="status" role="status">
         <span>

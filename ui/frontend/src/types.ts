@@ -31,7 +31,7 @@ export type RibbonCommand =
   | "fitView"
   | "lock";
 
-export type EdgeRelationship = "reports-to" | "owns-stage" | "produces";
+export type EdgeRelationship = "reports-to" | "owns-stage" | "produces" | "collaborates";
 
 export type OrgEdge = {
   id: string;

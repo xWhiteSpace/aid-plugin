@@ -24,12 +24,12 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { icons } from "../icons";
-import { applyParent, clearParents, connectionError, stampPositions } from "../org/layout";
+import { applyParent, clearParents, collaboratesFlowEdges, connectionError, stampPositions } from "../org/layout";
 import { keepDraggedPositions, positionsFromNodes } from "../org/chartRefresh";
 import { formatStamp, portraitHue, portraitInitials } from "../org/agentCard";
 import { liveWorkFromIssues, workForAgent, type LiveWork } from "../org/stages";
 import { layoutTeamGraph, rosterToFlow, teamRosterOrg, type TeamAgentData, type TeamDeptData, type TeamFlowNode } from "../org/teamLayout";
-import type { Engineer, Issue, OrgNode } from "../types";
+import type { Engineer, Issue, OrgEdge, OrgNode } from "../types";
 import { ChartActionsProvider, NodeTag, type FlowCommand } from "./chartActions";
 import { centerSelection, type ChartFlow } from "./chartViewport";
 import { floatingEdgeTypes, withFlowingEdges } from "./floatingEdge";
@@ -196,6 +196,7 @@ type Props = {
   engineers: Engineer[];
   issues: Issue[];
   org: OrgNode[];
+  orgEdges?: OrgEdge[];
   selectedId?: string | null;
   onSelect: (engineerId: string | null) => void;
   onHire: () => void;
@@ -372,6 +373,7 @@ export function AiTeam({
   engineers,
   issues,
   org,
+  orgEdges = [],
   selectedId,
   onSelect,
   onHire,
@@ -413,8 +415,11 @@ export function AiTeam({
   rfNodesRef.current = rfNodes;
 
   const structureKey = useMemo(
-    () => roster.map((node) => `${node.id}:${node.parentId ?? ""}:${node.type}:${node.label}:${node.engineerId ?? ""}`).join("|"),
-    [roster],
+    () => [
+      roster.map((node) => `${node.id}:${node.parentId ?? ""}:${node.type}:${node.label}:${node.engineerId ?? ""}`).join("|"),
+      orgEdges.filter((edge) => edge.relationship === "collaborates").map((edge) => edge.id).join("|"),
+    ].join("::"),
+    [roster, orgEdges],
   );
   const issueKey = useMemo(
     () => issues.map((issue) => `${issue.number}:${issue.state}:${issue.title}`).join("|"),
@@ -448,7 +453,11 @@ export function AiTeam({
     const hidden = hiddenByCollapse(teamRosterOrg(source, engineersRef.current), collapsed);
     const flow = rosterToFlow(source, engineersRef.current, positions.current);
     const visibleNodes = flow.nodes.filter((node) => !hidden.has(node.id));
-    const visibleEdges = flow.edges.filter((edge) => !hidden.has(edge.source) && !hidden.has(edge.target));
+    const visibleIds = new Set(visibleNodes.map((node) => node.id));
+    const visibleEdges = [
+      ...flow.edges.filter((edge) => !hidden.has(edge.source) && !hidden.has(edge.target)),
+      ...collaboratesFlowEdges(orgEdges, visibleIds),
+    ];
     const grouped = applyDepartmentGroups(applyCardChrome(visibleNodes, session.local.sizes), teamRosterOrg(source, engineersRef.current));
     setRfNodes((current) => {
       const keep = new Set(current.filter((node) => node.selected).map((node) => node.id));
@@ -464,7 +473,7 @@ export function AiTeam({
     });
     for (const [id, pos] of positionsAbsolute(grouped)) positions.current.set(id, pos);
     setRfEdges(withFlowingEdges(visibleEdges, pickedRef.current, session.local.edgeShape));
-  }, [structureKey, selectedId, collapsed, session.local.sizes, session.local.edgeShape, setRfNodes, setRfEdges]);
+  }, [structureKey, selectedId, collapsed, session.local.sizes, session.local.edgeShape, orgEdges, setRfNodes, setRfEdges]);
 
   useEffect(() => {
     setRfNodes((current) =>
@@ -547,13 +556,14 @@ export function AiTeam({
     if (!edge) return;
     rememberHistory();
     setRfEdges((edges) => edges.filter((item) => item.id !== id));
+    if ((edge.data as { relationship?: string } | undefined)?.relationship === "collaborates") return;
     const rosterNow = teamRosterOrg(draftRef.current, engineersRef.current);
     void persist(stampPositions(clearParents(rosterNow, [edge.target]), positions.current));
   }
 
   function onChartEdgesChange(changes: EdgeChange<Edge>[]) {
     const removed = new Set(changes.filter((change) => change.type === "remove").map((change) => change.id));
-    const dropped = rfEdges.filter((edge) => removed.has(edge.id)).map((edge) => edge.target);
+    const dropped = rfEdges.filter((edge) => removed.has(edge.id) && (edge.data as { relationship?: string } | undefined)?.relationship !== "collaborates").map((edge) => edge.target);
     onEdgesChange(changes);
     if (!dropped.length) return;
     rememberHistory();

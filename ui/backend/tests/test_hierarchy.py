@@ -52,7 +52,8 @@ class HierarchyEdgeTests(unittest.TestCase):
         data = default_org()
         edges = data["edges"]
         relationships = {edge["relationship"] for edge in edges}
-        self.assertEqual(relationships, set(EDGE_RELATIONSHIPS))
+        self.assertEqual(relationships, {"reports-to", "owns-stage", "produces"})
+        self.assertIn("collaborates", EDGE_RELATIONSHIPS)
         reports = [edge for edge in edges if edge["relationship"] == "reports-to"]
         self.assertEqual(len(reports), 11)
         self.assertTrue(all(edge["target"] == "org-aid" for edge in reports))
@@ -109,6 +110,28 @@ class HierarchyEdgeTests(unittest.TestCase):
         }]
         with self.assertRaises(ValueError):
             validate_org(bad)
+
+    def test_collaborates_edge_saves_and_survives_node_only_put(self):
+        data = default_org()
+        data["edges"] = list(data["edges"]) + [{
+            "id": "collaborates:role-adept:role-functional-specs",
+            "source": "role-adept",
+            "target": "role-functional-specs",
+            "relationship": "collaborates",
+        }]
+        saved = self.client.put("/api/org", json=data)
+        self.assertEqual(saved.status_code, 200)
+        self.assertTrue(any(
+            edge["relationship"] == "collaborates"
+            and {edge["source"], edge["target"]} == {"role-adept", "role-functional-specs"}
+            for edge in saved.json()["edges"]
+        ))
+        moved = self.client.put("/api/org", json={"nodes": saved.json()["nodes"]})
+        self.assertEqual(moved.status_code, 200)
+        self.assertTrue(any(edge["relationship"] == "collaborates" for edge in moved.json()["edges"]))
+        loaded = self.client.get("/api/org").json()
+        self.assertTrue(any(edge["relationship"] == "reports-to" for edge in loaded["edges"]))
+        self.assertTrue(any(edge["relationship"] == "collaborates" for edge in loaded["edges"]))
 
     def test_api_hierarchy_rank_and_edges(self):
         body = self.client.get("/api/hierarchy").json()

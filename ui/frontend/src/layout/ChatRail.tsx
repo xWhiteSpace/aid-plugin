@@ -58,6 +58,7 @@ type Props = {
   focusTick?: number;
   workspaceView?: WorkspaceViewId;
   onGraphs?: (graphs: Record<string, WorkspaceGraph>) => void;
+  onChartsChanged?: () => void;
 };
 
 const OPENING: ChatMessage = {
@@ -79,6 +80,7 @@ export function ChatRail({
   focusTick = 0,
   workspaceView,
   onGraphs,
+  onChartsChanged,
 }: Props) {
   const [agentId, setAgentId] = useState("aid");
   const [model, setModel] = useState("default");
@@ -217,6 +219,7 @@ export function ChatRail({
         workspaceView,
       });
       if (res.workspace?.graphs) onGraphs?.(res.workspace.graphs);
+      onChartsChanged?.();
       const speaker = speakers.find((item) => item.id === agentId)?.name || "A.I.D";
       setMessages((m) => [
         ...m,

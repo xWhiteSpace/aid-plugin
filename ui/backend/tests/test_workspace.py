@@ -30,6 +30,7 @@ class WorkspaceGraphTests(unittest.TestCase):
         os.environ.pop("AID_GITHUB_TOKEN", None)
         os.environ.pop("AID_CURSOR_SDK_URL", None)
         os.environ.pop("AID_MODEL", None)
+        os.environ.pop("CURSOR_API_KEY", None)
         self.client = TestClient(create_base_app())
         self.product = Path(self.tmp.name) / "product.py"
         self.product.write_text("VALUE = 1\n", encoding="utf-8")
@@ -135,6 +136,33 @@ class WorkspaceGraphTests(unittest.TestCase):
         })
         self.assertEqual(rejected.status_code, 400)
         self.assertEqual(saved["nodes"][0]["id"], "digital-twin-kettle")
+
+    def test_chart_command_does_not_write_digital_twin(self):
+        before = load_graph("digital-twin")
+        chat = self.client.post("/api/chat", json={
+            "message": "connect Adept and Functional Specs",
+            "mode": "chat",
+            "agentId": "aid",
+            "workspaceView": "digital-twin",
+        })
+        self.assertEqual(chat.status_code, 200)
+        self.assertFalse(chat.json()["workspace"]["wrote"])
+        after = load_graph("digital-twin")
+        self.assertEqual(after["nodes"], before["nodes"])
+        labels = [node["label"] for node in after["nodes"]]
+        self.assertNotIn("connect Adept and Functional Specs", labels)
+        self.assertNotIn("connect adept and functional specs", labels)
+
+    def test_plan_mode_does_not_write_workspace_files(self):
+        chat = self.client.post("/api/chat", json={
+            "message": "Digital Twin: kettle product with a lid module",
+            "mode": "plan",
+            "agentId": "aid",
+            "workspaceView": "digital-twin",
+        })
+        self.assertEqual(chat.status_code, 200)
+        self.assertFalse(chat.json()["workspace"]["wrote"])
+        self.assertEqual(load_graph("digital-twin")["nodes"], [])
 
 
 if __name__ == "__main__":

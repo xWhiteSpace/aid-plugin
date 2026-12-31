@@ -81,6 +81,7 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github"> }) {
             engineers={shell.engineers}
             issues={shell.issues}
             org={shell.org}
+            orgEdges={shell.orgEdges}
             selectedId={shell.selectedEngineer}
             onSelect={shell.onSelectEngineer}
             onHire={shell.onHire}
@@ -108,6 +109,7 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github"> }) {
       {!shell.loading && pane === "hierarchy" ? (
         <OrgChart
           nodes={shell.org}
+          orgEdges={shell.orgEdges}
           engineers={shell.engineers}
           issues={shell.issues}
           selectedId={shell.selectedEngineer}

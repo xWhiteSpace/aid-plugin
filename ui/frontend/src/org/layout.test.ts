@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseIssueRefs } from "../api";
-import { connectionError, inferDirection, mergePositions, orgToFlow, relationshipFor } from "./layout";
+import { collaboratesFlowEdges, connectionError, inferDirection, mergePositions, orgToFlow, relationshipFor } from "./layout";
 import type { OrgNode } from "../types";
 
 describe("orgToFlow", () => {
@@ -85,6 +85,22 @@ describe("orgToFlow", () => {
       { id: "role", type: "role", label: "Adept", parentId: "org", x: 220, y: 4 },
     ];
     expect(inferDirection(org)).toBe("LR");
+  });
+});
+
+describe("collaboratesFlowEdges", () => {
+  it("draws a collaborates edge between two existing cards", () => {
+    const edges = collaboratesFlowEdges(
+      [
+        { id: "collaborates:role-adept:role-functional-specs", source: "role-adept", target: "role-functional-specs", relationship: "collaborates" },
+        { id: "reports-to:role-adept:org-aid", source: "role-adept", target: "org-aid", relationship: "reports-to" },
+      ],
+      new Set(["role-adept", "role-functional-specs", "org-aid"]),
+    );
+    expect(edges).toHaveLength(1);
+    expect(edges[0]?.label).toBe("collaborates");
+    expect(edges[0]?.source).toBe("role-adept");
+    expect(edges[0]?.target).toBe("role-functional-specs");
   });
 });
 

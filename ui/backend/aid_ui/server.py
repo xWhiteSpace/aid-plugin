@@ -302,10 +302,9 @@ def create_base_app() -> FastAPI:
         client = gh()
         o, r = repo_pair(owner, repo)
         try:
-            clean = validate_org(body.model_dump())
+            saved = save_org_cache(body.model_dump())
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
-        saved = save_org_cache(clean)
         if client.live:
             try:
                 remote = client.save_hierarchy_issue(o, r, saved)
@@ -339,10 +338,14 @@ def create_base_app() -> FastAPI:
         mode = body.mode if body.mode in ("chat", "plan") else "chat"
         result = complete_chat(body.message, mode, body.issueRefs, engineer, body.model)
         try:
-            written = apply_chat_graph(body.message, body.workspaceView, result.get("content"))
+            written = apply_chat_graph(body.message, body.workspaceView, result.get("content"), mode)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
         result["workspace"] = written
+        try:
+            result["org"] = load_org_cache() or resolve_org()
+        except (OSError, ValueError):
+            result["org"] = None
         return result
 
     @app.get("/api/workspace")
