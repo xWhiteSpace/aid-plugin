@@ -83,6 +83,8 @@ export function ChartCardShell({
           isVisible={Boolean(selected)}
           minWidth={120}
           minHeight={40}
+          handleClassName="chart-resize-handle"
+          lineClassName="chart-resize-line"
           onResizeEnd={(_event, params) => chrome.onSize(id, { width: params.width, height: params.height })}
         />
       ) : null}

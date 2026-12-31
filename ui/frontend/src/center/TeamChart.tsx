@@ -52,7 +52,7 @@ function workLine(work: { issueNumber: number; title: string }[]): string {
 function RootNode({ id, data, selected }: { id: string; data: { label: string }; selected?: boolean }) {
   return (
     <ChartCardShell id={id} selected={selected}>
-      <div className={`team-node team-root chart-drag-handle${selected ? " selected" : ""}`}>
+      <div className={`team-node team-root${selected ? " selected" : ""}`}>
         <NodePorts />
         <NodeTag label={data.label} />
         {data.label}
@@ -78,15 +78,13 @@ function AgentNode({ id, data, selected }: { id: string; data: AgentNodeData; se
       <div className={`team-node team-agent${selected ? " selected" : ""}${data.working ? " working" : ""}`} aria-selected={selected}>
         <NodePorts />
         <div className="id-card-motion">
-          <div className="chart-drag-handle">
-            <NodeTag label={data.name} />
-            <div className="id-card-head">
-              <AgentPortrait data={data} />
-              <div className="id-card-who">
-                <div className="team-agent-name">{data.name}</div>
-                <div className="id-card-id">ID {data.idNumber}</div>
-                <div className="id-card-class">{data.nodeClass}</div>
-              </div>
+          <NodeTag label={data.name} />
+          <div className="id-card-head">
+            <AgentPortrait data={data} />
+            <div className="id-card-who">
+              <div className="team-agent-name">{data.name}</div>
+              <div className="id-card-id">ID {data.idNumber}</div>
+              <div className="id-card-class">{data.nodeClass}</div>
             </div>
           </div>
           <div className="team-agent-duty">{data.duty || data.engineerId}</div>
@@ -109,11 +107,9 @@ function StageNode({ id, data, selected }: { id: string; data: StageNodeData; se
     <ChartCardShell id={id} selected={selected}>
       <div className={`team-node team-stage${selected ? " selected" : ""}${data.working ? " working" : ""}`}>
         <NodePorts />
-        <div className="chart-drag-handle">
-          <NodeTag label={data.process} />
-          <span className="id-card-class">{data.nodeClass}</span>
-          <strong>{data.process}</strong>
-        </div>
+        <NodeTag label={data.process} />
+        <span className="id-card-class">{data.nodeClass}</span>
+        <strong>{data.process}</strong>
         <div className="team-agent-duty">{data.title}</div>
         {data.working ? <div className="team-agent-work">{workLine(data.work)}</div> : null}
       </div>
@@ -126,11 +122,9 @@ function DutyNode({ id, data, selected }: { id: string; data: DutyNodeData; sele
     <ChartCardShell id={id} selected={selected}>
       <div className={`team-node team-duty${selected ? " selected" : ""}${data.working ? " working" : ""}`}>
         <NodePorts />
-        <div className="chart-drag-handle">
-          <NodeTag label={data.label} />
-          <span className="id-card-class">{data.nodeClass}</span>
-          <strong>{data.label}</strong>
-        </div>
+        <NodeTag label={data.label} />
+        <span className="id-card-class">{data.nodeClass}</span>
+        <strong>{data.label}</strong>
         <div className="team-agent-duty">{data.detail}</div>
         {data.working ? <div className="team-agent-work">{workLine(data.work)}</div> : null}
       </div>

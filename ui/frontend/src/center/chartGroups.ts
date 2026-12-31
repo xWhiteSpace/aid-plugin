@@ -105,7 +105,7 @@ export function applyDepartmentGroups<T extends Node>(nodes: T[], org: OrgNode[]
     node.position = { x: box.x, y: box.y };
     node.style = { ...node.style, width: box.w, height: box.h };
     node.zIndex = 0;
-    (node as T & { dragHandle?: string }).dragHandle = ".chart-drag-handle";
+    delete (node as T & { dragHandle?: string }).dragHandle;
     node.data = { ...(node.data as object), grouped: true } as T["data"];
   }
 

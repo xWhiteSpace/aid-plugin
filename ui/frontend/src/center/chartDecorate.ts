@@ -10,12 +10,13 @@ export function applyCardChrome<T extends Node>(
       (node.data as { label?: string; name?: string } | undefined)?.label ||
       (node.data as { name?: string } | undefined)?.name ||
       node.id;
-    return {
+    const next = {
       ...node,
-      dragHandle: ".chart-drag-handle",
       ariaLabel: String(label),
       style: size ? { ...node.style, width: size.width, height: size.height } : node.style,
     };
+    delete next.dragHandle;
+    return next;
   });
 }
 

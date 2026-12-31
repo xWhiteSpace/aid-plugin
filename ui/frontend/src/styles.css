@@ -744,8 +744,7 @@ section.center { display: flex; flex-direction: column; }
   border: 0;
 }
 .team-agent .react-flow__handle {
-  z-index: 2;
-  opacity: 0;
+  z-index: 3;
 }
 .id-card-motion {
   width: 100%;
@@ -892,6 +891,18 @@ section.center { display: flex; flex-direction: column; }
 .chart, .org-node {
   -webkit-user-select: none;
   user-select: none;
+}
+.react-flow__node.draggable,
+.chart-card-shell,
+.org-node,
+.team-node {
+  cursor: grab;
+}
+.react-flow__node.dragging,
+.react-flow__node.dragging .chart-card-shell,
+.react-flow__node.dragging .org-node,
+.react-flow__node.dragging .team-node {
+  cursor: grabbing;
 }
 
 .rail-toolbar {
@@ -1202,9 +1213,21 @@ section.center > .issues-split { flex-direction: row; }
 .team-node .react-flow__handle {
   width: 10px;
   height: 10px;
-  background: transparent;
-  border: 0;
+  background: var(--bg-chart-raised);
+  border: 1px solid var(--ink);
+  border-radius: 50%;
   opacity: 0;
+  z-index: 3;
+  cursor: crosshair;
+}
+.org-node:hover .react-flow__handle,
+.team-node:hover .react-flow__handle,
+.org-node.selected .react-flow__handle,
+.team-node.selected .react-flow__handle,
+.react-flow__node:hover .react-flow__handle,
+.react-flow__node.selected .react-flow__handle,
+.react-flow__node.connecting .react-flow__handle {
+  opacity: 1;
 }
 .org-node .react-flow__handle-top,
 .team-node .react-flow__handle-top { top: 0; }
@@ -1909,6 +1932,27 @@ fieldset.field input[type="checkbox"] {
 .chart-card-shell {
   width: 100%;
   height: 100%;
+  position: relative;
+}
+.chart-card-shell .chart-resize-line {
+  opacity: 0;
+  pointer-events: none;
+}
+.chart-card-shell .chart-resize-handle {
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--bg-chart-raised);
+  border: 1px solid var(--ink);
+  z-index: 4;
+}
+.chart-card-shell .chart-resize-handle.top.left,
+.chart-card-shell .chart-resize-handle.bottom.right {
+  cursor: nwse-resize;
+}
+.chart-card-shell .chart-resize-handle.top.right,
+.chart-card-shell .chart-resize-handle.bottom.left {
+  cursor: nesw-resize;
 }
 .chart-card-shell.compact .org-meta,
 .chart-card-shell.compact .team-agent-duty,
@@ -1929,16 +1973,6 @@ fieldset.field input[type="checkbox"] {
   border-radius: 50%;
   background: var(--bg-chart-raised);
   transform: translateX(-50%);
-}
-.chart-body-handle {
-  width: 100% !important;
-  height: calc(100% - 22px) !important;
-  top: 22px !important;
-  left: 0 !important;
-  transform: none !important;
-  opacity: 0;
-  border: 0;
-  background: transparent;
 }
 .chart-node-toolbar {
   display: flex;
@@ -1975,6 +2009,7 @@ fieldset.field input[type="checkbox"] {
   .team-node .react-flow__handle {
     width: 18px;
     height: 18px;
+    opacity: 1;
   }
 }
 .rpg-dock {

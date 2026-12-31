@@ -65,7 +65,7 @@ import { useChartKeys } from "./useChartKeys";
 function DeptNode({ id, data, selected }: { id: string; data: FlowOrgData; selected?: boolean }) {
   return (
     <ChartCardShell id={id} selected={selected}>
-      <div className={`org-node department chart-drag-handle${selected ? " selected" : ""}${data.grouped ? " grouped" : ""}`}>
+      <div className={`org-node department${selected ? " selected" : ""}${data.grouped ? " grouped" : ""}`}>
         <NodePorts parentLimit />
         <NodeTag label={data.label} />
         {data.label}
@@ -79,10 +79,8 @@ function RoleNode({ id, data, selected }: { id: string; data: FlowOrgData; selec
     <ChartCardShell id={id} selected={selected}>
       <div className={`org-node role${selected ? " selected" : ""}`}>
         <NodePorts parentLimit />
-        <div className="chart-drag-handle">
-          <NodeTag label={data.label} />
-          <strong>{data.label}</strong>
-        </div>
+        <NodeTag label={data.label} />
+        <strong>{data.label}</strong>
         <div className="org-meta">{data.description || data.engineerId}</div>
         {data.workBadge ? (
           <span className={`work-badge work-${data.workState || "open"}`}>{data.workBadge}</span>
@@ -98,13 +96,11 @@ function LeafNode({ id, data, selected }: { id: string; data: FlowOrgData; selec
     <ChartCardShell id={id} selected={selected}>
       <div className={`org-node ${data.orgType}${kindClass}${selected ? " selected" : ""}`}>
         <NodePorts parentLimit />
-        <div className="chart-drag-handle">
-          <NodeTag label={data.label} />
-          {data.kind ? <span className="kind-pill">{data.kind}</span> : null}
-          <div>
-            {data.issueNumber ? `#${data.issueNumber} ` : ""}
-            {data.label}
-          </div>
+        <NodeTag label={data.label} />
+        {data.kind ? <span className="kind-pill">{data.kind}</span> : null}
+        <div>
+          {data.issueNumber ? `#${data.issueNumber} ` : ""}
+          {data.label}
         </div>
         {data.workBadge ? (
           <span className={`work-badge work-${data.workState || "open"}`}>{data.workBadge}</span>

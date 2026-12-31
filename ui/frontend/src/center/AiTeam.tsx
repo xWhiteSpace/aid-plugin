@@ -86,7 +86,7 @@ function AgentPortrait({ data }: { data: Pick<AgentCardData, "name" | "engineerI
 function RootNode({ id, data, selected }: { id: string; data: { label: string }; selected?: boolean }) {
   return (
     <ChartCardShell id={id} selected={selected}>
-      <div className={`team-node team-root chart-drag-handle${selected ? " selected" : ""}`}>
+      <div className={`team-node team-root${selected ? " selected" : ""}`}>
         <NodePorts parentLimit />
         <NodeTag label={data.label} />
         {data.label}
@@ -98,7 +98,7 @@ function RootNode({ id, data, selected }: { id: string; data: { label: string };
 function DeptNode({ id, data, selected }: { id: string; data: TeamDeptData; selected?: boolean }) {
   return (
     <ChartCardShell id={id} selected={selected}>
-      <div className={`team-node team-dept chart-drag-handle${selected ? " selected" : ""}`}>
+      <div className={`team-node team-dept${selected ? " selected" : ""}`}>
         <NodePorts parentLimit />
         <NodeTag label={data.label} />
         {data.label}
@@ -113,15 +113,13 @@ function AgentNode({ id, data, selected }: { id: string; data: AgentCardData; se
       <div className={`team-node team-agent${selected ? " selected" : ""}${data.working ? " working" : ""}`} aria-selected={selected}>
         <NodePorts parentLimit />
         <div className="id-card-motion">
-          <div className="chart-drag-handle">
-            <NodeTag label={data.name} />
-            <div className="id-card-head">
-              <AgentPortrait data={data} />
-              <div className="id-card-who">
-                <div className="team-agent-name">{data.name}</div>
-                <div className="id-card-id">ID {data.idNumber}</div>
-                <div className="id-card-class">{data.nodeClass}</div>
-              </div>
+          <NodeTag label={data.name} />
+          <div className="id-card-head">
+            <AgentPortrait data={data} />
+            <div className="id-card-who">
+              <div className="team-agent-name">{data.name}</div>
+              <div className="id-card-id">ID {data.idNumber}</div>
+              <div className="id-card-class">{data.nodeClass}</div>
             </div>
           </div>
           <div className="team-agent-duty">{data.duty || data.engineerId}</div>
