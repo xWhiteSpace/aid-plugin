@@ -743,8 +743,11 @@ section.center { display: flex; flex-direction: column; }
   background: transparent;
   border: 0;
 }
-.team-agent .react-flow__handle {
+.team-agent .react-flow__handle.source {
   z-index: 3;
+}
+.team-agent .react-flow__handle.target {
+  z-index: 2;
 }
 .id-card-motion {
   width: 100%;
@@ -1211,28 +1214,53 @@ section.center > .issues-split { flex-direction: row; }
 }
 .org-node .react-flow__handle,
 .team-node .react-flow__handle {
-  width: 10px;
-  height: 10px;
-  background: var(--bg-chart-raised);
-  border: 1px solid var(--ink);
-  border-radius: 50%;
+  min-width: 0;
+  min-height: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
   opacity: 0;
   z-index: 3;
   cursor: crosshair;
 }
-.org-node:hover .react-flow__handle,
-.team-node:hover .react-flow__handle,
-.org-node.selected .react-flow__handle,
-.team-node.selected .react-flow__handle,
-.react-flow__node:hover .react-flow__handle,
-.react-flow__node.selected .react-flow__handle,
-.react-flow__node.connecting .react-flow__handle {
-  opacity: 1;
+.org-node .react-flow__handle-top,
+.team-node .react-flow__handle-top,
+.org-node .react-flow__handle-bottom,
+.team-node .react-flow__handle-bottom {
+  width: calc(100% - (var(--s3) * 2));
+  height: var(--s5);
 }
 .org-node .react-flow__handle-top,
 .team-node .react-flow__handle-top { top: 0; }
 .org-node .react-flow__handle-bottom,
 .team-node .react-flow__handle-bottom { bottom: 0; }
+.org-node .react-flow__handle-left,
+.team-node .react-flow__handle-left,
+.org-node .react-flow__handle-right,
+.team-node .react-flow__handle-right {
+  width: var(--s5);
+  height: calc(100% - (var(--s3) * 2));
+}
+.org-node .react-flow__handle.target,
+.team-node .react-flow__handle.target {
+  z-index: 2;
+  pointer-events: none;
+}
+.org-node .react-flow__handle.source,
+.team-node .react-flow__handle.source {
+  z-index: 3;
+}
+.react-flow__node.connecting .org-node .react-flow__handle.source,
+.react-flow__node.connecting .team-node .react-flow__handle.source,
+.org-node .react-flow__handle.source.connectingfrom,
+.team-node .react-flow__handle.source.connectingfrom,
+.org-node .react-flow__handle.source.connectingto,
+.team-node .react-flow__handle.source.connectingto,
+.org-node .react-flow__handle.source.valid,
+.team-node .react-flow__handle.source.valid {
+  opacity: 1;
+  background: rgba(0, 229, 255, 0.22);
+}
 .org-meta {
   color: var(--muted);
   overflow: hidden;
@@ -1595,6 +1623,7 @@ fieldset.field input[type="checkbox"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  z-index: 5;
 }
 .node-tag svg { width: 12px; height: 12px; }
 .team-node, .org-node { position: relative; }
@@ -1973,6 +2002,7 @@ fieldset.field input[type="checkbox"] {
   border-radius: 50%;
   background: var(--bg-chart-raised);
   transform: translateX(-50%);
+  z-index: 5;
 }
 .chart-node-toolbar {
   display: flex;
@@ -1996,8 +2026,6 @@ fieldset.field input[type="checkbox"] {
   clip: rect(0 0 0 0);
 }
 @media (pointer: coarse) {
-  .org-node .react-flow__handle,
-  .team-node .react-flow__handle,
   .chart-rotate,
   .chart-tool,
   .chart-more-menu button,
@@ -2005,11 +2033,17 @@ fieldset.field input[type="checkbox"] {
     min-width: 28px;
     min-height: 28px;
   }
-  .org-node .react-flow__handle,
-  .team-node .react-flow__handle {
-    width: 18px;
-    height: 18px;
-    opacity: 1;
+  .org-node .react-flow__handle-top,
+  .team-node .react-flow__handle-top,
+  .org-node .react-flow__handle-bottom,
+  .team-node .react-flow__handle-bottom {
+    height: 28px;
+  }
+  .org-node .react-flow__handle-left,
+  .team-node .react-flow__handle-left,
+  .org-node .react-flow__handle-right,
+  .team-node .react-flow__handle-right {
+    width: 28px;
   }
 }
 .rpg-dock {

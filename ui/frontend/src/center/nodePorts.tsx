@@ -12,20 +12,23 @@ export function NodePorts({ parentLimit = false }: { parentLimit?: boolean }) {
     <>
       {SIDES.map((side) => (
         <Handle
-          key={`s-${side.id}`}
-          id={`s-${side.id}`}
-          type="source"
-          position={side.position}
-          className="chart-side-handle nodrag nopan"
-        />
-      ))}
-      {SIDES.map((side) => (
-        <Handle
           key={`t-${side.id}`}
           id={`t-${side.id}`}
           type="target"
           position={side.position}
           className="chart-side-handle nodrag nopan"
+          isConnectableStart={false}
+          isConnectableEnd
+        />
+      ))}
+      {SIDES.map((side) => (
+        <Handle
+          key={`s-${side.id}`}
+          id={`s-${side.id}`}
+          type="source"
+          position={side.position}
+          className="chart-side-handle nodrag nopan"
+          isConnectableStart
           isConnectableEnd
         />
       ))}
