@@ -62,6 +62,28 @@ describe("run graph mapping", () => {
     expect(next.edges.find((edge) => edge.id === "run-spawn-c2")?.status).toBe("running");
   });
 
+  it("collapses repeated reads into one tool node and keeps unique file nodes", () => {
+    let graph = applyToolEvent(emptyRunGraph(), { name: "read", path: "a.json", status: "running" }, "aid");
+    graph = applyToolEvent(graph, { name: "read", path: "a.json", status: "completed" }, "aid");
+    graph = applyToolEvent(graph, { name: "read", path: "b.json", status: "running" }, "aid");
+    graph = applyToolEvent(graph, { name: "read", path: "b.json", status: "completed" }, "aid");
+    expect(graph.nodes.filter((node) => node.kind === "tool")).toHaveLength(1);
+    expect(graph.nodes.filter((node) => node.kind === "file").map((node) => node.path)).toEqual(["a.json", "b.json"]);
+    expect(graph.nodes.find((node) => node.kind === "tool")).toMatchObject({ id: "run-tool-c1", tool: "read", path: "b.json", status: "done" });
+    expect(graph.edges.filter((edge) => edge.kind === "spawn")).toHaveLength(1);
+    expect(graph.edges.filter((edge) => edge.kind === "read")).toHaveLength(2);
+  });
+
+  it("reuses a finished read tool after another tool ran", () => {
+    let graph = applyToolEvent(emptyRunGraph(), { name: "read", path: "a.json", status: "running" }, "aid");
+    graph = applyToolEvent(graph, { name: "glob", path: "src", status: "running" }, "aid");
+    graph = applyToolEvent(graph, { name: "read", path: "b.json", status: "running" }, "aid");
+    expect(graph.nodes.filter((node) => node.kind === "tool").map((node) => node.tool)).toEqual(["read", "glob"]);
+    expect(graph.nodes.find((node) => node.tool === "read" && node.kind === "tool")).toMatchObject({ path: "b.json", status: "running" });
+    expect(graph.nodes.find((node) => node.tool === "glob" && node.kind === "tool")?.status).toBe("done");
+    expect(graph.nodes.filter((node) => node.kind === "file").map((node) => node.path)).toEqual(["a.json", "src", "b.json"]);
+  });
+
   it("updates the same call when the stream reports completed", () => {
     const started = applyToolEvent(emptyRunGraph(), { name: "read", path: "a.json", status: "running" }, "aid");
     const finished = applyToolEvent(started, { name: "read", path: "a.json", status: "completed" }, "aid");

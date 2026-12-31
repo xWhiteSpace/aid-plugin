@@ -123,6 +123,23 @@ function lastTool(nodes: RunNode[]): RunNode | undefined {
   return undefined;
 }
 
+function toolNamed(nodes: RunNode[], name: string): RunNode | undefined {
+  for (let index = nodes.length - 1; index >= 0; index -= 1) {
+    if (nodes[index].kind === "tool" && nodes[index].tool === name) return nodes[index];
+  }
+  return undefined;
+}
+
+function fileEdgeId(kind: "read" | "write", callId: string, path: string, edges: RunEdge[]): string {
+  const base = `run-${kind}-${callId}`;
+  const fileId = fileNodeId(path);
+  const existing = edges.find((edge) => edge.id === base);
+  if (!existing) return base;
+  if (kind === "read" && existing.source === fileId) return base;
+  if (kind === "write" && existing.target === fileId) return base;
+  return `${base}-${encodeURIComponent(path)}`;
+}
+
 function markCall(graph: RunGraph, callId: string, status: RunStatus): RunGraph {
   return {
     ...graph,
@@ -180,9 +197,9 @@ function spawnCall(graph: RunGraph, memberId: string, name: string, path: string
       }
     }
     if (isWriteTool(name)) {
-      edges.push({ id: `run-write-${callId}`, source: toolId, target: fileId, kind: "write", status, callId });
+      edges.push({ id: fileEdgeId("write", callId, filePath, edges), source: toolId, target: fileId, kind: "write", status, callId });
     } else {
-      edges.push({ id: `run-read-${callId}`, source: fileId, target: toolId, kind: "read", status, callId });
+      edges.push({ id: fileEdgeId("read", callId, filePath, edges), source: fileId, target: toolId, kind: "read", status, callId });
     }
   }
   return {
@@ -193,6 +210,56 @@ function spawnCall(graph: RunGraph, memberId: string, name: string, path: string
     nodes,
     edges,
   };
+}
+
+function closeOtherTools(graph: RunGraph, keepCallId: string): RunGraph {
+  let next = graph;
+  for (const node of graph.nodes) {
+    if (node.kind === "tool" && node.callId !== keepCallId && node.status === "running") {
+      next = markCall(next, node.callId, "done");
+    }
+  }
+  return next;
+}
+
+function updateToolCall(
+  graph: RunGraph,
+  current: RunNode,
+  memberId: string,
+  name: string,
+  path: string,
+  status: RunStatus,
+): RunGraph {
+  const nextPath = filePathForTool(name, path) || current.path;
+  let next: RunGraph = {
+    ...graph,
+    callId: current.callId,
+    tool: name,
+    path: nextPath,
+    toolStatus: status,
+    nodes: graph.nodes.map((node) => {
+      if (node.id === current.id) return { ...node, status, path: nextPath, tool: name };
+      if (node.callId !== current.callId) return node;
+      if (node.kind === "file" && nextPath && node.path !== nextPath && node.status === "running") {
+        return { ...node, status: status === "running" ? "done" : status };
+      }
+      if (node.kind === "file" && (!nextPath || node.path === nextPath)) {
+        return { ...node, status, tool: name };
+      }
+      return node;
+    }),
+    edges: graph.edges.map((edge) => {
+      if (edge.callId !== current.callId) return edge;
+      if (edge.kind === "spawn") return { ...edge, status };
+      const fileId = nextPath ? fileNodeId(nextPath) : "";
+      const touches = edge.source === fileId || edge.target === fileId;
+      if (!nextPath || touches) return { ...edge, status };
+      if (edge.status === "running") return { ...edge, status: status === "running" ? "done" : status };
+      return edge;
+    }),
+  };
+  if (nextPath) next = attachFile(next, current.callId, memberId, name, nextPath, status);
+  return next;
 }
 
 export function applyToolEvent(graph: RunGraph, event: StreamToolEvent, memberId: string): RunGraph {
@@ -209,22 +276,11 @@ export function applyToolEvent(graph: RunGraph, event: StreamToolEvent, memberId
       (current.path === incomingPath || !incomingPath || !current.path),
   );
   if (sameCall && current) {
-    const nextPath = filePathForTool(name, path) || current.path;
-    let next: RunGraph = {
-      ...graph,
-      tool: name,
-      path: nextPath,
-      toolStatus: status,
-      nodes: graph.nodes.map((node) => {
-        if (node.callId !== current.callId) return node;
-        return { ...node, status, path: node.kind === "tool" ? nextPath : node.path, tool: name };
-      }),
-      edges: graph.edges.map((edge) => (edge.callId === current.callId ? { ...edge, status } : edge)),
-    };
-    if (nextPath && !graph.nodes.some((node) => node.id === fileNodeId(nextPath))) {
-      next = attachFile(next, current.callId, memberId, name, nextPath, status);
-    }
-    return next;
+    return updateToolCall(graph, current, memberId, name, path, status);
+  }
+  const existing = toolNamed(graph.nodes, name);
+  if (existing) {
+    return updateToolCall(closeOtherTools(graph, existing.callId), existing, memberId, name, path, status);
   }
   const closed = current && current.status === "running" ? markCall(graph, current.callId, "done") : graph;
   return spawnCall(closed, memberId, name, path, status);
@@ -248,9 +304,10 @@ function attachFile(graph: RunGraph, callId: string, memberId: string, name: str
           callId,
         },
       ];
-  const edge: RunEdge = isWriteTool(name)
-    ? { id: `run-write-${callId}`, source: toolId, target: fileId, kind: "write", status, callId }
-    : { id: `run-read-${callId}`, source: fileId, target: toolId, kind: "read", status, callId };
+  const kind = isWriteTool(name) ? "write" : "read";
+  const edge: RunEdge = kind === "write"
+    ? { id: fileEdgeId(kind, callId, path, graph.edges), source: toolId, target: fileId, kind, status, callId }
+    : { id: fileEdgeId(kind, callId, path, graph.edges), source: fileId, target: toolId, kind, status, callId };
   return { ...graph, path, nodes, edges: [...graph.edges.filter((item) => item.id !== edge.id), edge] };
 }
 

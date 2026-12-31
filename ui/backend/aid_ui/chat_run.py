@@ -342,7 +342,14 @@ def _drive_run(run_id: str) -> None:
         if adapter == "cursor-sdk":
             prompt = build_prompt(state["message"], state["mode"], state["refs"], state["engineer"], state["openPanel"])
             holder: dict[str, Any] = {}
-            for event in iter_cursor_run(prompt, chosen, state["mode"], holder):
+            for event in iter_cursor_run(
+                prompt,
+                chosen,
+                state["mode"],
+                holder,
+                state["message"],
+                state["openPanel"],
+            ):
                 state["handle"] = holder.get("handle")
                 if state.get("stop"):
                     error = "Stopped."

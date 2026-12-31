@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from aid_ui.github import GitHubClient, demo_issues, github_token, save_github_token, stored_github_token
 from aid_ui.paths import local_repo_root
-from aid_ui.runtime import chat_adapter, complete_chat, stub_reply
+from aid_ui.runtime import build_prompt, chat_adapter, complete_chat, stub_reply
 from aid_ui.server import create_base_app
 
 
@@ -279,6 +279,32 @@ class ApiTests(unittest.TestCase):
         self.assertNotIn("Ask the person and the leaders the same five questions", prompt_out[0])
         self.assertNotIn("SYS.1", prompt_out[0])
         self.assertNotIn("SUP.9", prompt_out[0])
+
+    def test_ai_team_status_question_reads_only_the_team_file(self):
+        os.environ["CURSOR_API_KEY"] = "test-key"
+        tools_out, prompt_out, mode_out, model_out = [], [], [], []
+        create = self._cursor_agent("A.I.D is idle.", tools_out, prompt_out, mode_out, model_out)
+        with patch("cursor_sdk.Agent.create", side_effect=create):
+            chat = self.client.post("/api/chat", json={
+                "message": "what is A.I.D up to?",
+                "mode": "chat",
+                "agentId": "aid",
+                "openPanel": "ai-team",
+            })
+        self.assertEqual(chat.status_code, 200)
+        self.assertEqual(tools_out, [["read"]])
+        prompt = prompt_out[0]
+        self.assertIn("This message is a status question", prompt)
+        self.assertIn("Read .aid/ai-team.json", prompt)
+        self.assertIn("Do not glob the repo", prompt)
+        self.assertIn("Do not read agents/profiles", prompt)
+        self.assertIn("Live chart state:", prompt)
+        self.assertNotIn("file tools and shell tools", prompt)
+        built = build_prompt("who is working?", "chat", [], {"id": "aid", "name": "A.I.D"}, "ai-team")
+        self.assertIn("answer from that file plus the live chart state", built)
+        edit = build_prompt("connect Adept and Functional Specs", "chat", [], {"id": "aid", "name": "A.I.D"}, "ai-team")
+        self.assertNotIn("This message is a status question", edit)
+        self.assertIn("file tools and shell tools", edit)
 
     def test_plan_chat_uses_read_tools_and_does_not_write_graphs(self):
         os.environ["CURSOR_API_KEY"] = "test-key"
