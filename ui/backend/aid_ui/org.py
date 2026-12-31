@@ -6,7 +6,7 @@ from typing import Any
 
 from aid_ui import VMODEL_KINDS
 from aid_ui.catalog import list_engineers
-from aid_ui.paths import aid_home, org_cache_path
+from aid_ui.paths import ai_team_path, aid_home, hierarchy_path, org_cache_path
 from aid_ui.profiles import LEADER_IDS, list_profiles
 
 EDGE_RELATIONSHIPS = ("reports-to", "owns-stage", "produces", "collaborates")
@@ -220,11 +220,143 @@ def validate_org(data: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def load_org_cache() -> dict[str, Any] | None:
-    path = org_cache_path()
+def _read_json(path) -> dict[str, Any] | None:
     if not path.is_file():
         return None
-    return validate_org(json.loads(path.read_text(encoding="utf-8")))
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def _legacy_org_payload() -> dict[str, Any] | None:
+    return _read_json(org_cache_path())
+
+
+def _tree_edges(edges: Any) -> list[dict[str, Any]]:
+    if not isinstance(edges, list):
+        return []
+    return [edge for edge in edges if isinstance(edge, dict) and edge.get("relationship") in TREE_RELATIONSHIPS]
+
+
+def _role_nodes(nodes: Any) -> list[dict[str, Any]]:
+    if not isinstance(nodes, list):
+        return []
+    kept = []
+    for raw in nodes:
+        if not isinstance(raw, dict) or raw.get("type") not in ("role", "department"):
+            continue
+        node = dict(raw)
+        if node.get("type") == "role":
+            node["parentId"] = None
+        kept.append(node)
+    return kept
+
+
+def _stamp(clean: dict[str, Any], data: dict[str, Any], stamp: bool) -> dict[str, Any]:
+    from datetime import datetime, timezone
+
+    if stamp:
+        clean["savedAt"] = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        clean["source"] = data.get("source") or clean.get("source") or "local"
+    return clean
+
+
+def _write_json(path, payload: dict[str, Any]) -> None:
+    aid_home().mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+
+def validate_hierarchy(data: dict[str, Any]) -> dict[str, Any]:
+    incoming = dict(data)
+    incoming["edges"] = _tree_edges(incoming.get("edges")) if incoming.get("edges") is not None else incoming.get("edges")
+    clean = validate_org(incoming)
+    clean["edges"] = [edge for edge in clean["edges"] if edge.get("relationship") in TREE_RELATIONSHIPS]
+    return clean
+
+
+def validate_ai_team(data: dict[str, Any]) -> dict[str, Any]:
+    nodes = _role_nodes(data.get("nodes"))
+    if not nodes:
+        seeded = default_org()
+        nodes = _role_nodes(seeded.get("nodes"))
+    ids = {str(node["id"]) for node in nodes}
+    edges = _collaborates_edges(data.get("edges"), ids)
+    finished = data.get("lastFinished")
+    clean_finished: dict[str, str] = {}
+    if isinstance(finished, dict):
+        for key, value in finished.items():
+            text = str(value or "").strip()
+            if text:
+                clean_finished[str(key)] = text
+    clean_nodes = validate_org({"nodes": nodes, "edges": []})["nodes"]
+    out: dict[str, Any] = {
+        "nodes": clean_nodes,
+        "edges": edges,
+        "source": data.get("source") or "local",
+        "lastFinished": clean_finished,
+    }
+    saved_at = data.get("savedAt")
+    if isinstance(saved_at, str) and saved_at.strip():
+        out["savedAt"] = saved_at.strip()
+    return out
+
+
+def load_hierarchy() -> dict[str, Any] | None:
+    payload = _read_json(hierarchy_path())
+    if payload is None:
+        return None
+    return validate_hierarchy(payload)
+
+
+def load_ai_team() -> dict[str, Any] | None:
+    payload = _read_json(ai_team_path())
+    if payload is None:
+        return None
+    return validate_ai_team(payload)
+
+
+def save_hierarchy(data: dict[str, Any], stamp: bool = True) -> dict[str, Any]:
+    incoming = dict(data)
+    clean = _stamp(validate_hierarchy(incoming), data, stamp)
+    _write_json(hierarchy_path(), clean)
+    return clean
+
+
+def save_ai_team(data: dict[str, Any], stamp: bool = True) -> dict[str, Any]:
+    incoming = dict(data)
+    cached = load_ai_team()
+    if incoming.get("edges") is None and cached is not None:
+        incoming["edges"] = cached.get("edges")
+    if incoming.get("lastFinished") is None and cached is not None:
+        incoming["lastFinished"] = cached.get("lastFinished")
+    if incoming.get("nodes") is None and cached is not None:
+        incoming["nodes"] = cached.get("nodes")
+    clean = _stamp(validate_ai_team(incoming), data, stamp)
+    _write_json(ai_team_path(), clean)
+    return clean
+
+
+def seed_split_charts() -> None:
+    if hierarchy_path().is_file() and ai_team_path().is_file():
+        return
+    legacy = _legacy_org_payload()
+    base = legacy if legacy is not None else default_org()
+    if not hierarchy_path().is_file():
+        save_hierarchy(base, stamp=False)
+    if not ai_team_path().is_file():
+        save_ai_team({
+            "nodes": _role_nodes(base.get("nodes")),
+            "edges": [edge for edge in (base.get("edges") or []) if isinstance(edge, dict) and edge.get("relationship") == "collaborates"],
+            "source": base.get("source") or "local",
+            "lastFinished": {},
+        }, stamp=False)
+
+
+def load_org_cache() -> dict[str, Any] | None:
+    seed_split_charts()
+    return load_hierarchy()
 
 
 def _collaborates_edges(raw_edges: Any, node_ids: set[str]) -> list[dict[str, str]]:
@@ -246,52 +378,9 @@ def _collaborates_edges(raw_edges: Any, node_ids: set[str]) -> list[dict[str, st
     return extras
 
 
-def _cached_org_payload() -> dict[str, Any] | None:
-    path = org_cache_path()
-    if not path.is_file():
-        return None
-    try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-    return payload if isinstance(payload, dict) else None
-
-
-def _edges_are_collaborates_only(raw_edges: Any) -> bool:
-    if not isinstance(raw_edges, list) or not raw_edges:
-        return False
-    return all(isinstance(edge, dict) and edge.get("relationship") == "collaborates" for edge in raw_edges)
-
-
 def save_org_cache(data: dict[str, Any], stamp: bool = True) -> dict[str, Any]:
-    from datetime import datetime, timezone
-
-    incoming = dict(data)
-    raw_edges = incoming.get("edges")
-    extras_source = None
-    if raw_edges is None:
-        cached = _cached_org_payload()
-        extras_source = None if cached is None else cached.get("edges")
-        incoming["edges"] = None
-    elif _edges_are_collaborates_only(raw_edges):
-        extras_source = raw_edges
-        incoming["edges"] = None
-    clean = validate_org(incoming)
-    if extras_source is not None:
-        node_ids = {node["id"] for node in clean["nodes"]}
-        seen = {edge["id"] for edge in clean["edges"]}
-        for edge in _collaborates_edges(extras_source, node_ids):
-            if edge["id"] in seen:
-                continue
-            clean["edges"].append(edge)
-            seen.add(edge["id"])
-    if stamp:
-        clean["savedAt"] = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-        clean["source"] = data.get("source") or clean.get("source") or "local"
-    path = org_cache_path()
-    aid_home().mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(clean, indent=2) + "\n", encoding="utf-8")
-    return clean
+    seed_split_charts()
+    return save_hierarchy(data, stamp=stamp)
 
 
 def leader_rank_order(org: dict[str, Any] | None = None) -> list[str]:
@@ -305,12 +394,26 @@ def leader_rank_order(org: dict[str, Any] | None = None) -> list[str]:
 
 
 def resolve_org(remote: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Return the local saved hierarchy when it exists. A GitHub copy never replaces it."""
-    cached = load_org_cache()
+    seed_split_charts()
+    cached = load_hierarchy()
     if cached:
         return cached
     if remote:
         seeded = dict(remote)
         seeded["source"] = remote.get("source") or "github"
-        return save_org_cache(seeded, stamp=False)
+        return save_hierarchy(seeded, stamp=False)
     return default_org()
+
+
+def resolve_ai_team() -> dict[str, Any]:
+    seed_split_charts()
+    cached = load_ai_team()
+    if cached:
+        return cached
+    seeded = default_org()
+    return save_ai_team({
+        "nodes": _role_nodes(seeded.get("nodes")),
+        "edges": [],
+        "source": "profiles",
+        "lastFinished": {},
+    }, stamp=False)

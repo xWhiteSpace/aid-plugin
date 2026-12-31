@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEven
 import { api } from "../api";
 import { getFileDrag, getIssueDrag } from "../drag";
 import { icons } from "../icons";
-import type { ChatMessage, ChatMode, ChatTag, CursorModel, Engineer, Issue, WorkspaceGraph } from "../types";
+import type { AiTeamPayload, ChatMessage, ChatMode, ChatTag, ChatWork, CursorModel, Engineer, HierarchyPayload, Issue, WorkspaceGraph } from "../types";
 import type { WorkspaceViewId } from "../workspace/views";
+import { resolveOpenPanel } from "../chat/openPanel";
 
 type Recog = {
   lang: string;
@@ -57,8 +58,12 @@ type Props = {
   onPendingCiteUsed?: () => void;
   focusTick?: number;
   workspaceView?: WorkspaceViewId;
+  openPanel?: string;
   onGraphs?: (graphs: Record<string, WorkspaceGraph>) => void;
-  onChartsChanged?: () => void;
+  onAiTeam?: (team: AiTeamPayload) => void;
+  onHierarchy?: (tree: HierarchyPayload) => void;
+  onRepoChanged?: () => void;
+  onWork?: (work: ChatWork | null) => void;
 };
 
 const OPENING: ChatMessage = {
@@ -79,8 +84,12 @@ export function ChatRail({
   onPendingCiteUsed,
   focusTick = 0,
   workspaceView,
+  openPanel,
   onGraphs,
-  onChartsChanged,
+  onAiTeam,
+  onHierarchy,
+  onRepoChanged,
+  onWork,
 }: Props) {
   const [agentId, setAgentId] = useState("aid");
   const [model, setModel] = useState("default");
@@ -89,6 +98,9 @@ export function ChatRail({
   const [messages, setMessages] = useState<ChatMessage[]>([OPENING]);
   const [line, setLine] = useState(0);
   const [sending, setSending] = useState(false);
+  const [runId, setRunId] = useState<string | null>(null);
+  const [liveText, setLiveText] = useState("");
+  const [liveTool, setLiveTool] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [drop, setDrop] = useState(false);
   const [listening, setListening] = useState(false);
@@ -192,7 +204,11 @@ export function ChatRail({
 
   async function send() {
     const text = draft.trim();
-    if ((!text && !tags.length) || sending) return;
+    if (sending) {
+      setError("A chat run is already working. Stop it or wait.");
+      return;
+    }
+    if (!text && !tags.length) return;
     const cited = tags.map(tagText).join(" ");
     const message = [text, cited].filter(Boolean).join("\n");
     const refs = [
@@ -208,27 +224,118 @@ export function ChatRail({
     setDraft("");
     setTags([]);
     setSending(true);
+    setLiveText("");
+    setLiveTool("");
     setError(null);
+    const speaker = speakers.find((item) => item.id === agentId)?.name || "A.I.D";
+    const panel = resolveOpenPanel(openPanel, workspaceView || "digital-twin");
+    onWork?.({
+      running: true,
+      engineerId: agentId,
+      task: text || cited,
+      tool: "",
+      path: "",
+      openPanel: panel,
+    });
     try {
-      const res = await api.chat({
+      const started = await api.chatStart({
         message,
         mode,
         agentId,
         model: model === "default" || model === "inherit-parent" ? undefined : model,
         issueRefs: refs,
         workspaceView,
+        openPanel: panel,
       });
-      if (res.workspace?.graphs) onGraphs?.(res.workspace.graphs);
-      onChartsChanged?.();
-      const speaker = speakers.find((item) => item.id === agentId)?.name || "A.I.D";
+      setRunId(started.id);
+      const res = await fetch(api.chatEventsUrl(started.id));
+      if (!res.ok || !res.body) throw new Error(await res.text() || res.statusText);
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let content = "";
+      let adapter = "stub";
+      let donePayload: {
+        text?: string;
+        adapter?: string;
+        aiTeam?: AiTeamPayload;
+        hierarchy?: HierarchyPayload;
+        workspace?: { graphs?: Record<string, WorkspaceGraph> };
+        repoChanged?: boolean;
+        error?: string | null;
+      } | null = null;
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buffer += decoder.decode(chunk.value, { stream: true });
+        const parts = buffer.split("\n\n");
+        buffer = parts.pop() || "";
+        for (const part of parts) {
+          const line = part.split("\n").find((item) => item.startsWith("data: "));
+          if (!line) continue;
+          const event = JSON.parse(line.slice(6)) as {
+            type: string;
+            text?: string;
+            name?: string;
+            path?: string;
+            status?: string;
+            adapter?: string;
+            aiTeam?: AiTeamPayload;
+            hierarchy?: HierarchyPayload;
+            workspace?: { graphs?: Record<string, WorkspaceGraph> };
+            repoChanged?: boolean;
+            error?: string | null;
+          };
+          if (event.type === "text" && event.text) {
+            content += event.text;
+            setLiveText(content);
+          }
+          if (event.type === "tool") {
+            const toolLine = [event.name, event.path].filter(Boolean).join(" ");
+            setLiveTool(toolLine);
+            onWork?.({
+              running: true,
+              engineerId: agentId,
+              task: text || cited,
+              tool: event.name || "",
+              path: event.path || "",
+              openPanel: panel,
+            });
+          }
+          if (event.type === "error" && event.text) setError(event.text);
+          if (event.type === "done") donePayload = event;
+        }
+      }
+      if (donePayload?.workspace?.graphs && (panel === "conceptual" || panel === "prototype" || panel === "digital-twin")) {
+        onGraphs?.(donePayload.workspace.graphs);
+      }
+      if (donePayload?.aiTeam && panel === "ai-team") onAiTeam?.(donePayload.aiTeam);
+      if (donePayload?.hierarchy && panel === "hierarchy") onHierarchy?.(donePayload.hierarchy);
+      if (donePayload?.repoChanged) onRepoChanged?.();
+      if (donePayload?.error) setError(donePayload.error);
+      adapter = donePayload?.adapter || adapter;
+      const finalText = (donePayload?.text || content || liveText || "").trim() || "The run finished with no text.";
       setMessages((m) => [
         ...m,
-        { id: `a-${Date.now()}`, role: "assistant", speaker, content: res.content, adapter: res.adapter },
+        { id: `a-${Date.now()}`, role: "assistant", speaker, content: finalText, adapter },
       ]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Chat failed");
     } finally {
       setSending(false);
+      setRunId(null);
+      setLiveText("");
+      setLiveTool("");
+      onWork?.(null);
+    }
+  }
+
+  async function stopRun() {
+    if (!runId) return;
+    try {
+      await api.chatStop(runId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not stop");
     }
   }
 
@@ -315,7 +422,8 @@ export function ChatRail({
               ))}
             </div>
           ) : null}
-          <p>{sending && line === messages.length - 1 ? "…" : current.content}</p>
+          <p>{sending && line === messages.length - 1 ? (liveText || "Working") : current.content}</p>
+          {sending && liveTool ? <p className="chat-tool-line">{liveTool}</p> : null}
         </div>
         <div className="rpg-steps">
           <button type="button" className="composer-icon" aria-label="Previous line" disabled={line <= 0} onClick={() => setLine((value) => Math.max(0, value - 1))}>
@@ -442,15 +550,27 @@ export function ChatRail({
           >
             {icons.speak}
           </button>
-          <button
-            type="submit"
-            className="composer-icon composer-send"
-            aria-label="Send"
-            title="Send"
-            disabled={sending || (!draft.trim() && !tags.length)}
-          >
-            {icons.send}
-          </button>
+          {sending ? (
+            <button
+              type="button"
+              className="composer-icon composer-stop"
+              aria-label="Stop"
+              title="Stop"
+              onClick={() => void stopRun()}
+            >
+              {icons.stop}
+            </button>
+          ) : (
+            <button
+              type="submit"
+              className="composer-icon composer-send"
+              aria-label="Send"
+              title="Send"
+              disabled={!draft.trim() && !tags.length}
+            >
+              {icons.send}
+            </button>
+          )}
         </div>
       </form>
     </aside>

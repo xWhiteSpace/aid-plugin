@@ -765,6 +765,28 @@ section.center { display: flex; flex-direction: column; }
 .team-stage.working,
 .team-duty.working {
   outline: 1px solid #00e5ff;
+  animation: team-working 1.1s ease-in-out infinite;
+}
+@keyframes team-working {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.25); }
+  50% { box-shadow: 0 0 0 4px rgba(0, 229, 255, 0.45); }
+}
+.chat-tool-line {
+  margin: 4px 0 0;
+  color: #00e5ff;
+  font-size: var(--caption);
+}
+.chart-working-banner {
+  margin: 0;
+  padding: 6px 10px;
+  color: #00e5ff;
+  font-size: var(--caption);
+}
+.center.is-working {
+  outline: 1px solid rgba(0, 229, 255, 0.45);
+}
+.composer-stop {
+  margin-left: auto;
 }
 .id-card-head {
   display: flex;
@@ -825,7 +847,7 @@ section.center { display: flex; flex-direction: column; }
   text-align: left;
 }
 .team-duty { width: 210px; min-height: 78px; }
-.team-agent-duty, .team-agent-work, .team-agent-idle {
+.team-agent-duty, .team-agent-work, .team-agent-idle, .team-agent-job, .team-agent-last, .team-agent-issues {
   font-size: var(--caption);
   line-height: 16px;
   color: var(--muted);

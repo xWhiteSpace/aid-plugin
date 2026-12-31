@@ -12,7 +12,6 @@ from aid_ui.server import create_base_app
 from aid_ui.workspace import (
     DEFAULT_VIEW,
     VIEW_IDS,
-    apply_chat_graph,
     load_graph,
     save_graph,
     save_positions,
@@ -50,56 +49,57 @@ class WorkspaceGraphTests(unittest.TestCase):
             self.assertEqual(body["graphs"][view]["view"], view)
             self.assertEqual(body["graphs"][view]["nodes"], [])
 
-    def test_chat_writes_separate_graphs_and_loads_them_back(self):
+    def test_chat_does_not_dump_sentences_into_development_graphs(self):
         conceptual = self.client.post("/api/chat", json={
             "message": "Conceptual: kettle boils water then steam clicks the switch",
             "mode": "chat",
             "agentId": "aid",
+            "openPanel": "conceptual",
             "workspaceView": "conceptual",
         })
         self.assertEqual(conceptual.status_code, 200)
-        self.assertEqual(conceptual.json()["workspace"]["view"], "conceptual")
-        proto = self.client.post("/api/chat", json={
-            "message": "Prototype harness: boil cycle stays under two minutes",
-            "mode": "chat",
-            "agentId": "aid",
-            "workspaceView": "prototype",
-        })
-        self.assertEqual(proto.status_code, 200)
-        twin = self.client.post("/api/chat", json={
-            "message": "Digital Twin: kettle product with a lid module and a handle surface",
-            "mode": "chat",
-            "agentId": "aid",
-            "workspaceView": "digital-twin",
-        })
-        self.assertEqual(twin.status_code, 200)
-
+        self.assertFalse(conceptual.json()["workspace"]["wrote"])
         loaded = self.client.get("/api/workspace").json()["graphs"]
-        self.assertTrue(loaded["conceptual"]["nodes"])
-        self.assertTrue(loaded["prototype"]["nodes"])
-        self.assertTrue(loaded["digital-twin"]["nodes"])
-        self.assertTrue(all(node["type"] in ("idea", "branch", "path") for node in loaded["conceptual"]["nodes"]))
-        self.assertTrue(all(node["type"] in ("harness", "fixture", "check") for node in loaded["prototype"]["nodes"]))
-        self.assertTrue(all(node["type"] in ("product", "module", "surface") for node in loaded["digital-twin"]["nodes"]))
-        conceptual_ids = {node["id"] for node in loaded["conceptual"]["nodes"]}
-        prototype_ids = {node["id"] for node in loaded["prototype"]["nodes"]}
-        twin_ids = {node["id"] for node in loaded["digital-twin"]["nodes"]}
-        self.assertFalse(conceptual_ids & prototype_ids)
-        self.assertFalse(conceptual_ids & twin_ids)
-        self.assertFalse(prototype_ids & twin_ids)
+        self.assertEqual(loaded["conceptual"]["nodes"], [])
+        self.assertEqual(loaded["prototype"]["nodes"], [])
+        self.assertEqual(loaded["digital-twin"]["nodes"], [])
 
-        conceptual_file = Path(self.tmp.name) / "workspace" / "conceptual.json"
-        prototype_file = Path(self.tmp.name) / "workspace" / "prototype.json"
-        twin_file = Path(self.tmp.name) / "workspace" / "digital-twin.json"
-        self.assertTrue(conceptual_file.is_file())
-        self.assertTrue(prototype_file.is_file())
-        self.assertTrue(twin_file.is_file())
-        self.assertEqual(json.loads(conceptual_file.read_text(encoding="utf-8"))["view"], "conceptual")
-        again = self.client.get("/api/workspace/conceptual").json()
-        self.assertEqual(again["nodes"][0]["id"], loaded["conceptual"]["nodes"][0]["id"])
+    def test_saved_graphs_stay_in_their_own_files(self):
+        save_graph("conceptual", {
+            "view": "conceptual",
+            "nodes": [{"id": "conceptual-kettle", "type": "idea", "label": "Kettle boils"}],
+            "edges": [],
+            "source": "aid",
+        })
+        save_graph("prototype", {
+            "view": "prototype",
+            "nodes": [{"id": "prototype-boil", "type": "harness", "label": "Boil cycle"}],
+            "edges": [],
+            "source": "aid",
+        })
+        save_graph("digital-twin", {
+            "view": "digital-twin",
+            "nodes": [{"id": "digital-twin-kettle", "type": "product", "label": "Kettle"}],
+            "edges": [],
+            "source": "aid",
+        })
+        loaded = self.client.get("/api/workspace").json()["graphs"]
+        self.assertEqual(loaded["conceptual"]["nodes"][0]["id"], "conceptual-kettle")
+        self.assertEqual(loaded["prototype"]["nodes"][0]["id"], "prototype-boil")
+        self.assertEqual(loaded["digital-twin"]["nodes"][0]["id"], "digital-twin-kettle")
 
     def test_prototype_harness_stays_in_prototype_file(self):
-        apply_chat_graph("Prototype harness checks the lid sensor", "prototype")
+        save_graph("prototype", {
+            "view": "prototype",
+            "nodes": [{
+                "id": "prototype-lid",
+                "type": "harness",
+                "label": "Lid sensor",
+                "changesProductCode": False,
+            }],
+            "edges": [],
+            "source": "aid",
+        })
         proto = load_graph("prototype")
         self.assertTrue(proto["nodes"])
         self.assertTrue(all(node.get("changesProductCode") is False for node in proto["nodes"]))
@@ -143,6 +143,7 @@ class WorkspaceGraphTests(unittest.TestCase):
             "message": "connect Adept and Functional Specs",
             "mode": "chat",
             "agentId": "aid",
+            "openPanel": "ai-team",
             "workspaceView": "digital-twin",
         })
         self.assertEqual(chat.status_code, 200)
@@ -158,6 +159,7 @@ class WorkspaceGraphTests(unittest.TestCase):
             "message": "Digital Twin: kettle product with a lid module",
             "mode": "plan",
             "agentId": "aid",
+            "openPanel": "digital-twin",
             "workspaceView": "digital-twin",
         })
         self.assertEqual(chat.status_code, 200)

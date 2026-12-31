@@ -302,6 +302,9 @@ def edit_engineer(agent_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         patch["skills"] = [str(item).strip() for item in payload["skills"] if str(item).strip()]
     root = engineers_dir()
     root.mkdir(parents=True, exist_ok=True)
+    project_root = project_agents_dir()
+    project_root.mkdir(parents=True, exist_ok=True)
+    project_path = project_root / ("%s.json" % agent_id)
     if current.get("source") == "hired":
         merged = dict(current)
         merged.update(patch)
@@ -311,9 +314,12 @@ def edit_engineer(agent_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         path = Path(current.get("file") or (root / ("%s.json" % agent_id)))
         merged["file"] = str(path)
         path.write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
+        project_path.write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
         return enrich_engineer(merged)
-    path = root / ("%s.overlay.json" % agent_id)
-    path.write_text(json.dumps(patch, indent=2) + "\n", encoding="utf-8")
+    saved = dict(current)
+    saved.update(patch)
+    saved["id"] = agent_id
+    project_path.write_text(json.dumps(saved, indent=2) + "\n", encoding="utf-8")
     updated = dict(current)
     updated.update(patch)
     return enrich_engineer(updated)
@@ -328,3 +334,6 @@ def delete_engineer(agent_id: str) -> None:
     path = Path(current["file"])
     if path.is_file():
         path.unlink()
+    custom = project_agents_dir() / ("%s.json" % agent_id)
+    if custom.is_file():
+        custom.unlink()

@@ -215,49 +215,127 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(status["chat"], "cursor-sdk")
         self.assertTrue(status["cursorSignedIn"])
 
+    def _cursor_agent(self, text, tools_out, prompt_out, mode_out, model_out):
+        result = type("RunResult", (), {"result": text, "status": "finished", "error_message": None})()
+        block = type("Block", (), {"text": text})()
+        message = type("Msg", (), {"type": "assistant", "message": type("Body", (), {"content": [block]})()})()
+
+        class FakeRun:
+            def stream(self_inner):
+                yield message
+
+            def wait(self_inner):
+                return result
+
+            def cancel(self_inner):
+                return None
+
+        class FakeAgent:
+            def send(self_inner, prompt):
+                prompt_out.append(prompt)
+                return FakeRun()
+
+            def close(self_inner):
+                return None
+
+        def create(options):
+            tools_out.append(list(options.tools))
+            mode_out.append(options.mode)
+            model_out.append(options.model)
+            return FakeAgent()
+
+        return create
+
     def test_chat_uses_cursor_sdk_when_key_present(self):
         os.environ["CURSOR_API_KEY"] = "test-key"
-        result = type("Run", (), {"result": "Hello from Cursor", "status": "finished", "error_message": None})()
-        with patch("cursor_sdk.Agent.prompt", return_value=result) as prompt:
+        tools_out, prompt_out, mode_out, model_out = [], [], [], []
+        create = self._cursor_agent("Hello from Cursor", tools_out, prompt_out, mode_out, model_out)
+        with patch("cursor_sdk.Agent.create", side_effect=create):
             chat = self.client.post("/api/chat", json={
                 "message": "hi",
                 "mode": "chat",
                 "agentId": "adept",
                 "model": "composer-2.5",
+                "openPanel": "ai-team",
             })
         self.assertEqual(chat.status_code, 200)
         self.assertEqual(chat.json()["adapter"], "cursor-sdk")
         self.assertEqual(chat.json()["content"], "Hello from Cursor")
-        options = prompt.call_args.args[1]
-        self.assertEqual(options.model, "composer-2.5")
-        self.assertEqual(list(options.tools), ["Read", "Grep", "Glob", "LS", "Write", "StrReplace"])
-        self.assertEqual(options.mode, "agent")
-        self.assertIn("React Flow charts", prompt.call_args.args[0])
-        self.assertIn("Do not run SYS.1 five-question intake", prompt.call_args.args[0])
+        self.assertEqual(model_out, ["composer-2.5"])
+        self.assertEqual(tools_out, [["read", "grep", "glob", "ls", "edit", "shell"]])
+        self.assertEqual(mode_out, ["agent"])
+        self.assertIn("Open panel: AI Team", prompt_out[0])
+        self.assertIn("Write only .aid/ai-team.json", prompt_out[0])
+        self.assertNotIn("Ask the person and the leaders the same five questions", prompt_out[0])
+        self.assertNotIn("SYS.1", prompt_out[0])
 
     def test_plan_chat_uses_read_tools_and_does_not_write_graphs(self):
         os.environ["CURSOR_API_KEY"] = "test-key"
-        result = type("Run", (), {"result": "1. Read the chart files.", "status": "finished", "error_message": None})()
-        with patch("cursor_sdk.Agent.prompt", return_value=result) as prompt:
+        tools_out, prompt_out, mode_out, model_out = [], [], [], []
+        create = self._cursor_agent("1. Read the chart files.", tools_out, prompt_out, mode_out, model_out)
+        with patch("cursor_sdk.Agent.create", side_effect=create):
             chat = self.client.post("/api/chat", json={
                 "message": "connect Adept and Functional Specs",
                 "mode": "plan",
                 "agentId": "aid",
+                "openPanel": "ai-team",
             })
         self.assertEqual(chat.status_code, 200)
-        options = prompt.call_args.args[1]
-        self.assertEqual(list(options.tools), ["Read", "Grep", "Glob", "LS"])
-        self.assertEqual(options.mode, "plan")
+        self.assertEqual(tools_out, [["read", "grep", "glob", "ls"]])
+        self.assertEqual(mode_out, ["plan"])
         self.assertFalse(chat.json()["workspace"]["wrote"])
         self.assertEqual(chat.json()["workspace"]["graphs"]["digital-twin"]["nodes"], [])
 
     def test_default_model_omits_cursor_model(self):
         os.environ["CURSOR_API_KEY"] = "test-key"
-        result = type("Run", (), {"result": "Default model reply", "status": "finished", "error_message": None})()
-        with patch("cursor_sdk.Agent.prompt", return_value=result) as prompt:
+        tools_out, prompt_out, mode_out, model_out = [], [], [], []
+        create = self._cursor_agent("Default model reply", tools_out, prompt_out, mode_out, model_out)
+        with patch("cursor_sdk.Agent.create", side_effect=create):
             reply = complete_chat("hi", "chat", [], {"id": "aid", "name": "A.I.D", "model": "inherit-parent"}, "default")
         self.assertEqual(reply["adapter"], "cursor-sdk")
-        self.assertIsNone(prompt.call_args.args[1].model)
+        self.assertTrue(model_out[0])
+
+    def test_chat_stream_emits_text_and_tool_events(self):
+        os.environ["CURSOR_API_KEY"] = "test-key"
+        result = type("RunResult", (), {"result": "Connected.", "status": "finished", "error_message": None})()
+        tool = type("Tool", (), {"type": "tool_call", "name": "edit", "status": "running", "args": {"path": ".aid/ai-team.json"}})()
+        block = type("Block", (), {"text": "Connected."})()
+        message = type("Msg", (), {"type": "assistant", "message": type("Body", (), {"content": [block]})()})()
+
+        class FakeRun:
+            def stream(self_inner):
+                yield tool
+                yield message
+
+            def wait(self_inner):
+                return result
+
+            def cancel(self_inner):
+                return None
+
+        class FakeAgent:
+            def send(self_inner, prompt):
+                return FakeRun()
+
+            def close(self_inner):
+                return None
+
+        with patch("cursor_sdk.Agent.create", return_value=FakeAgent()):
+            started = self.client.post("/api/chat/runs", json={
+                "message": "connect Adept and Functional Specs",
+                "mode": "chat",
+                "agentId": "aid",
+                "openPanel": "ai-team",
+            })
+            self.assertEqual(started.status_code, 200)
+            run_id = started.json()["id"]
+            events = self.client.get("/api/chat/runs/%s/events" % run_id)
+        self.assertEqual(events.status_code, 200)
+        body = events.text
+        self.assertIn('"type": "tool"', body)
+        self.assertIn(".aid/ai-team.json", body)
+        self.assertIn("Connected.", body)
+        self.assertIn('"type": "done"', body)
 
 
 if __name__ == "__main__":

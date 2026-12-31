@@ -13,7 +13,9 @@ import type {
   OrgEdge,
   OrgNode,
   Project,
+  AiTeamPayload,
   ChatTag,
+  ChatWork,
   GitHubUser,
   Repo,
   RibbonCommand,
@@ -28,6 +30,7 @@ import type { PaneId } from "./workspace/panes";
 import { ShellProvider, type ShellState } from "./workspace/shell";
 import type { FlowCommand } from "./center/chartActions";
 import { DEFAULT_WORKSPACE_VIEW, type WorkspaceViewId } from "./workspace/views";
+import { openPanelFor } from "./chat/openPanel";
 
 function paneForCommand(id: RibbonCommand): PaneId | null {
   if (id === "explorer") return "github";
@@ -55,6 +58,12 @@ export function App() {
   const [settingsView, setSettingsView] = useState<LeaderSettingsView | null>(null);
   const [org, setOrg] = useState<OrgNode[]>([]);
   const [orgEdges, setOrgEdges] = useState<OrgEdge[]>([]);
+  const [teamNodes, setTeamNodes] = useState<OrgNode[]>([]);
+  const [teamEdges, setTeamEdges] = useState<OrgEdge[]>([]);
+  const [lastFinished, setLastFinished] = useState<Record<string, string>>({});
+  const [focusedPane, setFocusedPane] = useState<PaneId>("projects");
+  const [chatWork, setChatWork] = useState<ChatWork | null>(null);
+  const [repoTick, setRepoTick] = useState(0);
   const [owner, setOwner] = useState("demo");
   const [repo, setRepo] = useState("aid-plugin");
   const [projectId, setProjectId] = useState<string | null>(null);
@@ -86,7 +95,7 @@ export function App() {
     setLoading(true);
     setError(null);
     try {
-      const [st, eng, session, profileList, tree, repoList, issueList, projectList, orgList, workspace] = await Promise.all([
+      const [st, eng, session, profileList, tree, repoList, issueList, projectList, team, workspace] = await Promise.all([
         api.status(),
         api.engineers(),
         api.session(),
@@ -95,7 +104,7 @@ export function App() {
         api.repos(),
         api.issues(nextOwner, nextRepo),
         api.projects(nextOwner, nextRepo),
-        api.org(nextOwner, nextRepo),
+        api.aiTeam(),
         api.workspace(),
       ]);
       setStatus(st);
@@ -107,8 +116,11 @@ export function App() {
       setRepos(repoList.repos);
       setIssues(issueList.issues);
       setProjects(projectList.projects);
-      setOrg(orgList.nodes);
-      setOrgEdges(orgList.edges || []);
+      setOrg(tree.nodes);
+      setOrgEdges(tree.edges || []);
+      setTeamNodes(team.nodes);
+      setTeamEdges(team.edges || []);
+      setLastFinished(team.lastFinished || {});
       setGraphs(workspace.graphs);
       setProjectId((current) => (
         projectList.projects.some((item) => item.id === current) ? current : (projectList.projects[0]?.id || null)
@@ -218,6 +230,7 @@ export function App() {
   }
 
   function onPaneFocused(pane: PaneId) {
+    if (pane !== "github") setFocusedPane(pane);
     if (pane === "github") {
       setCommand("explorer");
       return;
@@ -228,12 +241,15 @@ export function App() {
   const refreshEngineers = useCallback(async () => {
     const eng = await api.engineers();
     setEngineers(eng.engineers);
-    const orgList = await api.org(owner, repo);
-    setOrg(orgList.nodes);
-    setOrgEdges(orgList.edges || []);
     const tree = await api.hierarchy();
     setHierarchy(tree);
-  }, [owner, repo]);
+    setOrg(tree.nodes);
+    setOrgEdges(tree.edges || []);
+    const team = await api.aiTeam();
+    setTeamNodes(team.nodes);
+    setTeamEdges(team.edges || []);
+    setLastFinished(team.lastFinished || {});
+  }, []);
 
   async function refreshLeaders() {
     const [profileList, tree] = await Promise.all([api.profiles(), api.hierarchy()]);
@@ -259,7 +275,7 @@ export function App() {
     setSavingOrg(true);
     setOrg(next);
     try {
-      const saved = await api.saveOrg(owner, repo, next);
+      const saved = await api.saveHierarchy(next);
       const kept = new Map(next.map((node) => [node.id, node]));
       setOrg(saved.nodes.map((node) => {
         const local = kept.get(node.id);
@@ -271,6 +287,7 @@ export function App() {
         };
       }));
       setOrgEdges(saved.edges || []);
+      setHierarchy(saved);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Could not save hierarchy";
       setError(message);
@@ -278,7 +295,39 @@ export function App() {
     } finally {
       setSavingOrg(false);
     }
-  }, [owner, repo]);
+  }, []);
+
+  const persistTeam = useCallback(async (next: OrgNode[], edges?: OrgEdge[]) => {
+    setSavingOrg(true);
+    setTeamNodes(next);
+    try {
+      const saved = await api.saveAiTeam(next, edges || teamEdges);
+      const kept = new Map(next.map((node) => [node.id, node]));
+      setTeamNodes(saved.nodes.map((node) => {
+        const local = kept.get(node.id);
+        if (!local) return node;
+        return {
+          ...node,
+          x: typeof node.x === "number" ? node.x : local.x,
+          y: typeof node.y === "number" ? node.y : local.y,
+        };
+      }));
+      setTeamEdges(saved.edges || []);
+      setLastFinished(saved.lastFinished || {});
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not save AI Team";
+      setError(message);
+      throw new Error(message);
+    } finally {
+      setSavingOrg(false);
+    }
+  }, [teamEdges]);
+
+  const applyAiTeam = useCallback((team: AiTeamPayload) => {
+    setTeamNodes(team.nodes);
+    setTeamEdges(team.edges || []);
+    setLastFinished(team.lastFinished || {});
+  }, []);
 
   const attachDeliverable = useCallback(async (issue: Issue, parentId: string) => {
     const kind = (issue.kind || "USR") as VKind;
@@ -318,6 +367,11 @@ export function App() {
     engineers,
     org,
     orgEdges,
+    teamNodes,
+    teamEdges,
+    lastFinished,
+    chatWork,
+    repoTick,
     owner,
     repo,
     currentRepo,
@@ -457,6 +511,7 @@ export function App() {
     },
     onAttach: (issue, parentId) => void attachDeliverable(issue, parentId),
     onCommit: persistOrg,
+    onCommitTeam: persistTeam,
     onWorkspaceView: setWorkspaceView,
     onMoveGraph: persistGraphMove,
     onGraphs: setGraphs,
@@ -464,7 +519,8 @@ export function App() {
     loading, error, repos, issues, projects, engineers, org, orgEdges, owner, repo, signedIn, user, signingIn, signInCode,
     currentRepo, currentProject, currentIssue, selectedIssue, selectedPath, fileContent, fileError, fileLoading, selectedNode, selectedEngineer,
     mode, pendingRef, pendingCite, flowCommand, flowTick, interactive, savingOrg, dialog, workspaceView, graphs, savingGraph,
-    loadAll, focus, attachDeliverable, persistOrg, persistGraphMove, refreshEngineers,
+    teamNodes, teamEdges, lastFinished, chatWork, repoTick,
+    loadAll, focus, attachDeliverable, persistOrg, persistTeam, persistGraphMove, refreshEngineers,
   ]);
 
   return (
@@ -487,16 +543,28 @@ export function App() {
         onPendingCiteUsed={() => setPendingCite(null)}
         focusTick={chatTick}
         workspaceView={workspaceView}
+        openPanel={openPanelFor(focusedPane, workspaceView)}
         onGraphs={setGraphs}
-        onChartsChanged={() => {
-          void Promise.all([api.org(owner, repo), api.workspace()]).then(([orgList, workspace]) => {
-            setOrg(orgList.nodes);
-            setOrgEdges(orgList.edges || []);
-            setGraphs(workspace.graphs);
-          }).catch(() => {
-            // Keep the last charts. A failed reload must not wipe the open views.
-          });
+        onAiTeam={applyAiTeam}
+        onHierarchy={(tree) => {
+          setHierarchy(tree);
+          setOrg(tree.nodes);
+          setOrgEdges(tree.edges || []);
         }}
+        onRepoChanged={() => {
+          setRepoTick((tick) => tick + 1);
+          if (!selectedPath) return;
+          void api.file(owner, repo, selectedPath).then(
+            (payload) => {
+              setFileContent(payload.truncated ? `${payload.content}\n\n[truncated]` : payload.content);
+              setFileError(null);
+            },
+            (err: unknown) => {
+              setFileError(err instanceof Error ? err.message : "Could not read file");
+            },
+          );
+        }}
+        onWork={setChatWork}
       />
       <footer className="status" role="status">
         <span>

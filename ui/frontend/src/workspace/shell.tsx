@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react";
 import type { FlowCommand } from "../center/chartActions";
-import type { ChatMode, ChatTag, Engineer, GitHubUser, Issue, OrgEdge, OrgNode, Project, Repo, WorkspaceGraph, WorkspaceNode } from "../types";
+import type { ChatMode, ChatTag, ChatWork, Engineer, GitHubUser, Issue, OrgEdge, OrgNode, Project, Repo, WorkspaceGraph, WorkspaceNode } from "../types";
 import type { WorkspaceViewId } from "./views";
 
 export type ShellState = {
@@ -12,6 +12,11 @@ export type ShellState = {
   engineers: Engineer[];
   org: OrgNode[];
   orgEdges: OrgEdge[];
+  teamNodes: OrgNode[];
+  teamEdges: OrgEdge[];
+  lastFinished: Record<string, string>;
+  chatWork: ChatWork | null;
+  repoTick: number;
   owner: string;
   repo: string;
   currentRepo?: Repo;
@@ -74,6 +79,7 @@ export type ShellState = {
   onDeleteSubmit: (id: string) => Promise<void>;
   onAttach: (issue: Issue, parentId: string) => void;
   onCommit: (nodes: OrgNode[]) => Promise<void>;
+  onCommitTeam: (nodes: OrgNode[], edges?: OrgEdge[]) => Promise<void>;
   onWorkspaceView: (view: WorkspaceViewId) => void;
   onMoveGraph: (view: WorkspaceViewId, nodes: WorkspaceNode[]) => Promise<void>;
   onGraphs: (graphs: Record<string, WorkspaceGraph>) => void;

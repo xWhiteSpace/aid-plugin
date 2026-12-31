@@ -329,30 +329,5 @@ def apply_chat_graph(
     reply: str | None = None,
     mode: str = "chat",
 ) -> dict[str, Any]:
-    view = detect_view(message, requested_view)
-    if mode == "plan" or not should_write_development_graph(message):
-        parsed = None if mode == "plan" else _graph_from_reply(view, reply)
-        if not parsed or not parsed["nodes"]:
-            return current_workspace_payload(view)
-    existing = load_graph(view)
-    parsed = _graph_from_reply(view, reply)
-    if parsed and parsed["nodes"]:
-        known = {node["id"] for node in existing["nodes"]}
-        merged_nodes = [dict(node) for node in existing["nodes"]]
-        for node in parsed["nodes"]:
-            if node["id"] in known:
-                merged_nodes = [node if item["id"] == node["id"] else item for item in merged_nodes]
-            else:
-                merged_nodes.append(node)
-                known.add(node["id"])
-        merged_edges = [dict(edge) for edge in existing["edges"]]
-        edge_ids = {edge["id"] for edge in merged_edges}
-        for edge in parsed["edges"]:
-            if edge["id"] not in edge_ids:
-                merged_edges.append(edge)
-                edge_ids.add(edge["id"])
-        graph = {"view": view, "nodes": merged_nodes, "edges": merged_edges, "source": "aid"}
-    else:
-        graph = graph_from_chat(view, message, existing)
-    saved = save_graph(view, graph)
-    return {"view": view, "graph": saved, "graphs": {item: load_graph(item) for item in VIEW_IDS}, "wrote": True}
+    view = requested_view if requested_view in VIEW_IDS else DEFAULT_VIEW
+    return current_workspace_payload(view)

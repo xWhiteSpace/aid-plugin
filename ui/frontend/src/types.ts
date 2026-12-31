@@ -75,6 +75,22 @@ export type HierarchyPayload = {
   rankOrder?: string[];
 };
 
+export type AiTeamPayload = {
+  nodes: OrgNode[];
+  edges: OrgEdge[];
+  source?: string;
+  lastFinished?: Record<string, string>;
+};
+
+export type ChatWork = {
+  running: boolean;
+  engineerId: string;
+  task: string;
+  tool: string;
+  path: string;
+  openPanel: string;
+};
+
 export type ChatMode = "chat" | "plan";
 
 export type Engineer = {

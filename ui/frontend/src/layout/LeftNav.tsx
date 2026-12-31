@@ -10,6 +10,7 @@ type Props = {
   selectedPath?: string | null;
   loading: boolean;
   error?: string | null;
+  refreshTick?: number;
   onRetry: () => void;
   onSelectFile: (path: string) => void;
 };
@@ -104,7 +105,7 @@ export function LeftNav(props: Props) {
     return () => {
       cancelled = true;
     };
-  }, [props.owner, props.repo]);
+  }, [props.owner, props.repo, props.refreshTick]);
 
   async function onToggle(path: string) {
     const expanded = !!tree.open[path];

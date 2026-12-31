@@ -59,6 +59,14 @@ def org_cache_path() -> Path:
     return aid_home() / "org.json"
 
 
+def hierarchy_path() -> Path:
+    return aid_home() / "hierarchy.json"
+
+
+def ai_team_path() -> Path:
+    return aid_home() / "ai-team.json"
+
+
 def workspace_dir() -> Path:
     return aid_home() / "workspace"
 

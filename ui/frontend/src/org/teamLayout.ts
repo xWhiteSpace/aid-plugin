@@ -75,7 +75,7 @@ export function teamRosterOrg(org: OrgNode[], engineers: Engineer[]): OrgNode[] 
 }
 
 const CARD_W = 292;
-const CARD_H = 214;
+const CARD_H = 268;
 const CARD_GAP_X = 28;
 const CARD_GAP_Y = 36;
 const CARD_COLS = 3;

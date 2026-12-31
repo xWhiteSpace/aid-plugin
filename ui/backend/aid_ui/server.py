@@ -5,7 +5,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -20,11 +20,19 @@ from aid_ui.github import (
     poll_device_login,
     start_device_login,
 )
-from aid_ui.org import default_org, leader_rank_order, load_org_cache, resolve_org, save_org_cache, validate_org
+from aid_ui.chat_run import isolated_complete, start_run, stop_run, stream_events
+from aid_ui.org import (
+    leader_rank_order,
+    load_org_cache,
+    resolve_ai_team,
+    resolve_org,
+    save_ai_team,
+    save_org_cache,
+)
 from aid_ui.paths import frontend_dist
 from aid_ui.profiles import get_profile, list_profiles, save_project_profile
 from aid_ui.runtime import complete_chat, cursor_models_payload, status_payload, try_agentos
-from aid_ui.workspace import apply_chat_graph, load_all_graphs, load_graph, save_positions
+from aid_ui.workspace import load_all_graphs, load_graph, save_positions
 
 
 class HireBody(BaseModel):
@@ -67,6 +75,7 @@ class ChatBody(BaseModel):
     agentId: str | None = None
     issueRefs: list[dict[str, Any]] = Field(default_factory=list)
     workspaceView: str | None = None
+    openPanel: str | None = None
 
 
 class OrgBody(BaseModel):
@@ -279,9 +288,29 @@ def create_base_app() -> FastAPI:
 
     @app.get("/api/hierarchy")
     def get_hierarchy() -> dict[str, Any]:
-        data = default_org()
+        data = resolve_org()
         data["rankOrder"] = leader_rank_order(data)
         return data
+
+    @app.put("/api/hierarchy")
+    def put_hierarchy(body: OrgBody) -> dict[str, Any]:
+        try:
+            saved = save_org_cache(body.model_dump())
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        saved["rankOrder"] = leader_rank_order(saved)
+        return saved
+
+    @app.get("/api/ai-team")
+    def get_ai_team() -> dict[str, Any]:
+        return resolve_ai_team()
+
+    @app.put("/api/ai-team")
+    def put_ai_team(body: OrgBody) -> dict[str, Any]:
+        try:
+            return save_ai_team(body.model_dump())
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
 
     @app.get("/api/org")
     def get_org(owner: str | None = None, repo: str | None = None) -> dict[str, Any]:
@@ -314,39 +343,74 @@ def create_base_app() -> FastAPI:
                 saved["githubError"] = str(exc)
         return {"live": client.live, **saved}
 
-    @app.post("/api/chat")
-    def chat(body: ChatBody) -> dict[str, Any]:
-        engineer = get_engineer(body.agentId or "req-guardian")
+    def chat_engineer(agent_id: str | None) -> dict[str, Any]:
+        engineer = get_engineer(agent_id or "aid")
         if engineer is None:
-            profile = get_profile(body.agentId or "aid") or get_profile("aid")
+            profile = get_profile(agent_id or "aid") or get_profile("aid")
             if profile:
                 engineer = {
                     "id": profile["id"],
                     "name": profile.get("name") or profile["id"],
-                    "instructions": (profile.get("instructions") or {}).get("team")
-                    or profile.get("coreObjective")
-                    or "",
+                    "description": profile.get("coreObjective") or profile.get("roleProfile") or "",
+                    "coreObjective": profile.get("coreObjective") or "",
                     "kinds": list(VMODEL_KINDS),
                 }
             else:
                 engineer = {
                     "id": "aid",
                     "name": "A.I.D",
-                    "instructions": "You are the A.I.D team coordinator.",
+                    "description": "Coordinate the user's AI team.",
                     "kinds": list(VMODEL_KINDS),
                 }
+        return engineer
+
+    @app.post("/api/chat")
+    def chat(body: ChatBody) -> dict[str, Any]:
+        engineer = chat_engineer(body.agentId)
         mode = body.mode if body.mode in ("chat", "plan") else "chat"
-        result = complete_chat(body.message, mode, body.issueRefs, engineer, body.model)
         try:
-            written = apply_chat_graph(body.message, body.workspaceView, result.get("content"), mode)
+            return isolated_complete(
+                body.message,
+                mode,
+                body.issueRefs,
+                engineer,
+                body.model,
+                body.openPanel,
+                body.workspaceView,
+            )
+        except RuntimeError as exc:
+            raise HTTPException(409, str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
-        result["workspace"] = written
+
+    @app.post("/api/chat/runs")
+    def chat_start(body: ChatBody) -> dict[str, Any]:
+        engineer = chat_engineer(body.agentId)
+        mode = body.mode if body.mode in ("chat", "plan") else "chat"
         try:
-            result["org"] = load_org_cache() or resolve_org()
-        except (OSError, ValueError):
-            result["org"] = None
-        return result
+            return start_run(
+                body.message,
+                mode,
+                body.issueRefs,
+                engineer,
+                body.model,
+                body.openPanel,
+                body.workspaceView,
+            )
+        except RuntimeError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.get("/api/chat/runs/{run_id}/events")
+    def chat_events(run_id: str) -> StreamingResponse:
+        return StreamingResponse(stream_events(run_id), media_type="text/event-stream")
+
+    @app.post("/api/chat/runs/{run_id}/stop")
+    def chat_stop(run_id: str) -> dict[str, Any]:
+        return stop_run(run_id)
+
+    @app.post("/api/chat/stop")
+    def chat_stop_active() -> dict[str, Any]:
+        return stop_run()
 
     @app.get("/api/workspace")
     def get_workspace() -> dict[str, Any]:
@@ -392,7 +456,7 @@ def create_base_app() -> FastAPI:
             return jsonrpc_error(req_id, -32601, "method not found")
         params = payload.get("params") or {}
         text = message_text(params if isinstance(params, dict) else {})
-        result = complete_chat(text, "chat", [], engineer, None)
+        result = complete_chat(text, "chat", [], engineer, None, "ai-team")
         return completed_task(result["content"], req_id)
 
     @app.post("/a2a/teams/aid-team")
@@ -408,7 +472,7 @@ def create_base_app() -> FastAPI:
             "name": "A.I.D",
             "instructions": "Coordinate the A.I.D team.",
         }
-        result = complete_chat(text, "chat", [], engineer, None)
+        result = complete_chat(text, "chat", [], engineer, None, "ai-team")
         return completed_task(result["content"], req_id)
 
     dist = frontend_dist()

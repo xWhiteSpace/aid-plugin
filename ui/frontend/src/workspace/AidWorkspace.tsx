@@ -107,11 +107,13 @@ export const AidWorkspace = forwardRef<WorkspaceHandle, { onPaneFocused: (pane: 
         if (tabsetId) {
           if (model.maximizedTabsetId && model.maximizedTabsetId !== tabsetId) api.restoreTabset();
           api.selectTab(pane);
+          onPaneFocused(pane);
           return;
         }
         const tab = paneTab(pane);
         if (pane === "github") {
           api.addTab(tab, { select: true, target: { edge: "left" }, size: "10%" });
+          onPaneFocused(pane);
           return;
         }
         if (tabsetExists(model, "tabset-center")) {
@@ -119,6 +121,7 @@ export const AidWorkspace = forwardRef<WorkspaceHandle, { onPaneFocused: (pane: 
         } else {
           api.addTab(tab, { select: true, target: { edge: "right" }, size: "320px" });
         }
+        onPaneFocused(pane);
       },
       resetLayout() {
         const next = defaultWorkspaceModel(isNarrow());
@@ -126,7 +129,7 @@ export const AidWorkspace = forwardRef<WorkspaceHandle, { onPaneFocused: (pane: 
         setInitialModel(next);
         setLayoutEpoch((epoch) => epoch + 1);
       },
-    }), [persist, workspaceRef]);
+    }), [onPaneFocused, persist, workspaceRef]);
 
     return (
       <Workspace
@@ -144,9 +147,13 @@ export const AidWorkspace = forwardRef<WorkspaceHandle, { onPaneFocused: (pane: 
         renderTabsetToolbar={renderTabsetToolbar}
         onModelChanged={(model, meta) => {
           persist(model);
-          if (meta.reason !== "select" && meta.reason !== "add" && meta.reason !== "move") return;
-          const pane = selectedPane(model, workspaceRef.current?.getActiveTabsetId());
-          if (pane) onPaneFocused(pane);
+          const activeId = workspaceRef.current?.getActiveTabsetId();
+          const active = selectedPane(model, activeId);
+          const center = selectedPane(model, "tabset-center");
+          const pane = active && active !== "github" ? active : center || active;
+          if (!pane) return;
+          if (meta.reason && meta.reason !== "select" && meta.reason !== "add" && meta.reason !== "move") return;
+          onPaneFocused(pane);
         }}
       />
     );

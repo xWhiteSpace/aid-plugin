@@ -14,7 +14,13 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github"> }) {
   const shell = useShell();
   const title = PANE_TITLES[pane];
   return (
-    <section className="center" aria-label={title}>
+    <section className={`center${shell.chatWork?.running ? " is-working" : ""}`} aria-label={title} data-pane={pane}>
+      {shell.chatWork?.running ? (
+        <p className="chart-working-banner" role="status">
+          {shell.chatWork.tool || "Working"}
+          {shell.chatWork.path ? ` · ${shell.chatWork.path}` : ""}
+        </p>
+      ) : null}
       {shell.loading ? (
         <div className="pane-loading">
           <div className="skeleton" />
@@ -80,15 +86,17 @@ function CenterPane({ pane }: { pane: Exclude<PaneId, "github"> }) {
           <AiTeam
             engineers={shell.engineers}
             issues={shell.issues}
-            org={shell.org}
-            orgEdges={shell.orgEdges}
+            org={shell.teamNodes}
+            orgEdges={shell.teamEdges}
+            lastFinished={shell.lastFinished}
+            chatWork={shell.chatWork}
             selectedId={shell.selectedEngineer}
             onSelect={shell.onSelectEngineer}
             onHire={shell.onHire}
             onEdit={shell.onEdit}
             onDelete={shell.onDelete}
             onTag={shell.onTagCite}
-            onCommit={shell.onCommit}
+            onCommit={shell.onCommitTeam}
             saving={shell.savingOrg}
             flowCommand={shell.flowCommand}
             flowTick={shell.flowTick}
@@ -135,12 +143,13 @@ export function PaneHost({ pane }: { pane: PaneId }) {
   const shell = useShell();
   if (pane === "github") {
     return (
-      <LeftNav
+        <LeftNav
         owner={shell.owner}
         repo={shell.repo}
         selectedPath={shell.selectedPath}
         loading={shell.loading}
         error={shell.error}
+        refreshTick={shell.repoTick}
         onRetry={shell.onRetry}
         onSelectFile={shell.onSelectFile}
       />

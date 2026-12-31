@@ -31,7 +31,6 @@ import {
   inferDirection,
   layoutGraph,
   mergePositions,
-  collaboratesFlowEdges,
   orgToFlow,
   stampPositions,
   type FlowOrgData,
@@ -384,9 +383,9 @@ export function OrgChart({
   const structureKey = useMemo(
     () => [
       liveNodes.map((node) => `${node.id}:${node.parentId ?? ""}:${node.type}:${node.label}:${node.kind ?? ""}:${node.issueNumber ?? ""}`).join("|"),
-      orgEdges.filter((edge) => edge.relationship === "collaborates").map((edge) => edge.id).join("|"),
+      "",
     ].join("::"),
-    [liveNodes, orgEdges],
+    [liveNodes],
   );
   const descriptionKey = useMemo(
     () => engineers.map((eng) => `${eng.id}:${eng.description}`).join("|"),
@@ -448,7 +447,6 @@ export function OrgChart({
     });
     setRfEdges(withFlowingEdges([
       ...flow.edges.filter((edge) => !hidden.has(edge.source) && !hidden.has(edge.target)),
-      ...collaboratesFlowEdges(orgEdges, new Set(visible.map((node) => node.id))),
     ], pickedRef.current, session.local.edgeShape));
     if (laidOutDir.current !== direction) {
       laidOutDir.current = direction;

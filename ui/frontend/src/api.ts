@@ -6,6 +6,7 @@ import type {
   Issue,
   IssueComment,
   LeaderProfile,
+  AiTeamPayload,
   OrgEdge,
   OrgNode,
   Project,
@@ -55,6 +56,19 @@ export const api = {
       body: JSON.stringify(body),
     }).then((r) => readJson<LeaderProfile>(r)),
   hierarchy: () => fetch("/api/hierarchy").then((r) => readJson<HierarchyPayload>(r)),
+  saveHierarchy: (nodes: OrgNode[], edges?: OrgEdge[]) =>
+    fetch("/api/hierarchy", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nodes, edges }),
+    }).then((r) => readJson<HierarchyPayload>(r)),
+  aiTeam: () => fetch("/api/ai-team").then((r) => readJson<AiTeamPayload>(r)),
+  saveAiTeam: (nodes: OrgNode[], edges?: OrgEdge[]) =>
+    fetch("/api/ai-team", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nodes, edges }),
+    }).then((r) => readJson<AiTeamPayload>(r)),
   hire: (body: Partial<Engineer> & { name: string }) =>
     fetch("/api/engineers", {
       method: "POST",
@@ -130,6 +144,7 @@ export const api = {
     model?: string;
     issueRefs: Array<{ number: number; title: string; kind?: string | null }>;
     workspaceView?: string;
+    openPanel?: string;
   }) =>
     fetch("/api/chat", {
       method: "POST",
@@ -143,6 +158,25 @@ export const api = {
         workspace?: { view: string; graph: WorkspaceGraph; graphs: Record<string, WorkspaceGraph> };
       }>(r),
     ),
+  chatStart: (body: {
+    message: string;
+    mode: "chat" | "plan";
+    agentId?: string;
+    model?: string;
+    issueRefs: Array<{ number: number; title: string; kind?: string | null }>;
+    workspaceView?: string;
+    openPanel?: string;
+  }) =>
+    fetch("/api/chat/runs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((r) => readJson<{ id: string; openPanel: string; engineerId: string }>(r)),
+  chatStop: (runId: string) =>
+    fetch(`/api/chat/runs/${encodeURIComponent(runId)}/stop`, { method: "POST" }).then((r) =>
+      readJson<{ ok: boolean }>(r),
+    ),
+  chatEventsUrl: (runId: string) => `/api/chat/runs/${encodeURIComponent(runId)}/events`,
   workspace: () => fetch("/api/workspace").then((r) => readJson<WorkspacePayload>(r)),
   workspaceGraph: (view: string) =>
     fetch(`/api/workspace/${encodeURIComponent(view)}`).then((r) => readJson<WorkspaceGraph>(r)),

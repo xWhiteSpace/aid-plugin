@@ -111,27 +111,47 @@ class HierarchyEdgeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_org(bad)
 
-    def test_collaborates_edge_saves_and_survives_node_only_put(self):
-        data = default_org()
-        data["edges"] = list(data["edges"]) + [{
+    def test_collaborates_edge_saves_on_ai_team_only(self):
+        team = self.client.get("/api/ai-team").json()
+        team["edges"] = [{
             "id": "collaborates:role-adept:role-functional-specs",
             "source": "role-adept",
             "target": "role-functional-specs",
             "relationship": "collaborates",
         }]
-        saved = self.client.put("/api/org", json=data)
+        saved = self.client.put("/api/ai-team", json=team)
         self.assertEqual(saved.status_code, 200)
         self.assertTrue(any(
             edge["relationship"] == "collaborates"
             and {edge["source"], edge["target"]} == {"role-adept", "role-functional-specs"}
             for edge in saved.json()["edges"]
         ))
-        moved = self.client.put("/api/org", json={"nodes": saved.json()["nodes"]})
+        moved = self.client.put("/api/ai-team", json={"nodes": saved.json()["nodes"]})
         self.assertEqual(moved.status_code, 200)
         self.assertTrue(any(edge["relationship"] == "collaborates" for edge in moved.json()["edges"]))
-        loaded = self.client.get("/api/org").json()
-        self.assertTrue(any(edge["relationship"] == "reports-to" for edge in loaded["edges"]))
+        hierarchy = self.client.get("/api/hierarchy").json()
+        self.assertTrue(any(edge["relationship"] == "reports-to" for edge in hierarchy["edges"]))
+        self.assertFalse(any(edge["relationship"] == "collaborates" for edge in hierarchy["edges"]))
+        loaded = self.client.get("/api/ai-team").json()
         self.assertTrue(any(edge["relationship"] == "collaborates" for edge in loaded["edges"]))
+
+    def test_hierarchy_write_does_not_change_ai_team(self):
+        before = self.client.get("/api/ai-team").json()
+        hierarchy = self.client.get("/api/hierarchy").json()
+        nodes = []
+        for node in hierarchy["nodes"]:
+            item = dict(node)
+            if item.get("engineerId") == "adept":
+                item["parentId"] = "role-req-guardian"
+            nodes.append(item)
+        saved = self.client.put("/api/hierarchy", json={"nodes": nodes, "edges": hierarchy["edges"]})
+        self.assertEqual(saved.status_code, 200)
+        after = self.client.get("/api/ai-team").json()
+        self.assertEqual(after["edges"], before["edges"])
+        self.assertEqual(
+            [node["id"] for node in after["nodes"]],
+            [node["id"] for node in before["nodes"]],
+        )
 
     def test_api_hierarchy_rank_and_edges(self):
         body = self.client.get("/api/hierarchy").json()
