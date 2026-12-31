@@ -5,6 +5,7 @@ import { icons } from "../icons";
 import type { AiTeamPayload, ChatMessage, ChatMode, ChatTag, ChatWork, CursorModel, Engineer, HierarchyPayload, Issue, WorkspaceGraph } from "../types";
 import type { WorkspaceViewId } from "../workspace/views";
 import { resolveOpenPanel } from "../chat/openPanel";
+import { applyToolEvent, chatWorkFromGraph, emptyRunGraph, finishRunGraph, type RunGraph } from "../chat/runGraph";
 
 type Recog = {
   lang: string;
@@ -229,14 +230,12 @@ export function ChatRail({
     setError(null);
     const speaker = speakers.find((item) => item.id === agentId)?.name || "A.I.D";
     const panel = resolveOpenPanel(openPanel, workspaceView || "digital-twin");
-    onWork?.({
-      running: true,
-      engineerId: agentId,
-      task: text || cited,
-      tool: "",
-      path: "",
-      openPanel: panel,
-    });
+    const task = text || cited;
+    let graph: RunGraph = emptyRunGraph();
+    const publish = (running: boolean, runStatus: "" | "running" | "done" | "error" = running ? "running" : "") => {
+      onWork?.(chatWorkFromGraph(graph, { running, engineerId: agentId, task, openPanel: panel, runStatus }));
+    };
+    publish(true, "running");
     try {
       const started = await api.chatStart({
         message,
@@ -293,16 +292,14 @@ export function ChatRail({
           if (event.type === "tool") {
             const toolLine = [event.name, event.path].filter(Boolean).join(" ");
             setLiveTool(toolLine);
-            onWork?.({
-              running: true,
-              engineerId: agentId,
-              task: text || cited,
-              tool: event.name || "",
-              path: event.path || "",
-              openPanel: panel,
-            });
+            graph = applyToolEvent(graph, { name: event.name, path: event.path, status: event.status }, agentId);
+            publish(true, "running");
           }
-          if (event.type === "error" && event.text) setError(event.text);
+          if (event.type === "error" && event.text) {
+            setError(event.text);
+            graph = finishRunGraph(graph, "error");
+            publish(true, "error");
+          }
           if (event.type === "done") donePayload = event;
         }
       }
@@ -313,6 +310,9 @@ export function ChatRail({
       if (donePayload?.hierarchy && panel === "hierarchy") onHierarchy?.(donePayload.hierarchy);
       if (donePayload?.repoChanged) onRepoChanged?.();
       if (donePayload?.error) setError(donePayload.error);
+      const failed = Boolean(donePayload?.error);
+      graph = finishRunGraph(graph, failed ? "error" : "done");
+      publish(false, failed ? "error" : "done");
       adapter = donePayload?.adapter || adapter;
       const finalText = (donePayload?.text || content || liveText || "").trim() || "The run finished with no text.";
       setMessages((m) => [
@@ -321,12 +321,13 @@ export function ChatRail({
       ]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Chat failed");
+      graph = finishRunGraph(graph, "error");
+      publish(false, "error");
     } finally {
       setSending(false);
       setRunId(null);
       setLiveText("");
       setLiveTool("");
-      onWork?.(null);
     }
   }
 

@@ -82,6 +82,28 @@ export type AiTeamPayload = {
   lastFinished?: Record<string, string>;
 };
 
+export type RunStatus = "running" | "done" | "error";
+
+export type RunNode = {
+  id: string;
+  kind: "tool" | "file";
+  label: string;
+  tool: string;
+  path: string;
+  status: RunStatus;
+  memberId: string;
+  callId: string;
+};
+
+export type RunEdge = {
+  id: string;
+  source: string;
+  target: string;
+  kind: "spawn" | "read" | "write";
+  status: RunStatus;
+  callId: string;
+};
+
 export type ChatWork = {
   running: boolean;
   engineerId: string;
@@ -89,6 +111,11 @@ export type ChatWork = {
   tool: string;
   path: string;
   openPanel: string;
+  callId: string;
+  toolStatus: RunStatus | "";
+  runStatus: RunStatus | "";
+  nodes: RunNode[];
+  edges: RunEdge[];
 };
 
 export type ChatMode = "chat" | "plan";

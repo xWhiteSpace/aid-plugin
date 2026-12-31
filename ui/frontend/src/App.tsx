@@ -515,6 +515,7 @@ export function App() {
     onWorkspaceView: setWorkspaceView,
     onMoveGraph: persistGraphMove,
     onGraphs: setGraphs,
+    onClearWork: () => setChatWork(null),
   }), [
     loading, error, repos, issues, projects, engineers, org, orgEdges, owner, repo, signedIn, user, signingIn, signInCode,
     currentRepo, currentProject, currentIssue, selectedIssue, selectedPath, fileContent, fileError, fileLoading, selectedNode, selectedEngineer,

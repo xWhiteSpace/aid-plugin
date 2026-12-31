@@ -10,15 +10,28 @@ import type { PaneId } from "./panes";
 import { PANE_TITLES } from "./panes";
 import { useShell } from "./shell";
 
+function workBanner(shell: ReturnType<typeof useShell>): string {
+  const work = shell.chatWork;
+  if (!work) return "";
+  const who = shell.engineers.find((row) => row.id === work.engineerId)?.name || (work.engineerId === "aid" ? "A.I.D" : work.engineerId);
+  const status = work.running ? "Running" : work.runStatus === "error" ? "Error" : work.runStatus === "done" ? "Done" : "";
+  return [who, work.tool || (work.running ? "Working" : ""), work.path, status].filter(Boolean).join(" · ");
+}
+
 function CenterPane({ pane }: { pane: Exclude<PaneId, "github"> }) {
   const shell = useShell();
   const title = PANE_TITLES[pane];
+  const banner = workBanner(shell);
   return (
     <section className={`center${shell.chatWork?.running ? " is-working" : ""}`} aria-label={title} data-pane={pane}>
-      {shell.chatWork?.running ? (
+      {banner ? (
         <p className="chart-working-banner" role="status">
-          {shell.chatWork.tool || "Working"}
-          {shell.chatWork.path ? ` · ${shell.chatWork.path}` : ""}
+          {banner}
+          {!shell.chatWork?.running ? (
+            <button type="button" className="chart-working-clear" onClick={shell.onClearWork}>
+              Clear
+            </button>
+          ) : null}
         </p>
       ) : null}
       {shell.loading ? (

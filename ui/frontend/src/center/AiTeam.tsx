@@ -11,12 +11,14 @@ import {
   useEdgesState,
   useNodesState,
   useReactFlow,
+  useViewport,
   type Connection,
   type Edge,
   type EdgeChange,
   type EdgeMouseHandler,
   type NodeChange,
   type NodeMouseHandler,
+  type Node,
   type NodeTypes,
   type OnConnectEnd,
   type OnReconnect,
@@ -28,8 +30,17 @@ import { applyParent, clearParents, collaboratesFlowEdges, connectionError, stam
 import { keepDraggedPositions, positionsFromNodes } from "../org/chartRefresh";
 import { formatStamp, portraitHue, portraitInitials } from "../org/agentCard";
 import { liveWorkFromIssues, workForAgent, type LiveWork } from "../org/stages";
-import { layoutTeamGraph, rosterToFlow, teamRosterOrg, type TeamAgentData, type TeamDeptData, type TeamFlowNode } from "../org/teamLayout";
-import type { ChatWork, Engineer, Issue, OrgEdge, OrgNode } from "../types";
+import { layoutTeamGraph, rosterToFlow, teamRosterOrg, type TeamAgentData, type TeamDeptData } from "../org/teamLayout";
+import type { ChatWork, Engineer, Issue, OrgEdge, OrgNode, RunNode } from "../types";
+import {
+  decorateRunEdges,
+  isRunEdgeId,
+  isRunNodeId,
+  memberNodeId,
+  placeRunNodes,
+  runFlowEdges,
+  runNodeLabel,
+} from "../chat/runGraph";
 import { dutiesForAgent } from "../org/stages";
 import { ChartActionsProvider, NodeTag, type FlowCommand } from "./chartActions";
 import { centerSelection, type ChartFlow } from "./chartViewport";
@@ -58,6 +69,7 @@ type AgentCardData = TeamAgentData & {
   duty: string;
   work: LiveWork[];
   working: boolean;
+  failed: boolean;
   job: string;
   liveTask: string;
   liveTool: string;
@@ -116,7 +128,7 @@ function DeptNode({ id, data, selected }: { id: string; data: TeamDeptData; sele
 function AgentNode({ id, data, selected }: { id: string; data: AgentCardData; selected?: boolean }) {
   return (
     <ChartCardShell id={id} selected={selected}>
-      <div className={`team-node team-agent${selected ? " selected" : ""}${data.working ? " working" : ""}`} aria-selected={selected}>
+      <div className={`team-node team-agent${selected ? " selected" : ""}${data.working ? " working" : ""}${data.failed ? " failed" : ""}`} aria-selected={selected}>
         <NodePorts parentLimit />
         <div className="id-card-motion">
           <NodeTag label={data.name} />
@@ -139,10 +151,13 @@ function AgentNode({ id, data, selected }: { id: string; data: AgentCardData; se
           </div>
           {data.working ? (
             <div className="team-agent-work">
-              {data.liveTask || workLine(data.work) || "Working"}
+              Running
+              {data.liveTask ? ` · ${data.liveTask}` : workLine(data.work) ? ` · ${workLine(data.work)}` : ""}
               {data.liveTool ? ` · ${data.liveTool}` : ""}
               {data.livePath ? ` · ${data.livePath}` : ""}
             </div>
+          ) : data.failed ? (
+            <div className="team-agent-error">Error</div>
           ) : (
             <div className="team-agent-idle">Idle</div>
           )}
@@ -154,10 +169,36 @@ function AgentNode({ id, data, selected }: { id: string; data: AgentCardData; se
   );
 }
 
+function RunGlyph({ data, selected, kind }: { data: RunNode; selected?: boolean; kind: "tool" | "file" }) {
+  const { zoom } = useViewport();
+  const scale = zoom < 0.7 ? Math.min(1.8, 0.7 / Math.max(zoom, 0.25)) : 1;
+  return (
+    <div
+      className={`team-node team-run team-run-${kind} is-${data.status}${selected ? " selected" : ""}`}
+      style={{ transform: scale === 1 ? undefined : `scale(${scale})`, transformOrigin: "left center" }}
+    >
+      <NodePorts />
+      <div className="team-run-kind">{kind === "tool" ? "Tool" : "File"}</div>
+      <div className="team-run-label">{runNodeLabel(data)}</div>
+      <div className="team-run-status">{data.status === "running" ? "Running" : data.status === "error" ? "Error" : "Done"}</div>
+    </div>
+  );
+}
+
+function ToolNode({ data, selected }: { data: RunNode; selected?: boolean }) {
+  return <RunGlyph data={data} selected={selected} kind="tool" />;
+}
+
+function FileNode({ data, selected }: { data: RunNode; selected?: boolean }) {
+  return <RunGlyph data={data} selected={selected} kind="file" />;
+}
+
 const nodeTypes = {
   teamRoot: RootNode,
   teamDept: DeptNode,
   teamAgent: AgentNode,
+  teamTool: ToolNode,
+  teamFile: FileNode,
 } satisfies NodeTypes;
 
 function cardData(
@@ -170,12 +211,14 @@ function cardData(
   const mine = engineer ? workForAgent(engineer, work) : [];
   const memberId = engineer?.id || fallback.engineerId;
   const live = Boolean(chatWork?.running && memberId && chatWork.engineerId === memberId);
+  const failed = Boolean(!chatWork?.running && chatWork?.runStatus === "error" && memberId && chatWork.engineerId === memberId);
   const duties = memberId ? dutiesForAgent(memberId) : [];
   return {
     ...fallback,
     duty: engineer?.description || fallback.name || "",
     work: mine,
     working: live,
+    failed,
     job: duties.map((duty) => duty.label).join(" · ") || engineer?.kinds.join(" · ") || "",
     liveTask: live ? chatWork?.task || "" : "",
     liveTool: live ? chatWork?.tool || "" : "",
@@ -197,17 +240,52 @@ function cardData(
   };
 }
 
+function paintTeamEdges(
+  edges: Edge[],
+  picked: { kind: "node" | "edge"; id: string } | null,
+  shape: Parameters<typeof withFlowingEdges>[2],
+): Edge[] {
+  const team = edges.filter((edge) => !isRunEdgeId(edge.id));
+  const run = edges.filter((edge) => isRunEdgeId(edge.id));
+  return [...withFlowingEdges(team, picked, shape), ...decorateRunEdges(run, shape)];
+}
+
+function mergeRunWork(nodes: Node[], edges: Edge[], chatWork?: ChatWork | null, lookupNodes?: Node[]): { nodes: Node[]; edges: Edge[] } {
+  const teamNodes = nodes.filter((node) => !isRunNodeId(node.id));
+  const teamEdges = edges.filter((edge) => !isRunEdgeId(edge.id));
+  const members = (lookupNodes || teamNodes).filter((node) => !isRunNodeId(node.id));
+  if (!chatWork?.nodes.length) return { nodes: teamNodes, edges: teamEdges };
+  const chartId = memberNodeId(members, chatWork.engineerId);
+  if (!chartId) return { nodes: teamNodes, edges: teamEdges };
+  const member = members.find((node) => node.id === chartId);
+  if (!member) return { nodes: teamNodes, edges: teamEdges };
+  const width = Number(member.style?.width) || Number(member.measured?.width) || 292;
+  const height = Number(member.style?.height) || Number(member.measured?.height) || 268;
+  const abs = positionsAbsolute(members).get(member.id) || member.position;
+  const runNodes = placeRunNodes(
+    { id: member.id, x: abs.x, y: abs.y, w: width, h: height },
+    chatWork.nodes,
+  ).map((node) => ({ ...node, selected: nodes.some((item) => item.id === node.id && item.selected) }));
+  return {
+    nodes: [...teamNodes, ...runNodes],
+    edges: [...teamEdges, ...runFlowEdges(chatWork.edges, chartId, chatWork.engineerId)],
+  };
+}
+
 function decorateNodes(
-  nodes: TeamFlowNode[],
+  nodes: Node[],
   engineers: Engineer[],
   issues: Issue[],
   chatWork?: ChatWork | null,
   lastFinished?: Record<string, string>,
-): TeamFlowNode[] {
+): Node[] {
   const byId = new Map(engineers.map((row) => [row.id, row]));
   const work = liveWorkFromIssues(issues);
   return nodes.map((node) => {
     if (node.type !== "teamAgent") {
+      return { ...node, selected: Boolean(node.selected) };
+    }
+    if (isRunNodeId(node.id)) {
       return { ...node, selected: Boolean(node.selected) };
     }
     const data = node.data as TeamAgentData;
@@ -279,10 +357,11 @@ function ChartCanvas({
   savedViewport,
   chrome,
   reconnectOk,
+  followIds,
 }: {
-  rfNodes: TeamFlowNode[];
+  rfNodes: Node[];
   rfEdges: Edge[];
-  onNodesChange: (changes: NodeChange<TeamFlowNode>[]) => void;
+  onNodesChange: (changes: NodeChange<Node>[]) => void;
   onEdgesChange: (changes: EdgeChange<Edge>[]) => void;
   onConnect: (connection: Connection) => void;
   onReconnect: OnReconnect;
@@ -290,7 +369,7 @@ function ChartCanvas({
   onConnectEnd: OnConnectEnd;
   isValidConnection: (connection: Connection | Edge) => boolean;
   onNodeDragStart: () => void;
-  onNodeDrag: (_event: unknown, node: TeamFlowNode) => void;
+  onNodeDrag: (_event: unknown, node: Node) => void;
   onNodeDragStop: () => void;
   onNodeClick: NodeMouseHandler;
   onNodeDoubleClick: NodeMouseHandler;
@@ -312,6 +391,7 @@ function ChartCanvas({
   savedViewport?: Viewport;
   chrome: ReactNode;
   reconnectOk: MutableRefObject<boolean>;
+  followIds: string[];
 }) {
   const flow = useReactFlow();
   const { fitView, zoomIn, zoomOut, setViewport } = flow;
@@ -342,6 +422,16 @@ function ChartCanvas({
     if (flowCommand === "zoomOut") void zoomOut();
     if (flowCommand === "fitView") void fitView({ padding: 0.2 });
   }, [flowTick, flowCommand, zoomIn, zoomOut, fitView]);
+
+  const followKey = followIds.join("|");
+  useEffect(() => {
+    if (!followKey) return;
+    const ids = followKey.split("|");
+    const frame = window.requestAnimationFrame(() => {
+      void fitView({ nodes: ids.map((id) => ({ id })), padding: 0.28, duration: 220 });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [followKey, fitView]);
 
   useEffect(() => {
     if (!picked || !drawerOpen) return;
@@ -436,7 +526,7 @@ export function AiTeam({
   const clipboard = useRef<CopyCard[]>([]);
   const reconnectOk = useRef(true);
   const shellRef = useRef<HTMLDivElement>(null);
-  const [rfNodes, setRfNodes] = useNodesState<TeamFlowNode>([]);
+  const [rfNodes, setRfNodes] = useNodesState<Node>([]);
   const [rfEdges, setRfEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const positions = useRef(new Map<string, { x: number; y: number }>());
   const draftRef = useRef(org);
@@ -499,22 +589,24 @@ export function AiTeam({
         keep.clear();
         keep.add(pickedRef.current.id);
       }
-      return decorateNodes(
+      const decorated = decorateNodes(
         grouped.map((node) => ({ ...node, selected: keep.has(node.id) })),
         engineersRef.current,
         issuesRef.current,
         chatWork,
         lastFinished,
       );
+      return mergeRunWork(decorated, [], chatWork).nodes;
     });
     for (const [id, pos] of positionsAbsolute(grouped)) positions.current.set(id, pos);
-    setRfEdges(withFlowingEdges(visibleEdges, pickedRef.current, session.local.edgeShape));
+    setRfEdges(paintTeamEdges(mergeRunWork(grouped, visibleEdges, chatWork).edges, pickedRef.current, session.local.edgeShape));
   }, [structureKey, selectedId, collapsed, session.local.sizes, session.local.edgeShape, orgEdges, chatWork, lastFinished, setRfNodes, setRfEdges]);
 
   useEffect(() => {
-    setRfNodes((current) =>
-      decorateNodes(
+    setRfNodes((current) => {
+      const decorated = decorateNodes(
         current.map((node) => {
+          if (isRunNodeId(node.id)) return node;
           const pos = positions.current.get(node.id);
           return pos && !node.parentId ? { ...node, position: pos } : node;
         }),
@@ -522,12 +614,18 @@ export function AiTeam({
         issues,
         chatWork,
         lastFinished,
-      ),
-    );
-  }, [issueKey, issues, engineers, selectedId, chatWork, lastFinished, setRfNodes]);
+      );
+      return mergeRunWork(decorated, [], chatWork).nodes;
+    });
+    setRfEdges((current) => {
+      const lookup = rfNodesRef.current.filter((node) => !isRunNodeId(node.id));
+      if (!lookup.length) return current;
+      return paintTeamEdges(mergeRunWork(lookup, current, chatWork).edges, pickedRef.current, session.local.edgeShape);
+    });
+  }, [issueKey, issues, engineers, selectedId, chatWork, lastFinished, setRfNodes, setRfEdges, session.local.edgeShape]);
 
   useEffect(() => {
-    setRfEdges((current) => withFlowingEdges(current, picked, session.local.edgeShape));
+    setRfEdges((current) => paintTeamEdges(current, picked, session.local.edgeShape));
   }, [picked, session.local.edgeShape, setRfEdges]);
 
   useEffect(() => {
@@ -569,10 +667,12 @@ export function AiTeam({
     }, 350);
   }
 
-  function onNodesChange(changes: NodeChange<TeamFlowNode>[]) {
+  function onNodesChange(changes: NodeChange<Node>[]) {
     setRfNodes((current) => {
       const next = applyNodeChanges(changes, current);
-      for (const [id, pos] of positionsAbsolute(next)) positions.current.set(id, pos);
+      for (const [id, pos] of positionsAbsolute(next)) {
+        if (!isRunNodeId(id)) positions.current.set(id, pos);
+      }
       return next;
     });
   }
@@ -590,6 +690,7 @@ export function AiTeam({
   }
 
   function deleteEdgeById(id: string) {
+    if (isRunEdgeId(id)) return;
     const edge = rfEdges.find((item) => item.id === id);
     if (!edge) return;
     rememberHistory();
@@ -601,7 +702,7 @@ export function AiTeam({
 
   function onChartEdgesChange(changes: EdgeChange<Edge>[]) {
     const removed = new Set(changes.filter((change) => change.type === "remove").map((change) => change.id));
-    const dropped = rfEdges.filter((edge) => removed.has(edge.id) && (edge.data as { relationship?: string } | undefined)?.relationship !== "collaborates").map((edge) => edge.target);
+    const dropped = rfEdges.filter((edge) => removed.has(edge.id) && !isRunEdgeId(edge.id) && (edge.data as { relationship?: string } | undefined)?.relationship !== "collaborates").map((edge) => edge.target);
     onEdgesChange(changes);
     if (!dropped.length) return;
     rememberHistory();
@@ -616,6 +717,7 @@ export function AiTeam({
     setPicked({ kind: "node", id: node.id });
     setDrawerOpen(true);
     session.setMenu(null);
+    if (isRunNodeId(node.id) || node.type === "teamTool" || node.type === "teamFile") return;
     const engineerId = (node.data as TeamAgentData).engineerId;
     if (engineerId) {
       onSelect(engineerId);
@@ -624,6 +726,11 @@ export function AiTeam({
   };
 
   const onNodeDoubleClick: NodeMouseHandler = (_event, node) => {
+    if (isRunNodeId(node.id) || node.type === "teamTool" || node.type === "teamFile") {
+      setPicked({ kind: "node", id: node.id });
+      setDrawerOpen(true);
+      return;
+    }
     const engineerId = (node.data as TeamAgentData).engineerId;
     if (engineerId) onEdit(engineerId);
     else {
@@ -641,6 +748,12 @@ export function AiTeam({
   const selectedEngineer = engineers.find((row) => row.id === selectedId) || null;
   const selectedNode = rfNodes.find((node) => node.id === picked?.id);
   const selectedEdge = rfEdges.find((edge) => edge.id === picked?.id);
+  const followIds = useMemo(() => {
+    if (!chatWork?.running || !chatWork.nodes.length) return [];
+    const chartId = memberNodeId(rfNodes, chatWork.engineerId);
+    if (!chartId) return [];
+    return [chartId, ...chatWork.nodes.map((node) => node.id)];
+  }, [chatWork, rfNodes]);
 
   function clearSelection() {
     setPicked(null);
@@ -657,6 +770,7 @@ export function AiTeam({
   function onConnect(connection: Connection) {
     if (!connection.source || !connection.target) return;
     if (connection.source === connection.target) return;
+    if (isRunNodeId(connection.source) || isRunNodeId(connection.target)) return;
     rememberHistory();
     const edge: OrgEdge = {
       id: `collaborates:${connection.source}:${connection.target}`,
@@ -678,6 +792,7 @@ export function AiTeam({
   }
 
   const onReconnect: OnReconnect = (oldEdge, connection) => {
+    if (isRunEdgeId(oldEdge.id)) return;
     if (!connection.source || !connection.target) return;
     let base = rosterNow();
     if (oldEdge.target !== connection.target) base = clearParents(base, [oldEdge.target]);
@@ -706,7 +821,9 @@ export function AiTeam({
   };
 
   function isValidConnection(connection: Connection | Edge) {
-    return Boolean(connection.source && connection.target && connection.source !== connection.target);
+    if (!connection.source || !connection.target || connection.source === connection.target) return false;
+    if (isRunNodeId(connection.source) || isRunNodeId(connection.target)) return false;
+    return true;
   }
 
   function tidy() {
@@ -716,13 +833,14 @@ export function AiTeam({
     positions.current = new Map(laid.nodes.map((node) => [node.id, node.position]));
     setRfNodes((current) => {
       const keep = new Set(current.filter((node) => node.selected).map((node) => node.id));
-      return decorateNodes(
+      const decorated = decorateNodes(
         applyCardChrome(laid.nodes, session.local.sizes).map((node) => ({ ...node, selected: keep.has(node.id) })),
         engineers,
         issues,
         chatWork,
         lastFinished,
       );
+      return mergeRunWork(decorated, [], chatWork).nodes;
     });
     setFitGeneration((current) => current + 1);
     queueSave();
@@ -967,6 +1085,7 @@ export function AiTeam({
                 snap={session.local.snap}
                 savedViewport={session.local.viewport}
                 reconnectOk={reconnectOk}
+                followIds={followIds}
                 chrome={
                   <ChartChrome
                     chartId="ai-team"
@@ -1025,6 +1144,12 @@ export function AiTeam({
                 <p>
                   {String(selectedEdge.label || "reports-to")}: {selectedEdge.source} → {selectedEdge.target}
                 </p>
+              ) : selectedNode?.type === "teamTool" || selectedNode?.type === "teamFile" ? (
+                <div className="team-run-detail">
+                  <p>Tool {(selectedNode.data as RunNode).tool || "tool"}</p>
+                  <p>Path {(selectedNode.data as RunNode).path || "No file"}</p>
+                  <p>Status {(selectedNode.data as RunNode).status === "running" ? "Running" : (selectedNode.data as RunNode).status === "error" ? "Error" : "Done"}</p>
+                </div>
               ) : selectedNode?.type === "teamAgent" ? (
                 <div className="id-card-full">
                   <div className="id-card-head">

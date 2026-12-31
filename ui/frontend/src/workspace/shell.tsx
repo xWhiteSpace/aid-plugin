@@ -83,6 +83,7 @@ export type ShellState = {
   onWorkspaceView: (view: WorkspaceViewId) => void;
   onMoveGraph: (view: WorkspaceViewId, nodes: WorkspaceNode[]) => Promise<void>;
   onGraphs: (graphs: Record<string, WorkspaceGraph>) => void;
+  onClearWork: () => void;
 };
 
 const ShellContext = createContext<ShellState | null>(null);
