@@ -13,6 +13,7 @@ from aid_ui.catalog import (
     list_engineers,
     parse_agent_markdown,
 )
+from aid_ui.profiles import save_project_profile
 
 
 SAMPLE = """---
@@ -101,6 +102,21 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(data["description"], "Project Adept")
             listed = next(row for row in list_engineers() if row["id"] == "adept")
             self.assertEqual(listed["description"], "Project Adept")
+            del os.environ["AID_HOME"]
+
+    def test_profile_overlay_core_objective_is_the_engineer_description(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["AID_HOME"] = tmp
+            save_project_profile("adept", {
+                "coreObjective": "Ship the kettle firmware.",
+                "instructions": {"org": "Stay on the overlay.", "team": "Ask Adept first."},
+            })
+            listed = next(row for row in list_engineers() if row["id"] == "adept")
+            self.assertEqual(listed["description"], "Ship the kettle firmware.")
+            self.assertEqual(listed["instructionsOrg"], "Stay on the overlay.")
+            self.assertEqual(listed["instructionsTeam"], "Ask Adept first.")
+            custom = Path(tmp) / "agents" / "adept.json"
+            self.assertTrue(custom.is_file())
             del os.environ["AID_HOME"]
 
 

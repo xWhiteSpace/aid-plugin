@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from aid_ui.github import GitHubClient, demo_issues, github_token, save_github_token, stored_github_token
 from aid_ui.paths import local_repo_root
-from aid_ui.runtime import build_prompt, chat_adapter, complete_chat, stub_reply
+from aid_ui.runtime import build_prompt, chat_adapter, chat_file_tools, complete_chat, stub_reply
 from aid_ui.server import create_base_app
 
 
@@ -274,7 +274,8 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(list(local_out[0].setting_sources or []), [])
         self.assertFalse(local_out[0].load_parent_rules)
         self.assertIn("Open panel: AI Team", prompt_out[0])
-        self.assertIn("Write only .aid/ai-team.json", prompt_out[0])
+        self.assertIn("AI Team owns .aid/ai-team.json for members, jobs, and collaborations", prompt_out[0])
+        self.assertIn(".aid/agents/<id>.json", prompt_out[0])
         self.assertIn("Stay inside this repo", prompt_out[0])
         self.assertNotIn("Ask the person and the leaders the same five questions", prompt_out[0])
         self.assertNotIn("SYS.1", prompt_out[0])
@@ -305,6 +306,54 @@ class ApiTests(unittest.TestCase):
         edit = build_prompt("connect Adept and Functional Specs", "chat", [], {"id": "aid", "name": "A.I.D"}, "ai-team")
         self.assertNotIn("This message is a status question", edit)
         self.assertIn("file tools and shell tools", edit)
+
+    def test_ai_team_description_rewrite_may_write_the_leader_profile(self):
+        rewrite = build_prompt(
+            "rewrite A.I.D description",
+            "chat",
+            [],
+            {"id": "aid", "name": "A.I.D"},
+            "ai-team",
+        )
+        self.assertNotIn("This message is a status question", rewrite)
+        self.assertIn("leader profile rewrite", rewrite)
+        self.assertIn(".aid/agents/<id>.json", rewrite)
+        self.assertIn("coreObjective", rewrite)
+        self.assertIn("instructions.org", rewrite)
+        self.assertIn("instructions.orgCustom", rewrite)
+        self.assertIn("instructions.project", rewrite)
+        self.assertIn("instructions.team", rewrite)
+        self.assertIn("save_project_profile", rewrite)
+        self.assertIn("Do not write agents/profiles/", rewrite)
+        self.assertIn("name the profile file that changed", rewrite)
+        self.assertIn("file tools and shell tools", rewrite)
+        self.assertNotIn("Do not write files", rewrite)
+        self.assertEqual(
+            chat_file_tools("chat", "rewrite A.I.D description", "ai-team"),
+            ("read", "grep", "glob", "ls", "edit", "shell"),
+        )
+        status = build_prompt("what is A.I.D up to?", "chat", [], {"id": "aid", "name": "A.I.D"}, "ai-team")
+        self.assertIn("This message is a status question", status)
+        self.assertIn("Do not write any file", status)
+        self.assertNotIn("leader profile rewrite", status)
+        mixed = build_prompt(
+            "rewrite what A.I.D is up to in the description",
+            "chat",
+            [],
+            {"id": "aid", "name": "A.I.D"},
+            "ai-team",
+        )
+        self.assertNotIn("This message is a status question", mixed)
+        self.assertIn("leader profile rewrite", mixed)
+        hierarchy = build_prompt(
+            "rewrite A.I.D description",
+            "chat",
+            [],
+            {"id": "aid", "name": "A.I.D"},
+            "hierarchy",
+        )
+        self.assertIn("Write only .aid/hierarchy.json", hierarchy)
+        self.assertNotIn("leader profile rewrite", hierarchy)
 
     def test_plan_chat_uses_read_tools_and_does_not_write_graphs(self):
         os.environ["CURSOR_API_KEY"] = "test-key"

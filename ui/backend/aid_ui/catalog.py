@@ -200,6 +200,19 @@ def _merge_profile_fields(row: dict[str, Any], overlay: dict[str, Any]) -> dict[
     ):
         if key in overlay and overlay[key] is not None:
             merged[key] = overlay[key]
+    if overlay.get("coreObjective") is not None and overlay.get("description") is None:
+        merged["description"] = overlay["coreObjective"]
+    instructions = overlay.get("instructions")
+    if isinstance(instructions, dict):
+        mapped = (
+            ("org", "instructionsOrg"),
+            ("orgCustom", "instructionsOrgCustom"),
+            ("project", "instructionsProj"),
+            ("team", "instructionsTeam"),
+        )
+        for src, dest in mapped:
+            if instructions.get(src) is not None and overlay.get(dest) is None:
+                merged[dest] = instructions[src]
     if merged.get("kinds"):
         merged["kinds"] = [k for k in merged["kinds"] if k in VMODEL_KINDS]
     return merged

@@ -554,6 +554,8 @@ export function App() {
         }}
         onRepoChanged={() => {
           setRepoTick((tick) => tick + 1);
+          void refreshEngineers();
+          void refreshLeaders();
           if (!selectedPath) return;
           void api.file(owner, repo, selectedPath).then(
             (payload) => {

@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from aid_ui.org import load_ai_team, load_hierarchy, save_ai_team, seed_split_charts, validate_ai_team, validate_hierarchy
-from aid_ui.paths import ai_team_path, hierarchy_path, local_repo_root, workspace_graph_path
+from aid_ui.paths import ai_team_path, hierarchy_path, local_repo_root, project_agents_dir, workspace_graph_path
 from aid_ui.runtime import (
     build_prompt,
     chat_adapter,
@@ -123,6 +123,60 @@ def restore_cwd_entity(open_panel: str, cwd_snap: bytes | None) -> None:
     src.write_bytes(cwd_snap)
 
 
+def cwd_profiles_dir() -> Path:
+    return local_repo_root() / ".aid" / "agents"
+
+
+def profile_dirs_split() -> bool:
+    return cwd_profiles_dir().resolve() != project_agents_dir().resolve()
+
+
+def snapshot_profile_dir(root: Path) -> dict[str, bytes]:
+    snap: dict[str, bytes] = {}
+    if not root.is_dir():
+        return snap
+    for path in sorted(root.glob("*.json")):
+        if path.is_file():
+            snap[path.name] = path.read_bytes()
+    return snap
+
+
+def restore_profile_dir(root: Path, snap: dict[str, bytes]) -> None:
+    if root.is_dir():
+        for path in root.glob("*.json"):
+            if path.name not in snap:
+                path.unlink()
+    if not snap:
+        return
+    root.mkdir(parents=True, exist_ok=True)
+    for name, payload in snap.items():
+        (root / name).write_bytes(payload)
+
+
+def seed_cwd_profiles() -> None:
+    if not profile_dirs_split():
+        return
+    src = project_agents_dir()
+    dest = cwd_profiles_dir()
+    if not src.is_dir():
+        return
+    dest.mkdir(parents=True, exist_ok=True)
+    for path in src.glob("*.json"):
+        dest.joinpath(path.name).write_bytes(path.read_bytes())
+
+
+def adopt_cwd_profiles() -> None:
+    if not profile_dirs_split():
+        return
+    src = cwd_profiles_dir()
+    dest = project_agents_dir()
+    if not src.is_dir():
+        return
+    dest.mkdir(parents=True, exist_ok=True)
+    for path in src.glob("*.json"):
+        dest.joinpath(path.name).write_bytes(path.read_bytes())
+
+
 def wants_move(message: str) -> bool:
     text = (message or "").lower()
     return any(word in text for word in MOVE_WORDS)
@@ -216,8 +270,12 @@ def finish_run(state: dict[str, Any], text: str, error: str | None = None) -> di
     try:
         if plan:
             restore_cwd_entity(open_panel, state.get("cwdSnap"))
+            restore_profile_dir(project_agents_dir(), state.get("profileSnap") or {})
+            if profile_dirs_split():
+                restore_profile_dir(cwd_profiles_dir(), state.get("cwdProfileSnap") or {})
         else:
             adopt_cwd_write(open_panel, state.get("cwdSnap"))
+            adopt_cwd_profiles()
             keep_positions(open_panel, state["snap"], state["message"])
             validate_open_entity(open_panel)
         restore_closed_entities(open_panel, state["snap"], plan)
@@ -229,6 +287,9 @@ def finish_run(state: dict[str, Any], text: str, error: str | None = None) -> di
             save_ai_team(team)
     except (OSError, ValueError, json.JSONDecodeError):
         restore_closed_entities(open_panel, state["snap"], True)
+        restore_profile_dir(project_agents_dir(), state.get("profileSnap") or {})
+        if profile_dirs_split():
+            restore_profile_dir(cwd_profiles_dir(), state.get("cwdProfileSnap") or {})
         error = error or "The open entity stayed on the last good file."
     root = local_repo_root()
     changed = False if plan else repo_file_changed(state["repoStamp"], root)
@@ -295,6 +356,7 @@ def start_run(
         if _active_id and _runs.get(_active_id, {}).get("live"):
             raise RuntimeError("A chat run is already working. Stop it or wait.")
         seed_cwd_from_home(panel)
+        seed_cwd_profiles()
         run_id = uuid.uuid4().hex
         state = {
             "id": run_id,
@@ -311,6 +373,8 @@ def start_run(
             "events": [],
             "snap": snapshot_entities(),
             "cwdSnap": read_bytes(cwd_entity_path(panel)),
+            "profileSnap": snapshot_profile_dir(project_agents_dir()),
+            "cwdProfileSnap": snapshot_profile_dir(cwd_profiles_dir()),
             "repoStamp": repo_mtimes(local_repo_root()),
             "handle": None,
         }
@@ -373,6 +437,9 @@ def _drive_run(run_id: str) -> None:
         _push(state, done)
     except Exception as exc:
         restore_closed_entities(state["openPanel"], state["snap"], True)
+        restore_profile_dir(project_agents_dir(), state.get("profileSnap") or {})
+        if profile_dirs_split():
+            restore_profile_dir(cwd_profiles_dir(), state.get("cwdProfileSnap") or {})
         _push(state, {"type": "error", "text": "Chat failed: %s" % exc})
         _push(state, finish_run(state, text, "Chat failed: %s" % exc))
     finally:
@@ -412,15 +479,20 @@ def isolated_complete(
 ) -> dict[str, Any]:
     panel = normalize_open_panel(open_panel, workspace_view)
     seed_cwd_from_home(panel)
+    seed_cwd_profiles()
     snap = snapshot_entities()
     stamp = repo_mtimes(local_repo_root())
     cwd_snap = read_bytes(cwd_entity_path(panel))
+    profile_snap = snapshot_profile_dir(project_agents_dir())
+    cwd_profile_snap = snapshot_profile_dir(cwd_profiles_dir())
     result = complete_chat(message, mode, refs, engineer, model, panel)
     state = {
         "openPanel": panel,
         "mode": mode,
         "snap": snap,
         "cwdSnap": cwd_snap,
+        "profileSnap": profile_snap,
+        "cwdProfileSnap": cwd_profile_snap,
         "message": message,
         "engineerId": engineer.get("id") or "aid",
         "adapter": result.get("adapter"),

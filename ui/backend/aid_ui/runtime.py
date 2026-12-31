@@ -27,11 +27,30 @@ STATUS_PHRASES = (
     "team status",
     "who is cooking",
 )
+REWRITE_VERBS = ("rewrite", "change", "update", "edit", "replace", "set")
+PROFILE_FIELD_WORDS = (
+    "description",
+    "coreobjective",
+    "core objective",
+    "org custom",
+    "org",
+    "project",
+    "team",
+)
 OPEN_PANELS = ("ai-team", "hierarchy", "conceptual", "prototype", "digital-twin")
 PANEL_JOBS = {
     "ai-team": (
         "Open panel: AI Team. This is Settings for what the user's team is doing. "
-        "Read .aid/ai-team.json first. Write only .aid/ai-team.json. "
+        "Read .aid/ai-team.json first. AI Team owns .aid/ai-team.json for members, jobs, and collaborations. "
+        "Write .aid/ai-team.json when the command changes members, jobs, or collaborations. "
+        "When the person asks to rewrite Description, Org, Org custom, Project, or Team, "
+        "write the matching leader profile overlay at .aid/agents/<id>.json. "
+        "Those fields are coreObjective (description), instructions.org, instructions.orgCustom, "
+        "instructions.project, and instructions.team. "
+        "Read the live profile first: agents/profiles/<id>.json plus .aid/agents/<id>.json when that overlay exists. "
+        "Write .aid/agents/<id>.json, the same project overlay Edit Engineer and save_project_profile store. "
+        "Do not write agents/profiles/. Keep the other profile fields. "
+        "After a rewrite, name the profile file that changed. Do not say that no files changed. "
         "Show members, the job each owns, and who works with whom. "
         "If connecting two agents cannot be drawn with reports-to, owns-stage, or produces, "
         "add a collaborates edge on AI Team. Keep existing x and y unless the person asked to move or layout. "
@@ -110,8 +129,21 @@ def status_payload(github_live: bool) -> dict[str, Any]:
     }
 
 
+def is_ai_team_profile_rewrite(message: str, open_panel: str | None = None) -> bool:
+    if normalize_open_panel(open_panel) != "ai-team":
+        return False
+    text = " ".join((message or "").lower().split())
+    if not text:
+        return False
+    has_verb = any(verb in text for verb in REWRITE_VERBS)
+    has_field = any(field in text for field in PROFILE_FIELD_WORDS)
+    return has_verb and has_field
+
+
 def is_ai_team_status_question(message: str, open_panel: str | None = None) -> bool:
     if normalize_open_panel(open_panel) != "ai-team":
+        return False
+    if is_ai_team_profile_rewrite(message, open_panel):
         return False
     text = " ".join((message or "").lower().split())
     if not text:
@@ -151,6 +183,16 @@ def live_entity_path(open_panel: str) -> str:
 
 
 def panel_job(open_panel: str, write: bool = True) -> str:
+    if open_panel == "ai-team" and not write:
+        base = (
+            "Open panel: AI Team. This is Settings for what the user's team is doing. "
+            "Read .aid/ai-team.json first. "
+            "Show members, the job each owns, and who works with whom. "
+            "Do not write .aid/ai-team.json, leader profiles, .aid/hierarchy.json, .aid/org.json, "
+            "or any file under .aid/workspace/."
+        )
+        path = live_entity_path(open_panel)
+        return "%s Live file: %s." % (base, path) if path else base
     base = PANEL_JOBS.get(open_panel) or (
         "Open panel: %s. Do not write AI Team, Hierarchy, or Development chart files." % open_panel
     )
@@ -159,6 +201,13 @@ def panel_job(open_panel: str, write: bool = True) -> str:
         return base
     if not write:
         return "%s Live file: %s." % (base, path)
+    if open_panel == "ai-team":
+        return (
+            "%s Live file: %s. Write that file for members, jobs, and collaborations. "
+            "Live leader profiles: .aid/agents/<id>.json. Write that overlay for a Description, Org, "
+            "Org custom, Project, or Team rewrite."
+            % (base, path)
+        )
     return "%s Live file: %s. Write that file." % (base, path)
 
 
@@ -218,6 +267,7 @@ def build_prompt(
     who = engineer.get("name") or engineer.get("id") or "A.I.D"
     panel = normalize_open_panel(open_panel)
     status = is_ai_team_status_question(message, panel)
+    rewrite = is_ai_team_profile_rewrite(message, panel)
     lines = [
         "Speaker: %s" % who,
         "Duty: %s" % member_duty(engineer),
@@ -233,6 +283,14 @@ def build_prompt(
     if status:
         lines.append(status_job())
         lines.append(live_ai_team_state())
+        lines.append("")
+    elif rewrite:
+        lines.append(
+            "This message is a leader profile rewrite, not a status question. "
+            "Write the matching field on .aid/agents/<id>.json. "
+            "Keep members, jobs, and collaborations on .aid/ai-team.json unless the command also changes the chart. "
+            "After the write, name the profile file that changed."
+        )
         lines.append("")
     if mode == "plan":
         lines.append("Mode: plan. Produce a numbered plan. Do not write files. Do not claim work is done.")
