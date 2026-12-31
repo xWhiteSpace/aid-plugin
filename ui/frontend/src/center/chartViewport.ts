@@ -75,9 +75,19 @@ export function edgeCenter(flow: ChartFlow, id: string): FlowPoint | null {
   return source ?? target;
 }
 
+function visibleWidth(node: Element | null): number {
+  if (!(node instanceof HTMLElement)) return 0;
+  if (node.closest("[hidden], [aria-hidden='true']")) return 0;
+  const style = window.getComputedStyle(node);
+  if (style.display === "none" || style.visibility === "hidden") return 0;
+  const rect = node.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0 ? node.offsetWidth : 0;
+}
+
 export function drawerInset(shell: ParentNode | null): number {
-  const drawer = shell?.querySelector(".prop-drawer");
-  return drawer instanceof HTMLElement ? drawer.offsetWidth : 0;
+  const local = shell?.querySelector(".prop-drawer, .side-drawer") ?? null;
+  const chat = document.querySelector(".chat-drawer");
+  return Math.max(visibleWidth(local), visibleWidth(chat));
 }
 
 export function dialogueInset(shell: HTMLElement | null): number {

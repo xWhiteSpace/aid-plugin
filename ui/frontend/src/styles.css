@@ -2196,15 +2196,88 @@ fieldset.field input[type="checkbox"] {
   text-transform: uppercase;
   color: #9ec4ff;
 }
+.rpg-line-clip {
+  max-height: 88px;
+  overflow: hidden;
+}
 .rpg-line p {
   margin: var(--s1) 0 0;
   font-size: 16px;
   line-height: 22px;
   white-space: pre-wrap;
-  max-height: 88px;
+}
+.rpg-steps { display: flex; gap: 4px; align-items: flex-start; }
+.rpg-show-all {
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--chart-line);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--caption);
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.chat-drawer {
+  position: fixed;
+  top: var(--ribbon-h);
+  right: 0;
+  bottom: var(--status-h);
+  width: min(360px, 100%);
+  z-index: 19;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: var(--s4);
+  background: var(--bg-chart-raised);
+  border-left: 1px solid var(--chart-line);
+  color: var(--ink);
+}
+.chat-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  margin-bottom: var(--s3);
+  flex: 0 0 auto;
+}
+.chat-drawer-head h2 {
+  margin: 0;
+  font-size: var(--subtitle);
+  font-weight: var(--bold);
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+}
+.chat-thread {
+  flex: 1;
+  min-height: 0;
   overflow: auto;
 }
-.rpg-steps { display: flex; gap: 4px; }
+.chat-thread-line {
+  margin: 0 0 var(--s4);
+}
+.chat-thread-line p {
+  margin: var(--s1) 0 0;
+  font-size: 16px;
+  line-height: 22px;
+  white-space: pre-wrap;
+}
+body.has-chat-rail .rpg-dialogue {
+  left: calc((100vw - min(360px, 100vw)) / 2);
+  width: min(720px, calc(100vw - min(360px, 100vw) - 48px));
+}
+body.has-chat-rail .rpg-hotzone {
+  width: min(720px, calc(100% - min(360px, 100vw) - 48px));
+}
+body.has-chat-rail .react-flow__minimap {
+  right: 376px;
+}
+body.has-chat-rail .chart-pov {
+  right: 604px;
+}
+body.has-chat-rail .hire-fab {
+  right: 372px;
+}
 .chat-key-status {
   margin: 0;
   padding: var(--s2) var(--s3);

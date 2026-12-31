@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
 import { api } from "../api";
 import { getFileDrag, getIssueDrag } from "../drag";
 import { icons } from "../icons";
@@ -6,6 +6,7 @@ import type { AiTeamPayload, ChatMessage, ChatMode, ChatTag, ChatWork, CursorMod
 import type { WorkspaceViewId } from "../workspace/views";
 import { resolveOpenPanel } from "../chat/openPanel";
 import { applyToolEvent, chatWorkFromGraph, emptyRunGraph, finishRunGraph, type RunGraph } from "../chat/runGraph";
+import { conversationThread, pinClipToLatest, rightRailBusy } from "../chat/thread";
 
 type Recog = {
   lang: string;
@@ -102,12 +103,18 @@ export function ChatRail({
   const [runId, setRunId] = useState<string | null>(null);
   const [liveText, setLiveText] = useState("");
   const [liveTool, setLiveTool] = useState("");
+  const [liveSpeaker, setLiveSpeaker] = useState("A.I.D");
   const [error, setError] = useState<string | null>(null);
   const [drop, setDrop] = useState(false);
   const [listening, setListening] = useState(false);
   const [models, setModels] = useState<CursorModel[]>([]);
   const [cursorSignedIn, setCursorSignedIn] = useState(true);
+  const [showAll, setShowAll] = useState(false);
+  const [railBusy, setRailBusy] = useState(false);
   const live = useRef<HTMLDivElement>(null);
+  const clip = useRef<HTMLDivElement>(null);
+  const threadBox = useRef<HTMLDivElement>(null);
+  const threadOpened = useRef(false);
   const box = useRef<HTMLTextAreaElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const hideTimer = useRef(0);
@@ -125,10 +132,10 @@ export function ChatRail({
       const root = dock.current;
       if (!root) return;
       if (root.matches(":hover") || root.contains(document.activeElement)) return;
-      if (draft.trim() || tags.length || sending || listening) return;
+      if (draft.trim() || tags.length || sending || listening || showAll) return;
       setOpen(false);
     }, 160);
-  }, [draft, tags.length, sending, listening]);
+  }, [draft, tags.length, sending, listening, showAll]);
 
   const addTag = useCallback((tag: ChatTag) => {
     setTags((current) => (current.some((item) => tagKey(item) === tagKey(tag)) ? current : [...current, tag]));
@@ -181,6 +188,32 @@ export function ChatRail({
   useEffect(() => () => window.clearTimeout(hideTimer.current), []);
 
   useEffect(() => {
+    const sync = () => setRailBusy(rightRailBusy());
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden", "aria-hidden", "style"] });
+    window.addEventListener("resize", sync);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", sync);
+    };
+  }, []);
+
+  useEffect(() => {
+    const chatOpen = showAll && !railBusy;
+    document.body.classList.toggle("has-chat-rail", chatOpen);
+    return () => document.body.classList.remove("has-chat-rail");
+  }, [showAll, railBusy]);
+
+  useEffect(() => {
+    if (showAll) reveal();
+  }, [showAll, reveal]);
+
+  useEffect(() => {
+    if (!showAll) threadOpened.current = false;
+  }, [showAll]);
+
+  useEffect(() => {
     setLine(Math.max(0, messages.length - 1));
   }, [messages.length]);
 
@@ -229,6 +262,7 @@ export function ChatRail({
     setLiveTool("");
     setError(null);
     const speaker = speakers.find((item) => item.id === agentId)?.name || "A.I.D";
+    setLiveSpeaker(speaker);
     const panel = resolveOpenPanel(openPanel, workspaceView || "digital-twin");
     const task = text || cited;
     let graph: RunGraph = emptyRunGraph();
@@ -386,8 +420,29 @@ export function ChatRail({
   }
 
   const current = messages[Math.min(line, messages.length - 1)] || OPENING;
+  const showingLive = sending && line === messages.length - 1;
+  const lineSpeaker = showingLive ? liveSpeaker : current.speaker || (current.role === "user" ? "You" : "A.I.D");
+  const lineText = showingLive ? liveText || "Working" : current.content;
+  const thread = conversationThread(messages, sending, { speaker: liveSpeaker, content: liveText });
+  const chatRailOpen = showAll && !railBusy;
+
+  useLayoutEffect(() => {
+    if (clip.current) pinClipToLatest(clip.current);
+  }, [line, lineText, sending, liveTool]);
+
+  useLayoutEffect(() => {
+    const el = threadBox.current;
+    if (!el || !chatRailOpen) return;
+    if (!threadOpened.current) {
+      el.scrollTop = 0;
+      threadOpened.current = true;
+      return;
+    }
+    if (sending) el.scrollTop = el.scrollHeight;
+  }, [chatRailOpen, sending, liveText, messages.length, thread.length]);
 
   return (
+    <>
     <div
       ref={dock}
       className={`rpg-dock${open ? " is-open" : ""}`}
@@ -413,18 +468,20 @@ export function ChatRail({
       aria-hidden={!open}
     >
       <div className="rpg-stage" aria-live="polite" ref={live}>
-        <div className="rpg-portrait" aria-hidden="true">{(current.speaker || "A.I.D").slice(0, 2).toUpperCase()}</div>
+        <div className="rpg-portrait" aria-hidden="true">{lineSpeaker.slice(0, 2).toUpperCase()}</div>
         <div className="rpg-line">
-          <div className="rpg-speaker">{current.speaker || (current.role === "user" ? "You" : "A.I.D")}</div>
-          {current.tags?.length ? (
+          <div className="rpg-speaker">{lineSpeaker}</div>
+          {!showingLive && current.tags?.length ? (
             <div className="composer-tags">
               {current.tags.map((tag) => (
                 <TagChip key={tag.id} tag={tag} />
               ))}
             </div>
           ) : null}
-          <p>{sending && line === messages.length - 1 ? (liveText || "Working") : current.content}</p>
-          {sending && liveTool ? <p className="chat-tool-line">{liveTool}</p> : null}
+          <div className="rpg-line-clip" ref={clip}>
+            <p>{lineText}</p>
+            {sending && liveTool ? <p className="chat-tool-line">{liveTool}</p> : null}
+          </div>
         </div>
         <div className="rpg-steps">
           <button type="button" className="composer-icon" aria-label="Previous line" disabled={line <= 0} onClick={() => setLine((value) => Math.max(0, value - 1))}>
@@ -432,6 +489,15 @@ export function ChatRail({
           </button>
           <button type="button" className="composer-icon" aria-label="Next line" disabled={line >= messages.length - 1} onClick={() => setLine((value) => Math.min(messages.length - 1, value + 1))}>
             ›
+          </button>
+          <button
+            type="button"
+            className="rpg-show-all"
+            aria-pressed={showAll}
+            aria-expanded={showAll}
+            onClick={() => setShowAll((value) => !value)}
+          >
+            {showAll ? "Hide all" : "Show all"}
           </button>
         </div>
       </div>
@@ -576,5 +642,32 @@ export function ChatRail({
       </form>
     </aside>
     </div>
+    {chatRailOpen ? (
+      <aside className="chat-drawer" aria-label="Conversation">
+        <div className="chat-drawer-head">
+          <h2>Conversation</h2>
+          <button type="button" className="secondary" onClick={() => setShowAll(false)}>
+            Hide all
+          </button>
+        </div>
+        <div className="chat-thread" ref={threadBox}>
+          {thread.map((msg) => (
+            <article key={msg.id} className={`chat-thread-line chat-thread-${msg.role}`}>
+              <div className="rpg-speaker">{msg.speaker || (msg.role === "user" ? "You" : "A.I.D")}</div>
+              {msg.tags?.length ? (
+                <div className="composer-tags">
+                  {msg.tags.map((tag) => (
+                    <TagChip key={tag.id} tag={tag} />
+                  ))}
+                </div>
+              ) : null}
+              <p>{msg.content}</p>
+            </article>
+          ))}
+          {sending && liveTool ? <p className="chat-tool-line">{liveTool}</p> : null}
+        </div>
+      </aside>
+    ) : null}
+    </>
   );
 }
