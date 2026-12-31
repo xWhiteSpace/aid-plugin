@@ -233,13 +233,20 @@ def run_cursor_sdk(prompt: str, model: str | None) -> str | None:
 
 
 def cursor_agent_options(model: str | None, mode: str) -> Any:
-    from cursor_sdk import AgentOptions, LocalAgentOptions
+    from cursor_sdk import AgentOptions, LocalAgentOptions, SandboxOptions
+    root = str(local_repo_root())
     return AgentOptions(
         model=model,
         api_key=cursor_api_key(),
         mode="plan" if mode == "plan" else "agent",
         tools=list(chat_file_tools(mode)),
-        local=LocalAgentOptions(cwd=str(local_repo_root())),
+        local=LocalAgentOptions(
+            cwd=root,
+            dirs=[root],
+            sandbox_options=SandboxOptions(enabled=True),
+            setting_sources=[],
+            load_parent_rules=False,
+        ),
     )
 
 

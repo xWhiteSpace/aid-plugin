@@ -9,6 +9,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from aid_ui.github import GitHubClient, demo_issues, github_token, save_github_token, stored_github_token
+from aid_ui.paths import local_repo_root
 from aid_ui.runtime import chat_adapter, complete_chat, stub_reply
 from aid_ui.server import create_base_app
 
@@ -215,7 +216,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(status["chat"], "cursor-sdk")
         self.assertTrue(status["cursorSignedIn"])
 
-    def _cursor_agent(self, text, tools_out, prompt_out, mode_out, model_out):
+    def _cursor_agent(self, text, tools_out, prompt_out, mode_out, model_out, local_out=None):
         result = type("RunResult", (), {"result": text, "status": "finished", "error_message": None})()
         block = type("Block", (), {"text": text})()
         message = type("Msg", (), {"type": "assistant", "message": type("Body", (), {"content": [block]})()})()
@@ -242,6 +243,8 @@ class ApiTests(unittest.TestCase):
             tools_out.append(list(options.tools))
             mode_out.append(options.mode)
             model_out.append(options.model)
+            if local_out is not None:
+                local_out.append(options.local)
             return FakeAgent()
 
         return create
@@ -249,7 +252,8 @@ class ApiTests(unittest.TestCase):
     def test_chat_uses_cursor_sdk_when_key_present(self):
         os.environ["CURSOR_API_KEY"] = "test-key"
         tools_out, prompt_out, mode_out, model_out = [], [], [], []
-        create = self._cursor_agent("Hello from Cursor", tools_out, prompt_out, mode_out, model_out)
+        local_out = []
+        create = self._cursor_agent("Hello from Cursor", tools_out, prompt_out, mode_out, model_out, local_out)
         with patch("cursor_sdk.Agent.create", side_effect=create):
             chat = self.client.post("/api/chat", json={
                 "message": "hi",
@@ -264,10 +268,17 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(model_out, ["composer-2.5"])
         self.assertEqual(tools_out, [["read", "grep", "glob", "ls", "edit", "shell"]])
         self.assertEqual(mode_out, ["agent"])
+        self.assertEqual(str(local_out[0].cwd), str(local_repo_root()))
+        self.assertEqual([str(item) for item in (local_out[0].dirs or [])], [str(local_repo_root())])
+        self.assertTrue(local_out[0].sandbox_options.enabled)
+        self.assertEqual(list(local_out[0].setting_sources or []), [])
+        self.assertFalse(local_out[0].load_parent_rules)
         self.assertIn("Open panel: AI Team", prompt_out[0])
         self.assertIn("Write only .aid/ai-team.json", prompt_out[0])
+        self.assertIn("Stay inside this repo", prompt_out[0])
         self.assertNotIn("Ask the person and the leaders the same five questions", prompt_out[0])
         self.assertNotIn("SYS.1", prompt_out[0])
+        self.assertNotIn("SUP.9", prompt_out[0])
 
     def test_plan_chat_uses_read_tools_and_does_not_write_graphs(self):
         os.environ["CURSOR_API_KEY"] = "test-key"

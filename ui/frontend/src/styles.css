@@ -2190,7 +2190,21 @@ fieldset.field input[type="checkbox"] {
   border-color: var(--ink);
 }
 .workspace-node { min-width: 160px; }
-.dev-workspace .hierarchy-pane { flex: 1; }
+#workspace-chart {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.dev-workspace .hierarchy-pane {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .modal-wide { width: min(840px, calc(100% - 32px)); }
 .leader-settings-grid {
   display: grid;
