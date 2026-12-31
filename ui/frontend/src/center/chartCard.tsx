@@ -37,7 +37,6 @@ export function ChartCardShell({
   const chrome = useChartCard();
   const { zoom } = useViewport();
   const compact = zoom < 0.55;
-  const size = chrome.sizes[id];
   const rotation = chrome.rotations[id] || 0;
   const spin = useRef<{ start: number; base: number } | null>(null);
 
@@ -73,8 +72,6 @@ export function ChartCardShell({
     <div
       className={`chart-card-shell${compact ? " compact" : ""}`}
       style={{
-        width: size?.width,
-        height: size?.height,
         transform: rotation ? `rotate(${rotation}deg)` : undefined,
       }}
     >

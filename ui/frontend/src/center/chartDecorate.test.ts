@@ -17,4 +17,19 @@ describe("applyCardChrome", () => {
     expect(card.ariaLabel).toBe("A.I.D");
     expect(card.style).toEqual({ width: 180, height: 64 });
   });
+
+  it("keeps the layout box until a saved card size replaces it", () => {
+    const nodes: Node[] = [
+      {
+        id: "role-adept",
+        position: { x: 0, y: 0 },
+        data: { name: "Adept" },
+        style: { width: 292, height: 268 },
+      },
+    ];
+    const [kept] = applyCardChrome(nodes, {});
+    expect(kept.style).toEqual({ width: 292, height: 268 });
+    const [resized] = applyCardChrome(nodes, { "role-adept": { width: 507, height: 402 } });
+    expect(resized.style).toEqual({ width: 507, height: 402 });
+  });
 });
