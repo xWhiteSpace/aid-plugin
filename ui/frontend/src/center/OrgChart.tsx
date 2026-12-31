@@ -47,7 +47,7 @@ import {
 } from "../org/chartRefresh";
 import { mergeSavedOrg } from "../org/teamLayout";
 import type { Engineer, Issue, OrgNode } from "../types";
-import { CardToolbar, ChartActionsProvider, NodeTag, type FlowCommand } from "./chartActions";
+import { ChartActionsProvider, NodeTag, type FlowCommand } from "./chartActions";
 import { centerSelection, type ChartFlow } from "./chartViewport";
 import { PropertyDrawer } from "./PropertyDrawer";
 import { ChartCardProvider, ChartCardShell } from "./chartCard";
@@ -68,7 +68,6 @@ function DeptNode({ id, data, selected }: { id: string; data: FlowOrgData; selec
       <div className={`org-node department chart-drag-handle${selected ? " selected" : ""}${data.grouped ? " grouped" : ""}`}>
         <NodePorts parentLimit />
         <NodeTag label={data.label} />
-        <CardToolbar id={id} label={data.label} selected={selected} engineerId={data.engineerId} />
         {data.label}
       </div>
     </ChartCardShell>
@@ -84,7 +83,6 @@ function RoleNode({ id, data, selected }: { id: string; data: FlowOrgData; selec
           <NodeTag label={data.label} />
           <strong>{data.label}</strong>
         </div>
-        <CardToolbar id={id} label={data.label} selected={selected} engineerId={data.engineerId} />
         <div className="org-meta">{data.description || data.engineerId}</div>
         {data.workBadge ? (
           <span className={`work-badge work-${data.workState || "open"}`}>{data.workBadge}</span>
@@ -108,7 +106,6 @@ function LeafNode({ id, data, selected }: { id: string; data: FlowOrgData; selec
             {data.label}
           </div>
         </div>
-        <CardToolbar id={id} label={data.label} selected={selected} engineerId={data.engineerId} />
         {data.workBadge ? (
           <span className={`work-badge work-${data.workState || "open"}`}>{data.workBadge}</span>
         ) : null}
@@ -371,7 +368,6 @@ export function OrgChart({
   const savedSig = useRef("");
   const dirtyLayout = useRef(false);
   const onCommitRef = useRef(onCommit);
-  const selectedRef = useRef(selectedId);
   const pickedRef = useRef(picked);
   const saveTimer = useRef<number | null>(null);
   const descriptionsRef = useRef<Record<string, string>>({});
@@ -380,7 +376,6 @@ export function OrgChart({
   const rfNodesRef = useRef(rfNodes);
   const reconnectOk = useRef(true);
   onCommitRef.current = onCommit;
-  selectedRef.current = selectedId;
   pickedRef.current = picked;
   descriptionsRef.current = Object.fromEntries(engineers.map((eng) => [eng.id, eng.description]));
   issuesRef.current = issues;
@@ -441,7 +436,14 @@ export function OrgChart({
     const nextPositions = new Map<string, { x: number; y: number }>();
     for (const [id, pos] of positionsAbsolute(grouped)) nextPositions.set(id, pos);
     positions.current = nextPositions;
-    setRfNodes(grouped.map((node) => withWorkBadge(node, source, issuesRef.current, node.id === selectedRef.current || node.data.engineerId === selectedRef.current)));
+    setRfNodes((current) => {
+      const keep = new Set(current.filter((node) => node.selected).map((node) => node.id));
+      if (pickedRef.current?.kind === "node" && keep.size <= 1) {
+        keep.clear();
+        keep.add(pickedRef.current.id);
+      }
+      return grouped.map((node) => withWorkBadge(node, source, issuesRef.current, keep.has(node.id)));
+    });
     setRfEdges(withFlowingEdges(flow.edges.filter((edge) => !hidden.has(edge.source) && !hidden.has(edge.target)), pickedRef.current, session.local.edgeShape));
     if (laidOutDir.current !== direction) {
       laidOutDir.current = direction;
@@ -462,20 +464,11 @@ export function OrgChart({
           placed,
           nodesRef.current,
           issues,
-          node.id === selectedRef.current || node.data.engineerId === selectedRef.current,
+          Boolean(node.selected),
         );
       }),
     );
   }, [issueKey, issues, setRfNodes]);
-
-  useEffect(() => {
-    setRfNodes((current) =>
-      current.map((node) => ({
-        ...node,
-        selected: node.selected || node.id === selectedId || node.data.engineerId === selectedId,
-      })),
-    );
-  }, [selectedId, setRfNodes]);
 
   useEffect(() => {
     setRfEdges((current) => withFlowingEdges(current, picked, session.local.edgeShape));
@@ -542,7 +535,10 @@ export function OrgChart({
     void persist(stampPositions(clearParents(draftRef.current, dropped), positions.current));
   }
 
-  const onNodeClick: NodeMouseHandler = (_event, node) => {
+  const onNodeClick: NodeMouseHandler = (event, node) => {
+    if (!event.shiftKey) {
+      setRfNodes((current) => current.map((item) => ({ ...item, selected: item.id === node.id })));
+    }
     setPicked({ kind: "node", id: node.id });
     setDrawerOpen(true);
     session.setMenu(null);
@@ -572,6 +568,7 @@ export function OrgChart({
     setPicked(null);
     setDrawerOpen(false);
     session.setMenu(null);
+    setRfNodes((current) => current.map((node) => (node.selected ? { ...node, selected: false } : node)));
     onSelect(null);
   }
 
@@ -768,7 +765,7 @@ export function OrgChart({
     onFitSelection: () => fitSelection(),
     onShortcuts: () => session.setShortcutsOpen(!session.shortcutsOpen),
     onEscape: () => {
-      if (session.menu || session.shortcutsOpen || document.querySelector(".chart-find-pop, .chart-more-menu")) {
+      if (session.menu || session.shortcutsOpen || document.querySelector(".chart-find-pop, .chart-more-menu, .chart-shortcuts")) {
         session.setMenu(null);
         session.setShortcutsOpen(false);
         return;
@@ -776,6 +773,7 @@ export function OrgChart({
       if (document.querySelector(".side-drawer")) return;
       setPicked(null);
       setDrawerOpen(false);
+      setRfNodes((current) => current.map((node) => (node.selected ? { ...node, selected: false } : node)));
       onSelect(null);
     },
   });
@@ -806,10 +804,6 @@ export function OrgChart({
         onTag,
         onDeleteEdge: deleteEdgeById,
         canEditEdges: interactive,
-        onEditNode: onEdit,
-        onFitNode: (id) => {
-          setPicked({ kind: "node", id });
-        },
       }}
     >
       <ChartCardProvider

@@ -1744,9 +1744,9 @@ fieldset.field input[type="checkbox"] {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: var(--s2);
-  margin: 0 0 0 48px;
+  margin: 0;
   background: transparent;
   width: max-content;
   height: max-content;

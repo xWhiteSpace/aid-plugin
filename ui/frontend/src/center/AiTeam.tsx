@@ -30,7 +30,7 @@ import { formatStamp, portraitHue, portraitInitials } from "../org/agentCard";
 import { liveWorkFromIssues, workForAgent, type LiveWork } from "../org/stages";
 import { layoutTeamGraph, rosterToFlow, teamRosterOrg, type TeamAgentData, type TeamDeptData, type TeamFlowNode } from "../org/teamLayout";
 import type { Engineer, Issue, OrgNode } from "../types";
-import { CardToolbar, ChartActionsProvider, NodeTag, type FlowCommand } from "./chartActions";
+import { ChartActionsProvider, NodeTag, type FlowCommand } from "./chartActions";
 import { centerSelection, type ChartFlow } from "./chartViewport";
 import { floatingEdgeTypes, withFlowingEdges } from "./floatingEdge";
 import { NodePorts } from "./nodePorts";
@@ -89,7 +89,6 @@ function RootNode({ id, data, selected }: { id: string; data: { label: string };
       <div className={`team-node team-root chart-drag-handle${selected ? " selected" : ""}`}>
         <NodePorts parentLimit />
         <NodeTag label={data.label} />
-        <CardToolbar id={id} label={data.label} selected={selected} />
         {data.label}
       </div>
     </ChartCardShell>
@@ -102,7 +101,6 @@ function DeptNode({ id, data, selected }: { id: string; data: TeamDeptData; sele
       <div className={`team-node team-dept chart-drag-handle${selected ? " selected" : ""}`}>
         <NodePorts parentLimit />
         <NodeTag label={data.label} />
-        <CardToolbar id={id} label={data.label} selected={selected} />
         {data.label}
       </div>
     </ChartCardShell>
@@ -126,7 +124,6 @@ function AgentNode({ id, data, selected }: { id: string; data: AgentCardData; se
               </div>
             </div>
           </div>
-          <CardToolbar id={id} label={data.name} selected={selected} engineerId={data.engineerId} />
           <div className="team-agent-duty">{data.duty || data.engineerId}</div>
           <div className="team-agent-meta">
             {data.kinds.map((kind) => (
@@ -175,19 +172,18 @@ function decorateNodes(
   nodes: TeamFlowNode[],
   engineers: Engineer[],
   issues: Issue[],
-  selectedId?: string | null,
 ): TeamFlowNode[] {
   const byId = new Map(engineers.map((row) => [row.id, row]));
   const work = liveWorkFromIssues(issues);
   return nodes.map((node) => {
     if (node.type !== "teamAgent") {
-      return { ...node, selected: node.selected || node.id === selectedId };
+      return { ...node, selected: Boolean(node.selected) };
     }
     const data = node.data as TeamAgentData;
     const engineer = byId.get(data.engineerId);
     return {
       ...node,
-      selected: node.selected || data.engineerId === selectedId || node.id === selectedId,
+      selected: Boolean(node.selected),
       data: cardData(engineer, data, work),
     };
   });
@@ -456,7 +452,18 @@ export function AiTeam({
     const visibleNodes = flow.nodes.filter((node) => !hidden.has(node.id));
     const visibleEdges = flow.edges.filter((edge) => !hidden.has(edge.source) && !hidden.has(edge.target));
     const grouped = applyDepartmentGroups(applyCardChrome(visibleNodes, session.local.sizes), teamRosterOrg(source, engineersRef.current));
-    setRfNodes(decorateNodes(grouped, engineersRef.current, issuesRef.current, selectedId));
+    setRfNodes((current) => {
+      const keep = new Set(current.filter((node) => node.selected).map((node) => node.id));
+      if (pickedRef.current?.kind === "node" && keep.size <= 1) {
+        keep.clear();
+        keep.add(pickedRef.current.id);
+      }
+      return decorateNodes(
+        grouped.map((node) => ({ ...node, selected: keep.has(node.id) })),
+        engineersRef.current,
+        issuesRef.current,
+      );
+    });
     for (const [id, pos] of positionsAbsolute(grouped)) positions.current.set(id, pos);
     setRfEdges(withFlowingEdges(visibleEdges, pickedRef.current, session.local.edgeShape));
   }, [structureKey, selectedId, collapsed, session.local.sizes, session.local.edgeShape, setRfNodes, setRfEdges]);
@@ -470,7 +477,6 @@ export function AiTeam({
         }),
         engineers,
         issues,
-        selectedId,
       ),
     );
   }, [issueKey, issues, engineers, selectedId, setRfNodes]);
@@ -557,7 +563,10 @@ export function AiTeam({
     void persist(stampPositions(clearParents(rosterNow, dropped), positions.current));
   }
 
-  const onNodeClick: NodeMouseHandler = (_event, node) => {
+  const onNodeClick: NodeMouseHandler = (event, node) => {
+    if (!event.shiftKey) {
+      setRfNodes((current) => current.map((item) => ({ ...item, selected: item.id === node.id })));
+    }
     setPicked({ kind: "node", id: node.id });
     setDrawerOpen(true);
     session.setMenu(null);
@@ -588,6 +597,7 @@ export function AiTeam({
     setPicked(null);
     setDrawerOpen(false);
     session.setMenu(null);
+    setRfNodes((current) => current.map((node) => (node.selected ? { ...node, selected: false } : node)));
     onSelect(null);
   }
 
@@ -650,7 +660,14 @@ export function AiTeam({
     const flow = rosterToFlow(draftRef.current, engineersRef.current, new Map());
     const laid = layoutTeamGraph(flow.nodes, flow.edges);
     positions.current = new Map(laid.nodes.map((node) => [node.id, node.position]));
-    setRfNodes(decorateNodes(applyCardChrome(laid.nodes, session.local.sizes), engineers, issues, selectedId));
+    setRfNodes((current) => {
+      const keep = new Set(current.filter((node) => node.selected).map((node) => node.id));
+      return decorateNodes(
+        applyCardChrome(laid.nodes, session.local.sizes).map((node) => ({ ...node, selected: keep.has(node.id) })),
+        engineers,
+        issues,
+      );
+    });
     setFitGeneration((current) => current + 1);
     queueSave();
   }
@@ -760,7 +777,7 @@ export function AiTeam({
     },
     onShortcuts: () => session.setShortcutsOpen(!session.shortcutsOpen),
     onEscape: () => {
-      if (session.menu || session.shortcutsOpen || document.querySelector(".chart-find-pop, .chart-more-menu")) {
+      if (session.menu || session.shortcutsOpen || document.querySelector(".chart-find-pop, .chart-more-menu, .chart-shortcuts")) {
         session.setMenu(null);
         session.setShortcutsOpen(false);
         return;
@@ -768,6 +785,7 @@ export function AiTeam({
       if (document.querySelector(".side-drawer")) return;
       setPicked(null);
       setDrawerOpen(false);
+      setRfNodes((current) => current.map((node) => (node.selected ? { ...node, selected: false } : node)));
       onSelect(null);
     },
   });
@@ -802,8 +820,6 @@ export function AiTeam({
         onTag,
         onDeleteEdge: deleteEdgeById,
         canEditEdges: interactive,
-        onEditNode: onEdit,
-        onFitNode: (id) => setPicked({ kind: "node", id }),
       }}
     >
       <ChartCardProvider

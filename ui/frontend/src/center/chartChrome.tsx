@@ -15,9 +15,9 @@ import { ChartFreehand } from "./chartFreehand";
 import type { HelperLines } from "./chartHelperLines";
 
 export const SHARED_FLOW = {
-  panOnScroll: true,
+  panOnScroll: false,
   zoomOnPinch: true,
-  zoomOnScroll: false,
+  zoomOnScroll: true,
   selectionOnDrag: true,
   panOnDrag: [1] as number[],
   panActivationKeyCode: "Space",
@@ -185,10 +185,16 @@ export function ChartChrome({
   }, [findOpen]);
 
   useEffect(() => {
+    if (!shortcutsOpen) return;
+    setFindOpen(false);
+    setMoreOpen(false);
+  }, [shortcutsOpen]);
+
+  useEffect(() => {
     if (!menu && !shortcutsOpen && !findOpen && !moreOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (findOpen || moreOpen) event.stopImmediatePropagation();
+      if (findOpen || moreOpen || shortcutsOpen) event.stopImmediatePropagation();
       onMenu(null);
       onShortcuts(false);
       setFindOpen(false);
@@ -231,7 +237,49 @@ export function ChartChrome({
 
   return (
     <>
-      <Panel position="bottom-left" className="chart-tools-panel">
+      <Panel position="top-left" className="chart-tools-panel">
+        <div className="chart-tools" role="toolbar" aria-label="Chart tools">
+          <ToolButton
+            label="Find card"
+            pressed={findOpen}
+            onClick={() => {
+              setFindOpen((open) => !open);
+              setMoreOpen(false);
+              onShortcuts(false);
+            }}
+          >
+            {icons.find}
+          </ToolButton>
+          <ToolButton label="Undo" disabled={!interactive} onClick={() => onUndo()}>
+            {icons.undo}
+          </ToolButton>
+          <ToolButton label="Redo" disabled={!interactive} onClick={() => onRedo()}>
+            {icons.redo}
+          </ToolButton>
+          <ToolButton label="Tidy layout" disabled={!interactive} onClick={() => onTidy()}>
+            {icons.tidy}
+          </ToolButton>
+          <ToolButton label="Fit selection" onClick={() => onFitSelection()}>
+            {icons.fitSelection}
+          </ToolButton>
+          <ToolButton label="Snap to grid" pressed={snap} onClick={() => onSnap(!snap)}>
+            {icons.snap}
+          </ToolButton>
+          <ToolButton label="Minimap" pressed={minimap} onClick={() => onMinimap(!minimap)}>
+            {icons.minimap}
+          </ToolButton>
+          <ToolButton
+            label="More chart tools"
+            pressed={moreOpen || draw || erase}
+            onClick={() => {
+              setMoreOpen((open) => !open);
+              setFindOpen(false);
+              onShortcuts(false);
+            }}
+          >
+            {icons.more}
+          </ToolButton>
+        </div>
         {findOpen ? (
           <form className="chart-find-pop" onSubmit={jump}>
             <label className="sr-only" htmlFor={`${chartId}-find`}>
@@ -331,61 +379,21 @@ export function ChartChrome({
             </button>
           </div>
         ) : null}
-        <div className="chart-tools" role="toolbar" aria-label="Chart tools">
-          <ToolButton
-            label="Find card"
-            pressed={findOpen}
-            onClick={() => {
-              setFindOpen((open) => !open);
-              setMoreOpen(false);
-            }}
-          >
-            {icons.find}
-          </ToolButton>
-          <ToolButton label="Undo" disabled={!interactive} onClick={() => onUndo()}>
-            {icons.undo}
-          </ToolButton>
-          <ToolButton label="Redo" disabled={!interactive} onClick={() => onRedo()}>
-            {icons.redo}
-          </ToolButton>
-          <ToolButton label="Tidy layout" disabled={!interactive} onClick={() => onTidy()}>
-            {icons.tidy}
-          </ToolButton>
-          <ToolButton label="Fit selection" onClick={() => onFitSelection()}>
-            {icons.fitSelection}
-          </ToolButton>
-          <ToolButton label="Snap to grid" pressed={snap} onClick={() => onSnap(!snap)}>
-            {icons.snap}
-          </ToolButton>
-          <ToolButton label="Minimap" pressed={minimap} onClick={() => onMinimap(!minimap)}>
-            {icons.minimap}
-          </ToolButton>
-          <ToolButton
-            label="More chart tools"
-            pressed={moreOpen || draw || erase}
-            onClick={() => {
-              setMoreOpen((open) => !open);
-              setFindOpen(false);
-            }}
-          >
-            {icons.more}
-          </ToolButton>
-        </div>
+        {shortcutsOpen ? (
+          <div className="chart-shortcuts" role="dialog" aria-label="Chart shortcuts">
+            <ul>
+              {SHORTCUTS.map(([name, keys]) => (
+                <li key={name}>
+                  <span>{name}</span>
+                  <kbd>{keys}</kbd>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </Panel>
       {minimap ? (
         <MiniMap pannable zoomable position="bottom-right" bgColor="#0c2240" maskColor="rgba(6, 16, 32, 0.55)" nodeColor="#9ec4ff" />
-      ) : null}
-      {shortcutsOpen ? (
-        <Panel position="top-right" className="chart-shortcuts" role="dialog" aria-label="Chart shortcuts">
-          <ul>
-            {SHORTCUTS.map(([name, keys]) => (
-              <li key={name}>
-                <span>{name}</span>
-                <kbd>{keys}</kbd>
-              </li>
-            ))}
-          </ul>
-        </Panel>
       ) : null}
       {helperLines ? (
         <ViewportPortal>
